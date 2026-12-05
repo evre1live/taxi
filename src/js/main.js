@@ -1,0 +1,231 @@
+// ТАКСИ — Пальма-Бэй. Сборка мира, игровой цикл, состояния.
+import * as THREE from 'three';
+import { Engine } from './engine.js';
+import { World } from './world.js';
+import { Atlas, makeTextures, glowTexture, TEX, U } from './gfx.js';
+import { buildGround } from './ground.js';
+import { makeWater } from './water.js';
+import { makeProtos } from './props.js';
+import { buildStreets, buildShores } from './street.js';
+import { buildCity } from './city.js';
+import { makeArt, laundromat, fishMarket, rioTheatre, buildPier, buildBridges } from './landmarks.js';
+import { buildPlan } from './landmarks2.js';
+import { CARS } from './vehicles.js';
+import { CAM, CF, CR } from './config.js';
+import { pois, VX, poiById, routeTo, poiDistance, queryColliders, surfaceR } from './map.js';
+import { People } from './people.js';
+import { Peds } from './peds.js';
+import { PlayerCar } from './car.js';
+import { Traffic } from './traffic.js';
+import { Orders, fmtKm } from './orders.js';
+import { UI } from './ui.js';
+import { Minimap } from './minimap.js';
+import { RouteFx, Boats } from './fx.js';
+import { Sound } from './audio.js';
+import { Showroom } from './showroom.js';
+import { Input } from './input.js';
+import { S, load, save, UPG } from './save.js';
+import { Autopilot } from './autopilot.js';
+
+const frame = () => new Promise(r => requestAnimationFrame(() => r()));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const DAY = 430;
+const QL = ['high', 'mid', 'low', 'min']; // уровни графики, от красивого к быстрому
+function nightAt(t) { const x = ((t % DAY) + DAY) % DAY; const sm = k => k * k * (3 - 2 * k); if (x < 165) return 0; if (x < 215) return sm((x - 165) / 50); if (x < 380) return 1; return 1 - sm((x - 380) / 50); }
+
+async function boot() {
+  const canvas = document.getElementById('game'), root = document.getElementById('ui');
+  const G = { state: 'load', ret: 'menu', time: 60, shake: 0, zoom: 1, cam: { x: 0, z: 0 }, fps: [], auto: false, speedMul: 1, enter: null };
+  load();
+  const sound = new Sound();
+  const H = {
+    click: () => sound.play('click'), deny: () => sound.play('deny'),
+    accept: () => { if (G.state !== 'play') return; if (orders.state === 'offer') orders.accept(); else if (G.enter) { H[G.enter.func === 'shop' ? 'shop' : 'garage'](); } },
+    play: () => {
+      sound.start(); sound.setVol(S.set.music, S.set.sfx); setState('play');
+      if (!S.set.seenHelp) { S.set.seenHelp = true; save(); ui.help(input.touch || coarse); G.state = 'help'; }
+      else if (!G.tipRot && (input.touch || coarse) && innerHeight > innerWidth) { G.tipRot = true; ui.toast('Удобнее играть, повернув телефон горизонтально', 3.5); }
+    },
+    helpok: () => setState('play'),
+    pause: () => { if (G.state === 'play') setState('pause'); else if (G.state === 'pause') setState('play'); else if (['settings', 'shop', 'garage'].includes(G.state)) H.back(); },
+    resume: () => setState('play'), menu: () => setState('menu'),
+    settings: () => { G.ret = G.state === 'pause' ? 'pause' : 'menu'; setState('settings'); },
+    shop: () => { sound.start(); G.ret = G.state === 'play' ? 'play' : 'menu'; ui.shopSel = S.car; show.show('shop', S.car); setState('shop'); },
+    garage: () => { sound.start(); G.ret = G.state === 'play' ? 'play' : 'menu'; show.show('garage', S.car); setState('garage'); },
+    back: () => setState(G.ret || 'menu'),
+    apply: () => { save(); setState(G.ret || 'menu'); },
+    shopShow: (id) => show.setCar(id), garageShow: (k) => show.setPart(k),
+    buy: (id) => { const c = CARS[id]; if (S.money < c.price || S.owned.includes(id)) return; S.money -= c.price; S.owned.push(id); S.car = id; save(); sound.play('buy'); ui.setMoney(S.money); car.setModel(id, S.up[id]); ui.renderShop(); ui.toast(`${c.name} — ваша!`); },
+    select: (id) => { if (!S.owned.includes(id)) return; S.car = id; save(); sound.play('accept'); car.setModel(id, S.up[id]); ui.renderShop(); },
+    upgrade: (k) => { const lv = S.up[S.car][k]; if (lv >= 3) return; const price = UPG[k].price[lv]; if (S.money < price) { sound.play('deny'); return; } S.money -= price; S.up[S.car][k] = lv + 1; save(); sound.play('buy'); ui.setMoney(S.money); car.up = S.up[S.car]; car.recalc(); ui.renderGarage(); },
+    setting: (k, v) => { if (k === 'music' || k === 'sfx') sound.setVol(S.set.music, S.set.sfx); if (k === 'quality') applyQuality(); if (k === 'touch') { input.mode = v; ui.setTouch(input.touch || coarse, v); } save(); },
+  };
+  const ui = new UI(root, H);
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const input = new Input(); input.mode = S.set.touch;
+  input.on = { accept: H.accept, pause: H.pause, horn: () => { if (G.state === 'play') sound.play('horn'); }, mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); } };
+  input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-gas'), 'gas'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-left'), 'left'], [ui.el('tb-right'), 'right'], [ui.el('tb-horn'), 'horn']]);
+  if (coarse) ui.setTouch(true, S.set.touch);
+  ui.el('hint').addEventListener('click', () => { if (G.enter) H.accept(); }); // на телефоне подсказка «Войти» — это кнопка
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !input.touch) { input.touch = true; ui.setTouch(true, S.set.touch); } }, true);
+
+  const engine = new Engine(canvas);
+  ui.loading(0.04, 'Смешиваем краски…'); await frame();
+  try { const T = 'РЫНОК Неон Taxi RIO 123'; await Promise.race([Promise.all([document.fonts.load('700 40px Oswald', T), document.fonts.load('600 40px Oswald', T), document.fonts.load('400 40px Pacifico', T), document.fonts.load("700 20px 'Fira Sans'", T), document.fonts.load("800 20px 'Fira Sans'", T)]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* шрифты не обязательны */ }
+  makeTextures(); TEX.glow = glowTexture(); makeProtos();
+  const atlas = new Atlas(2048), world = new World(atlas);
+  ui.loading(0.12, 'Кладём асфальт…'); await frame();
+  buildGround(world);
+  const A = makeArt(atlas);
+  ui.loading(0.22, 'Строим мосты и причалы…'); await frame();
+  const pier = buildPier(world, A); buildBridges(world);
+  const { plan, shore } = buildPlan(world, A);
+  ui.loading(0.36, 'Возводим кварталы…'); await frame();
+  buildCity(world, { ...plan, M20: { ov: { SW: laundromat(world, A) } }, M30: { ov: { SE: fishMarket(world, A) } }, E01: { ov: { SE: rioTheatre(world, A) } } });
+  ui.loading(0.6, 'Сажаем пальмы…'); await frame();
+  buildStreets(world);
+  buildShores(world, { MN: pier.gaps, ME: [[28, 48], [-45.2, -30.8]], EW: [[28, 48], [-45.2, -30.8]], ...shore });
+  ui.loading(0.72, 'Включаем неон…'); await frame();
+  world.finalize();
+  engine.scene.add(world.group);
+  const water = makeWater(); engine.scene.add(water);
+  ui.loading(0.82, 'Выпускаем прохожих…'); await frame();
+  const people = new People(engine.scene, 230), peds = new Peds(people, world);
+  const car = new PlayerCar(engine.scene); car.setModel(S.car, S.up[S.car]);
+  const traffic = new Traffic(engine.scene, 17);
+  peds.carNear = (x, z) => traffic.near(x, z, 11) || (car.speed > 1.5 && Math.hypot(car.x - x, car.z - z) < 12);
+  const fx = new RouteFx(engine.scene), boats = new Boats(engine.scene, water), mini = new Minimap(ui.el('minimap'));
+  ui.loading(0.92, 'Готовим автосалон…'); await frame();
+  const show = new Showroom(engine); show.setCar(S.car);
+  try { ui.thumbs = show.thumbs(); } catch (e) { console.warn('миниатюры', e); }
+  const orders = new Orders(people, car, {
+    onState: (st) => { if (st === 'offer') ui.showOffer(orders.offer, fmtKm(orders.offer.len)); else ui.hideOffer(); if (st === 'free') ui.hideDone(); fx.setZone(orders.target()); },
+    onPay: (r) => { ui.showDone(r); ui.setMoney(S.money); },
+    onToast: (t) => ui.toast(t), sfx: (n) => sound.play(n),
+  });
+  peds.onScare = (p, d) => { if (d < 2.4) { sound.play('eh'); orders.scare(); } };
+  { const st = poiById('laundry').stop; car.place(st.x - 2.5, st.z, st.ang); } // старт у прачечной «Фламинго»
+  G.cam.x = car.x; G.cam.z = car.z;
+
+  function applyQuality() {
+    let q = S.set.quality; if (q === 'auto') q = G.autoQ || (coarse ? 'mid' : 'high');
+    if (engine.quality !== q) engine.setQuality(q);
+  }
+  applyQuality();
+  function setState(st) {
+    G.state = st; engine.shadowDirty = true;
+    ui.screen(st === 'play' ? null : st === 'settings' ? 'set' : st);
+    input.enabled = st === 'play';
+    sound.pause(st !== 'play');
+    engine.viewport = null;
+    if (st === 'menu') ui.renderMenu();
+    if (st === 'pause') ui.pauseInfo(orders.order && orders.state !== 'done' ? orders.order : null, orders.state === 'ride' ? 'До цели ' + fmtKm(orders.remain) : orders.state === 'toPickup' ? 'До пассажира ' + fmtKm(orders.remain) : '');
+    engine.updateFrustum();
+  }
+  addEventListener('resize', () => { engine.resize(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') setState('pause'); });
+
+  const pilot = new Autopilot(car, orders, traffic);
+  const prj = { x: 0, y: 0 };
+  let last = performance.now(), acc = 0, shownStatus = '';
+  // один шаг мира
+  function step(dt) {
+    const st = G.state, live = st === 'play' || st === 'menu' || st === 'help';
+    if (live) {
+      G.time += dt; U.uTime.value = G.time;
+      boats.update(dt); traffic.update(dt, car, peds); peds.update(dt, st === 'play' ? car : null);
+    }
+    if (st === 'play') {
+      if (G.auto) { if (orders.state === 'offer') orders.accept(); car.update(dt, pilot.input(dt), traffic.dyn); }
+      else car.update(dt, input.poll(), traffic.dyn);
+      orders.update(dt);
+      if (car.impact > 2.2) { const k = clamp(car.impact / 9, 0.15, 1); sound.play('crash', k); G.shake = Math.max(G.shake, k * 0.5); if (car.impact > 3.2) orders.crash(car.impact); }
+      for (const e of car.events) { if (e.t === 'curb') sound.play('curb', clamp(e.v / 10, 0.3, 1)); else if (e.t === 'rescue') ui.toast('Машину вытащили на дорогу'); } car.events.length = 0;
+      for (const e of traffic.events) { const d = Math.hypot(e.x - car.x, e.z - car.z); if (d < 45) sound.play('honk', clamp(1 - d / 50, 0.1, 1)); } traffic.events.length = 0;
+    } else if (st === 'menu' || st === 'help') { car.update(dt, { thr: 0, steer: 0, hand: true, abs: null }, traffic.dyn); traffic.events.length = 0; car.events.length = 0; }
+    people.update(dt);
+    // камера
+    const sf = clamp(car.speed / 18, 0, 1), fxv = Math.sin(car.a), fzv = Math.cos(car.a);
+    let tx = car.x + fxv * clamp(car.vf * 0.5, -2.5, 8), tz = car.z + fzv * clamp(car.vf * 0.5, -2.5, 8), zm = S.set.zoom / (1 + 0.24 * sf);
+    if (st === 'menu') { const port = engine.height > engine.width; tx = car.x + (port ? CF.x * -9 : CR.x * -9 + CF.x * 1.5); tz = car.z + (port ? CF.z * -9 : CR.z * -9 + CF.z * 1.5); zm = 1.08; }
+    const k = 1 - Math.exp(-dt * (st === 'play' ? 4.2 : 3)); G.cam.x += (tx - G.cam.x) * k; G.cam.z += (tz - G.cam.z) * k; G.zoom += (zm - G.zoom) * (1 - Math.exp(-dt * 2.2));
+    G.shake *= Math.exp(-dt * 7);
+  }
+  function loop(now) {
+    requestAnimationFrame(loop);
+    let dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return;
+    if (G.fixedDt) dt = G.fixedDt;
+    const st = G.state;
+    ui.tick(dt);
+    if (st === 'shop' || st === 'garage') { show.update(dt); show.render(); window.__frames = (window.__frames || 0) + 1; return; }
+    const n = G.steps || 1; for (let i = 0; i < n; i++) step(dt);
+    if (st === 'play') { sound.engine(car.speed / car.P.vmax, G.auto ? 0.5 : input.abs ? input.abs.mag : Math.abs(input.thr), car.skid, true); hud(dt); }
+    if (st !== 'load') sound.tick();
+    const ng = G.forceNight != null ? G.forceNight : nightAt(G.time);
+    if (Math.abs(ng - engine.night) > 0.002 || !G.nightInit) { G.nightInit = true; engine.setNight(ng); world.setNight(ng); car.setNight(ng); }
+    if (st === 'settings') { const r = ui.previewRect(); engine.viewport = r; engine.updateFrustum(); G.zoom = S.set.zoom; G.cam.x = car.x; G.cam.z = car.z; }
+    const shx = G.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * G.shake * 0.5 : 0;
+    engine.look(G.cam.x + shx, G.cam.z + shx * 0.6, G.zoom);
+    fx.update(dt * n, st === 'play' ? orders.route : null, S.set.arrows && (orders.state === 'toPickup' || orders.state === 'ride'), G.time);
+    if (st === 'settings') { engine.renderer.setScissorTest(false); engine.renderer.setViewport(0, 0, engine.width, engine.height); engine.renderer.setClearColor(0x34142c, 1); engine.renderer.clear(); engine.renderer.setClearColor(0x157f78, 1); }
+    engine.render();
+    window.__frames = (window.__frames || 0) + 1;
+    // автоподбор качества
+    if (st === 'play' && S.set.quality === 'auto' && !G.fixedDt) {
+      if (G.fpsSkip > 0) G.fpsSkip--; else G.fps.push(dt);
+      if (G.fps.length >= 110) { const avg = G.fps.reduce((a, b) => a + b, 0) / G.fps.length; G.fps.length = 0; const i = QL.indexOf(engine.quality); if (avg > 0.0275 && i < QL.length - 1) { G.autoQ = QL[i + 1]; G.fpsSkip = 50; applyQuality(); } }
+    }
+    acc += dt; if (acc > 0.05 && (st === 'play' || st === 'pause')) { acc = 0; const t = orders.target(); mini.draw(car, orders.route, orders.state === 'toPickup' && t ? t.stop : null, orders.state === 'ride' && t ? t.stop : null, S.set.mapRot, G.time); }
+  }
+  function hud() {
+    const os = orders.state, o = orders.order;
+    let text = 'Свободен', sub = '';
+    if (os === 'toPickup') { text = 'К пассажиру'; sub = `${o.from.short} · <b>${fmtKm(orders.remain)}</b>`; }
+    else if (os === 'boarding') text = 'Посадка';
+    else if (os === 'ride') {
+      text = 'В пути';
+      const late = Math.max(0, o.time - o.par) / o.par, kk = Math.max(0, 1 - 0.25 * o.crashes - 0.1 * o.scares) * (0.3 + 0.7 * Math.max(0, 1 - late)), bars = Math.round(kk * 5);
+      sub = `${o.to.short} · <b>${fmtKm(orders.remain)}</b><span class="tips" title="Чаевые">${[0, 1, 2, 3, 4].map(i => `<i class="${i < bars ? '' : 'off'}"></i>`).join('')}</span>`;
+    } else if (os === 'alight' || (os === 'done' && !orders.paid)) text = 'Высадка';
+    const key = text + '|' + sub;
+    if (key !== shownStatus) { shownStatus = key; ui.setStatus(text, sub); }
+    if (os === 'offer') ui.offerTime(1 - orders.t / 14);
+    // вход в автосалон / гараж
+    G.enter = null;
+    if ((os === 'free' || os === 'offer') && car.speed < 0.8) for (const p of pois) if (p.func && orders.inZone(p)) G.enter = p;
+    if (G.enter && os !== 'offer') ui.hint(input.touch || coarse ? `Войти: <kbd>${G.enter.name}</kbd>` : `<kbd>E</kbd> — войти: ${G.enter.name}`); else ui.hint(null);
+    // маркеры
+    const tg = orders.target();
+    if (tg && (os === 'toPickup' || os === 'ride')) {
+      const wx = os === 'toPickup' ? tg.wait.x : tg.stop.x, wz = os === 'toPickup' ? tg.wait.z : tg.stop.z;
+      engine.project(wx, os === 'toPickup' ? 2.7 : 2.9, wz, prj);
+      const m = 44 * ui.hs + 14, W = engine.width, Hh = engine.height;
+      if (prj.x < m || prj.x > W - m || prj.y < m + 70 * ui.hs || prj.y > Hh - m) {
+        const cx = W / 2, cy = Hh / 2, dx = prj.x - cx, dy = prj.y - cy, f = Math.max(Math.abs(dx) / (cx - m), Math.abs(dy) / (cy - m - 30 * ui.hs));
+        ui.mark('t', 'arrow', cx + dx / f, cy + dy / f, Math.atan2(dx, -dy), false);
+      } else ui.mark('t', os === 'toPickup' ? 'person' : 'dest', prj.x, prj.y, 0, true);
+    } else ui.mark('t', null);
+  }
+
+  // быстрый прогон без отрисовки: возвращает журнал смен состояний заказа
+  const sim = (sec, dt = 1 / 30, every = 0) => {
+    const log = []; let last = orders.state, lx = car.x, lz = car.z, still = 0; const n = Math.round(sec / dt);
+    for (let i = 0; i < n; i++) {
+      step(dt);
+      if (orders.state !== last) { last = orders.state; const o = orders.order || orders.offer; log.push(`t=${G.time.toFixed(0)} ${last}${o ? ' ' + o.from.id + '→' + o.to.id : ''} авто(${car.x.toFixed(1)},${car.z.toFixed(1)}) ост.${Math.round(orders.remain || 0)} $${S.money}${last === 'done' && orders.result ? ' тариф ' + orders.result.fare + ' чай ' + orders.result.tip : ''}`); }
+      if (every && i % Math.round(every / dt) === 0) log.push(`   · t=${G.time.toFixed(0)} ${orders.state} авто(${car.x.toFixed(1)},${car.z.toFixed(1)}) a=${car.a.toFixed(2)} v=${car.vf.toFixed(1)} ост.${Math.round(orders.remain || 0)} блок=${car.locked ? 1 : 0}`);
+      if (i % 30 === 29) { const mv = Math.hypot(car.x - lx, car.z - lz); lx = car.x; lz = car.z; if (mv < 0.3 && (last === 'toPickup' || last === 'ride')) { still++; if (still === 8 || still === 30) log.push(`   стоит ${still}с: авто(${car.x.toFixed(1)},${car.z.toFixed(1)}) курс ${car.a.toFixed(2)} ост.${Math.round(orders.remain || 0)}`); } else still = 0; }
+    }
+    return log;
+  };
+  // заказ и телепорт для проверок
+  const dbgOrder = (from, to, n = 1, lug = false) => { const f = poiById(from), t = poiById(to), len = poiDistance(f, t); if (orders.state !== 'free') orders.cancel(); orders.offer = { from: f, to: t, len, n, lug, fare: Math.round((5 + 12.5 * len * 0.0025) * (1 + 0.2 * (n - 1))), par: len / 9.2 + 12 }; orders.set('offer'); };
+  const dbgTp = (id, back = 0) => { const st = poiById(id).stop; const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1; let a = st.ang; car.place(st.x - Math.sin(a) * back, st.z - Math.cos(a) * back, a); G.cam.x = car.x; G.cam.z = car.z; void ax; void az; };
+  const dbgRide = (from, to, n = 1, lug = false) => { dbgOrder(from, to, n, lug); orders.accept(); for (const p of orders.pax) { p.inCar = true; p.vis = false; p.dirty = true; } orders.set('ride'); orders.routeT = 0; };
+  window.__dbg = { G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; } };
+  ui.loading(1, 'Поехали!'); await frame();
+  setState('menu');
+  requestAnimationFrame(loop);
+}
+boot().catch(e => { console.error(e); const t = document.getElementById('l-txt'); if (t) t.textContent = 'Не удалось запустить игру: ' + (e && e.message ? e.message : e); });
+void CAM;

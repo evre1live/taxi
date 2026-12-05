@@ -1,0 +1,99 @@
+// Вода: бирюзовая, с сеткой бликов, пеной у берега и искрами заката.
+import * as THREE from 'three';
+import { MAIN, EAST, BOUNDS, WATER_Y, BEACH } from './map.js';
+import { U } from './gfx.js';
+import { C } from './config.js';
+
+function landMask() {
+  const W = 1024, H = 640;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const sx = W / (BOUNDS.x1 - BOUNDS.x0), sz = H / (BOUNDS.z1 - BOUNDS.z0);
+  const base = document.createElement('canvas'); base.width = W; base.height = H;
+  const b = base.getContext('2d');
+  b.fillStyle = '#000'; b.fillRect(0, 0, W, H); b.fillStyle = '#fff';
+  const rect = (r) => b.fillRect((r.x0 - BOUNDS.x0) * sx, (r.z0 - BOUNDS.z0) * sz, (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sz);
+  rect(MAIN); rect(EAST); rect({ x0: BEACH.x0 - 1, x1: BEACH.x1 - 5, z0: BEACH.z0, z1: BEACH.z1 });
+  // размытие через уменьшение и обратное растяжение (работает во всех браузерах)
+  const blur = (k) => {
+    const s = document.createElement('canvas'); s.width = Math.max(2, W / k | 0); s.height = Math.max(2, H / k | 0);
+    const sg = s.getContext('2d'); sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high';
+    sg.drawImage(base, 0, 0, s.width, s.height);
+    const o = document.createElement('canvas'); o.width = W; o.height = H;
+    const og = o.getContext('2d'); og.imageSmoothingEnabled = true; og.imageSmoothingQuality = 'high';
+    og.drawImage(s, 0, 0, W, H);
+    return og.getImageData(0, 0, W, H).data;
+  };
+  const near = blur(6), wide = blur(40);
+  const img = g.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) { img.data[i * 4] = near[i * 4]; img.data[i * 4 + 1] = wide[i * 4]; img.data[i * 4 + 2] = 0; img.data[i * 4 + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.flipY = false;
+  t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+  return t;
+}
+
+export function makeWater(quality = 'high') {
+  const geo = new THREE.PlaneGeometry(BOUNDS.x1 - BOUNDS.x0 + 600, BOUNDS.z1 - BOUNDS.z0 + 600, 1, 1);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate((BOUNDS.x0 + BOUNDS.x1) / 2, WATER_Y, (BOUNDS.z0 + BOUNDS.z1) / 2);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const mask = landMask();
+  const uni = {
+    uMask: { value: mask },
+    uB: { value: new THREE.Vector4(BOUNDS.x0, BOUNDS.z0, 1 / (BOUNDS.x1 - BOUNDS.x0), 1 / (BOUNDS.z1 - BOUNDS.z0)) },
+    uShallow: { value: new THREE.Color(C.waterShallow) }, uMid: { value: new THREE.Color(C.water) }, uDeep: { value: new THREE.Color(C.waterDeep) },
+    uWake: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
+  };
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight;
+    Object.assign(sh.uniforms, uni);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(position,1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWP; uniform float uTime; uniform float uNight; uniform sampler2D uMask; uniform vec4 uB; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uDeep; uniform vec4 uWake[4];
+vec2 wh2(vec2 p){ p = vec2(dot(p,vec2(127.1,311.7)), dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
+float wh1(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
+float voro(vec2 x, float t){ vec2 n=floor(x), f=fract(x); float md=8.0; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(float(i),float(j)); vec2 o=wh2(n+g); o=0.5+0.42*sin(t+6.2831*o); vec2 r=g+o-f; md=min(md,dot(r,r)); } return md; }
+float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(wh1(i),wh1(i+vec2(1,0)),f.x), mix(wh1(i+vec2(0,1)),wh1(i+vec2(1,1)),f.x), f.y); }`)
+      .replace('#include <map_fragment>', `
+  vec2 p = vWP.xz;
+  vec2 mk = texture2D(uMask, (p - uB.xy) * uB.zw).rg;
+  float depth = 1.0 - smoothstep(0.0, 0.5, mk.g);
+  float big = vnoise(p*0.018 + vec2(uTime*0.01, 0.0));
+  vec3 wc = mix(uShallow, uMid, smoothstep(0.0, 0.55, depth + big*0.25));
+  wc = mix(wc, uDeep, smoothstep(0.45, 1.0, depth) * (0.55 + 0.45*big));
+  vec2 q = p*0.21 + vec2(sin(p.y*0.06+uTime*0.23), cos(p.x*0.05-uTime*0.19))*0.55;
+  float c1 = voro(q, uTime*0.85);
+  ${quality === 'low' ? 'float c2 = c1;' : 'float c2 = voro(q*1.83 + 7.3, uTime*1.1 + 2.0);'}
+  float net = smoothstep(0.30, 0.95, c1) * 0.75 + smoothstep(0.35, 1.0, c2) * 0.45;
+  wc += net * vec3(0.20, 0.34, 0.27) * (1.0 - 0.45*uNight);
+  // тёмные пятна дна
+  float bed = vnoise(p*0.07 + 3.1);
+  wc *= 1.0 - smoothstep(0.62, 0.9, bed) * 0.16 * (1.0 - depth*0.6);
+  // искры заката
+  float gpatch = smoothstep(0.52, 0.8, vnoise(p*0.012 + vec2(-uTime*0.008, 4.0)));
+  vec2 sp = p*vec2(2.6, 4.4) + vec2(uTime*0.22, 0.0);
+  vec2 sc = floor(sp), sf = fract(sp) - 0.5;
+  float tw = wh1(sc + floor(uTime*2.2 + wh1(sc)*3.0));
+  float sd = max(abs(sf.x), abs(sf.y)*1.6);
+  float spark = step(0.978 - gpatch*0.2, tw) * smoothstep(0.5, 0.12, sd) * (0.3 + gpatch);
+  wc += spark * mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.5, 0.65), uNight) * 0.55;
+  // след от катеров
+  for (int i=0;i<4;i++){ vec4 wk = uWake[i]; if (wk.w > 0.0){ vec2 d = p - wk.xy; float r = length(d); float ring = smoothstep(wk.z+0.9, wk.z, r) * smoothstep(wk.z-1.6, wk.z-0.3, r); wc = mix(wc, vec3(0.96,1.0,0.98), ring * wk.w); } }
+  // пена у берега
+  float wob = sin(uTime*1.25 + p.x*0.37 + p.y*0.31) * 0.035 + (c1 - 0.4) * 0.06;
+  float foam = smoothstep(0.33, 0.43, mk.r + wob);
+  float foam2 = smoothstep(0.16, 0.2, mk.r + wob*1.6) * (1.0 - smoothstep(0.2, 0.26, mk.r + wob*1.6));
+  wc = mix(wc, vec3(0.93, 1.0, 0.97), clamp(foam*0.85 + foam2*0.45, 0.0, 1.0));
+  diffuseColor.rgb = wc;`);
+  };
+  mat.customProgramCacheKey = () => 'water' + quality;
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = 'water';
+  mesh.userData.uni = uni;
+  return mesh;
+}

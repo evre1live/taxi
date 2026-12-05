@@ -1,0 +1,130 @@
+// Пешеходы: гуляют вокруг кварталов и по набережным, переходят по «зебрам», отскакивают от машины.
+import { blocks, CURB, MAIN, EAST, BRIDGES, CANAL, PW, VX, HZ, RT, VT, HT, BW } from './map.js';
+import { rng } from './geom.js';
+import { randomLook } from './people.js';
+
+const O = 2.5;
+
+export class Peds {
+  constructor(people, world) {
+    this.people = people; this.walkers = []; this.paths = [];
+    this.R = rng(9091);
+    this.onScare = null; this.carNear = null;
+    this.build();
+    // неподвижные люди из мира
+    for (const s of world.statics) people.add({ ...s, static: true, y: s.y !== undefined ? s.y : CURB, seed: Math.floor(Math.abs(s.x * 131 + s.z * 17)) + 3 });
+  }
+  build() {
+    const P = this.paths, R = this.R;
+    const loops = new Map();
+    for (const b of blocks) {
+      const X0 = b.x0 - O, X1 = b.x1 + O, Z0 = b.z0 - O, Z1 = b.z1 + O;
+      const p = { closed: true, pts: [[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]], w: X1 - X0, d: Z1 - Z0, links: [], b };
+      p.len = 2 * (p.w + p.d); loops.set(b.id, p); P.push(p);
+    }
+    const sN = (p, x) => x - p.pts[0][0], sE = (p, z) => p.w + (z - p.pts[0][1]), sS = (p, x) => p.w + p.d + (p.pts[1][0] - x), sW = (p, z) => 2 * p.w + p.d + (p.pts[2][1] - z);
+    for (const a of blocks) for (const c of blocks) {
+      const A = loops.get(a.id), B = loops.get(c.id);
+      if (c.j === a.j && c.i === a.i + 1) for (const zc of [a.z0 + 2.0, a.z1 - 2.0]) { // сосед с востока
+        A.links.push({ s: sE(A, zc), to: B, toS: sW(B, zc), ax: a.x1 + O, az: zc, bx: c.x0 - O, bz: zc });
+        B.links.push({ s: sW(B, zc), to: A, toS: sE(A, zc), ax: c.x0 - O, az: zc, bx: a.x1 + O, bz: zc });
+      }
+      if (c.i === a.i && c.j === a.j + 1) for (const xc of [a.x0 + 2.0, a.x1 - 2.0]) { // сосед с юга
+        A.links.push({ s: sS(A, xc), to: B, toS: sN(B, xc), ax: xc, az: a.z1 + O, bx: xc, bz: c.z0 - O });
+        B.links.push({ s: sN(B, xc), to: A, toS: sS(A, xc), ax: xc, az: c.z0 - O, bx: xc, bz: a.z1 + O });
+      }
+    }
+    // набережные
+    const line = (x0, z0, x1, z1) => { const p = { closed: false, pts: [[x0, z0], [x1, z1]], len: Math.hypot(x1 - x0, z1 - z0), links: [] }; P.push(p); return p; };
+    const hv = i => RT[VT[i]].hw, hh = j => RT[HT[j]].hw;
+    for (const [isl, i0, i1] of [[MAIN, 0, 4], [EAST, 5, 7]]) {
+      const m = PW * 0.55;
+      line(isl.x0 + 8, HZ[0] - hh(0) - m, isl.x1 - 8, HZ[0] - hh(0) - m); line(isl.x0 + 8, HZ[3] + hh(3) + m, isl.x1 - 8, HZ[3] + hh(3) + m);
+      line(VX[i0] - hv(i0) - m, isl.z0 + 8, VX[i0] - hv(i0) - m, isl.z1 - 8); line(VX[i1] + hv(i1) + m, isl.z0 + 8, VX[i1] + hv(i1) + m, isl.z1 - 8);
+    }
+    for (const B of BRIDGES) for (const s of [-1, 1]) line(CANAL.x0 - 4, B.z + s * (B.hw + BW * 0.5), CANAL.x1 + 4, B.z + s * (B.hw + BW * 0.5));
+    // расселить
+    for (const p of P) {
+      const n = p.closed ? 3 + (R() < 0.5 ? 1 : 0) : Math.max(1, Math.round(p.len / 75));
+      for (let k = 0; k < n; k++) this.spawn(p, R() * p.len);
+    }
+  }
+  spawn(path, s) {
+    const R = this.R;
+    const pr = this.people.add({ seed: R.int(1, 1e9), y: CURB });
+    if (!pr) return;
+    pr.moving = true;
+    this.walkers.push({ p: pr, path, s, dir: R() < 0.5 ? 1 : -1, sp: R.range(1.0, 1.55), lat: R.range(-0.55, 0.55), st: 'walk', t: 0, ox: 0, oz: 0, cool: R() * 6, link: null, k: 0 });
+  }
+  at(path, s, out) {
+    if (path.closed) {
+      const w = path.w, d = path.d, L = path.len; s = ((s % L) + L) % L;
+      const [X0, Z0] = path.pts[0];
+      if (s < w) { out.x = X0 + s; out.z = Z0; out.dx = 1; out.dz = 0; }
+      else if (s < w + d) { out.x = X0 + w; out.z = Z0 + (s - w); out.dx = 0; out.dz = 1; }
+      else if (s < 2 * w + d) { out.x = X0 + w - (s - w - d); out.z = Z0 + d; out.dx = -1; out.dz = 0; }
+      else { out.x = X0; out.z = Z0 + d - (s - 2 * w - d); out.dx = 0; out.dz = -1; }
+    } else {
+      const [a, b] = path.pts, t = Math.max(0, Math.min(1, s / path.len));
+      out.x = a[0] + (b[0] - a[0]) * t; out.z = a[1] + (b[1] - a[1]) * t; out.dx = (b[0] - a[0]) / path.len; out.dz = (b[1] - a[1]) / path.len;
+    }
+    return out;
+  }
+  update(dt, car) {
+    const o = _o;
+    for (const w of this.walkers) {
+      const p = w.p; w.cool -= dt; w.t += dt;
+      // отскок от машины игрока
+      if (car) {
+        const rx = p.x - car.x, rz = p.z - car.z, d2 = rx * rx + rz * rz;
+        if (d2 < 60 && car.speed > 2.2 && w.st !== 'dodge') {
+          const fx = Math.sin(car.a), fz = Math.cos(car.a);
+          const ahead = rx * fx + rz * fz, side = rx * fz - rz * fx;
+          if (ahead > -1 && ahead < 1.6 + car.speed * 0.55 && Math.abs(side) < 1.55) {
+            const sg = side >= 0 ? 1 : -1;
+            w.jx = fz * sg * 1.9; w.jz = -fx * sg * 1.9; w.st0 = w.st === 'dodge' ? w.st0 : w.st; w.st = 'dodge'; w.t = 0; p.hop = 1;
+            p.a = Math.atan2(-rx, -rz);
+            if (this.onScare) this.onScare(p, Math.sqrt(d2));
+          }
+        }
+      }
+      if (w.st === 'dodge') {
+        const k = Math.min(1, w.t / 0.32);
+        w.ox += (w.jx * k - w.ox) * Math.min(1, dt * 14); w.oz += (w.jz * k - w.oz) * Math.min(1, dt * 14);
+        p.moving = false;
+        if (w.t > 1.25) { w.st = w.st0 || 'walk'; w.t = 0; p.moving = true; }
+      } else { const dec = Math.exp(-dt * 1.4); w.ox *= dec; w.oz *= dec; }
+      if (w.st === 'walk') {
+        const s0 = w.s; w.s += w.dir * w.sp * dt;
+        const path = w.path;
+        if (path.closed) {
+          if (w.cool < 0) for (const l of path.links) {
+            const a = Math.min(s0, w.s), b = Math.max(s0, w.s);
+            if (l.s >= a && l.s < b) { w.cool = 9; if (this.R() < 0.42) { w.link = l; w.st = 'wait'; w.t = 0; w.s = l.s; break; } }
+          }
+          if (w.s < 0) w.s += path.len; else if (w.s >= path.len) w.s -= path.len;
+        } else if (w.s < 0 || w.s > path.len) { w.dir = -w.dir; w.s = Math.max(0, Math.min(path.len, w.s)); }
+        this.at(path, w.s, o);
+        p.x = o.x - o.dz * w.lat * (path.closed ? 1 : 1.6) + w.ox; p.z = o.z + o.dx * w.lat * (path.closed ? 1 : 1.6) + w.oz;
+        const ta = Math.atan2(o.dx * w.dir, o.dz * w.dir); p.a = turn(p.a, ta, dt * 7); p.speed = w.sp; p.moving = true;
+      } else if (w.st === 'wait') {
+        // ждём у бордюра, пока рядом едет машина
+        const l = w.link; p.moving = false; p.x = l.ax + w.ox; p.z = l.az + w.oz; p.a = turn(p.a, Math.atan2(l.bx - l.ax, l.bz - l.az), dt * 6);
+        if (w.t > 0.6 && (w.t > 6 || !this.carNear || !this.carNear((l.ax + l.bx) / 2, (l.az + l.bz) / 2))) { w.st = 'cross'; w.k = 0; w.t = 0; }
+      } else if (w.st === 'cross') {
+        const l = w.link, L = Math.hypot(l.bx - l.ax, l.bz - l.az);
+        w.k += w.sp * 1.25 * dt / L;
+        p.x = l.ax + (l.bx - l.ax) * w.k + w.ox; p.z = l.az + (l.bz - l.az) * w.k + w.oz; p.a = Math.atan2(l.bx - l.ax, l.bz - l.az); p.speed = w.sp * 1.25; p.moving = true;
+        if (w.k >= 1) { w.path = l.to; w.s = l.toS; w.dir = this.R() < 0.5 ? 1 : -1; w.st = 'walk'; w.cool = 10; w.link = null; }
+      }
+    }
+  }
+  // есть ли пешеход на переходе рядом с точкой (для машин)
+  crossingNear(x, z, r) {
+    for (const w of this.walkers) if (w.st === 'cross' || w.st === 'dodge') { const dx = w.p.x - x, dz = w.p.z - z; if (dx * dx + dz * dz < r * r) return true; }
+    return false;
+  }
+}
+const _o = { x: 0, z: 0, dx: 0, dz: 0 };
+export function turn(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * Math.min(1, k); }
+void randomLook; void EAST;

@@ -1,0 +1,267 @@
+// Интерфейс: HUD, карточки заказа, меню, пауза, настройки, магазин и гараж.
+import { CARS, CAR_ORDER } from './vehicles.js';
+import { S, UPG, UPG_ORDER } from './save.js';
+
+const sv = (vb, body, cls = '') => `<svg viewBox="${vb}" class="${cls}" aria-hidden="true">${body}</svg>`;
+export const ICON = {
+  taxi: sv('0 0 84 40', '<rect x="33" y="1" width="18" height="8" rx="2" fill="#f7b731"/><path d="M4 23c0-4 3-6 7-6l9-9c2-2 4-2 6-2h30c3 0 5 1 7 3l8 8c6 0 9 3 9 7v6c0 2-1 3-3 3H7c-2 0-3-1-3-3z" fill="#f7b731"/><path d="M25 10h14v8H19zM43 10h13l7 8H43z" fill="#441c2c"/><circle cx="21" cy="33" r="7" fill="#f7b731" stroke="#441c2c" stroke-width="3"/><circle cx="62" cy="33" r="7" fill="#f7b731" stroke="#441c2c" stroke-width="3"/>'),
+  pin: sv('0 0 30 36', '<path d="M15 1C7 1 2 7 2 14c0 9 13 21 13 21s13-12 13-21C28 7 23 1 15 1z" fill="#f8e8d2"/><circle cx="15" cy="14" r="5" fill="#441c2c"/>'),
+  check: sv('0 0 40 40', '<circle cx="20" cy="20" r="20" fill="#62eeae"/><path d="M10 20l7 7 13-14" fill="none" stroke="#441c2c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'),
+  pause: sv('0 0 42 50', '<rect x="3" y="2" width="12" height="46" rx="4" fill="#62eeae"/><rect x="27" y="2" width="12" height="46" rx="4" fill="#62eeae"/>'),
+  pauseS: sv('0 0 24 26', '<rect x="2" y="1" width="7" height="24" rx="2.5" fill="#f8e8d2"/><rect x="15" y="1" width="7" height="24" rx="2.5" fill="#f8e8d2"/>'),
+  back: sv('0 0 46 40', '<path d="M20 4L4 20l16 16M5 20h38" fill="none" stroke="#f8e8d2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'),
+  wallet: sv('0 0 52 44', '<path d="M6 12l28-9c2-1 4 0 4 2v5" fill="none" stroke="#f8e8d2" stroke-width="4" stroke-linejoin="round"/><rect x="3" y="11" width="44" height="30" rx="6" fill="none" stroke="#f8e8d2" stroke-width="4"/><path d="M33 21h16v10H33a5 5 0 010-10z" fill="#3c1a2b" stroke="#f8e8d2" stroke-width="4"/><circle cx="37" cy="26" r="2.4" fill="#f8e8d2"/>'),
+  seat: sv('0 0 72 62', '<path d="M40 6c5-2 10 1 10 6l-5 26c-1 4-3 6-7 6H18c-5 0-8 3-8 7s3 7 8 7h28c8 0 13-5 15-12l6-30c1-8-5-14-13-14-6 0-11 2-14 4z" fill="#f8e8d2"/>'),
+  gauge: sv('0 0 72 62', '<path d="M8 50a30 30 0 1156 0" fill="none" stroke="#f8e8d2" stroke-width="6" stroke-linecap="round"/><path d="M36 46l14-20" stroke="#f8e8d2" stroke-width="6" stroke-linecap="round"/><circle cx="36" cy="46" r="6" fill="#f8e8d2"/><path d="M14 44l5-2M20 26l4 4M36 18v6M54 28l-4 3" stroke="#f8e8d2" stroke-width="4" stroke-linecap="round"/>'),
+  lock: sv('0 0 46 52', '<path d="M12 22v-8a11 11 0 0122 0v8" fill="none" stroke="#d9c2c6" stroke-width="6"/><rect x="5" y="22" width="36" height="27" rx="6" fill="#d9c2c6"/><circle cx="23" cy="33" r="4" fill="#6c4454"/><rect x="21" y="34" width="4" height="9" rx="2" fill="#6c4454"/>'),
+  ok: sv('0 0 46 40', '<path d="M5 21l12 12L41 6" fill="none" stroke="#3a1728" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'),
+  cam: sv('0 0 58 52', '<rect x="3" y="14" width="36" height="28" rx="6" fill="#f8e8d2"/><path d="M41 24l14-8v24l-14-8z" fill="#f8e8d2"/><rect x="9" y="6" width="14" height="8" rx="3" fill="#f8e8d2"/><circle cx="21" cy="28" r="6" fill="#34142c"/>'),
+  nav: sv('0 0 58 52', '<path d="M52 4L6 24l20 5 6 20z" fill="#f8e8d2"/>'),
+  map: sv('0 0 58 52', '<path d="M4 14l14-6 16 6 0 32-16-6-14 6zM18 8v32M34 46l16-6V26" fill="none" stroke="#f8e8d2" stroke-width="4" stroke-linejoin="round"/><path d="M44 2c-5 0-8 4-8 8 0 6 8 13 8 13s8-7 8-13c0-4-3-8-8-8z" fill="#f8e8d2"/><circle cx="44" cy="10" r="3" fill="#34142c"/>'),
+  gfx: sv('0 0 58 52', '<path d="M22 6l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM44 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f8e8d2"/>'),
+  note: sv('0 0 58 52', '<path d="M20 40V10l28-6v30" fill="none" stroke="#f8e8d2" stroke-width="5" stroke-linejoin="round"/><ellipse cx="13" cy="41" rx="9" ry="7" fill="#f8e8d2"/><ellipse cx="41" cy="35" rx="9" ry="7" fill="#f8e8d2"/>'),
+  vol: sv('0 0 58 52', '<path d="M5 19h10l14-12v38L15 33H5z" fill="#f8e8d2"/><path d="M37 16c5 5 5 15 0 20M44 9c9 9 9 25 0 34" fill="none" stroke="#f8e8d2" stroke-width="5" stroke-linecap="round"/>'),
+  pad: sv('0 0 58 52', '<circle cx="29" cy="26" r="22" fill="none" stroke="#f8e8d2" stroke-width="5"/><circle cx="29" cy="26" r="6" fill="#f8e8d2"/><path d="M29 4v16M9 34l15-5M49 34l-15-5" stroke="#f8e8d2" stroke-width="5"/>'),
+  person: sv('0 0 46 46', '<circle cx="23" cy="23" r="22" fill="#441c2c" stroke="#62eeae" stroke-width="2"/><circle cx="23" cy="16" r="7" fill="#62eeae"/><path d="M9 38c0-9 6-13 14-13s14 4 14 13z" fill="#62eeae"/>'),
+  dest: sv('0 0 46 46', '<path d="M23 2C13 2 7 9 7 18c0 11 16 26 16 26s16-15 16-26C39 9 33 2 23 2z" fill="#ff5f8a" stroke="#441c2c" stroke-width="2"/><circle cx="23" cy="18" r="6.5" fill="#fff3dc"/>'),
+  arrow: sv('0 0 46 46', '<path d="M23 3l17 34-17-9-17 9z" fill="#62eeae" stroke="#441c2c" stroke-width="3" stroke-linejoin="round"/>'),
+  chev: sv('0 0 22 34', '<path d="M4 4l13 13L4 30" fill="none" stroke="#3a1728" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>', 'ch'),
+  route: sv('0 0 84 88', '<path d="M64 6c-8 0-13 6-13 13 0 9 13 20 13 20s13-11 13-20c0-7-5-13-13-13z" fill="none" stroke="#62eeae" stroke-width="5"/><circle cx="64" cy="19" r="4" fill="#62eeae"/><circle cx="16" cy="72" r="9" fill="none" stroke="#62eeae" stroke-width="6"/><path d="M26 70c14-4 14-18 26-22 6-2 10-4 12-8" fill="none" stroke="#62eeae" stroke-width="5" stroke-linecap="round"/>'),
+  horn: sv('0 0 46 46', '<path d="M6 17h9l14-10v32L15 29H6z" fill="currentColor"/><path d="M35 15c4 4 4 12 0 16" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>'),
+  left: sv('0 0 46 46', '<path d="M30 6L12 23l18 17" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'),
+  right: sv('0 0 46 46', '<path d="M16 6l18 17-18 17" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'),
+  tires: sv('0 0 64 64', '<circle cx="32" cy="32" r="28" fill="currentColor"/><circle cx="32" cy="32" r="17" fill="var(--bgc,#3c1a2b)"/><circle cx="32" cy="32" r="11" fill="currentColor"/><g stroke="var(--bgc,#3c1a2b)" stroke-width="4"><path d="M32 4v10M32 50v10M4 32h10M50 32h10M12 12l7 7M45 45l7 7M52 12l-7 7M19 45l-7 7"/></g>', 'i'),
+  brakes: sv('0 0 64 64', '<circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="32" cy="32" r="9" fill="currentColor"/><g fill="currentColor"><circle cx="32" cy="16" r="3.5"/><circle cx="48" cy="32" r="3.5"/><circle cx="32" cy="48" r="3.5"/><circle cx="16" cy="32" r="3.5"/></g><path d="M50 8a30 30 0 0110 24" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>', 'i'),
+  engine: sv('0 0 64 64', '<path d="M14 22h8l4-6h14v6h8l6 8h6v18h-6l-4 6H22l-6-8H8V30h6z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M24 12h20M4 30v18" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>', 'i'),
+  susp: sv('0 0 64 64', '<g transform="rotate(35 32 32)"><rect x="27" y="2" width="10" height="12" rx="3" fill="currentColor"/><rect x="27" y="50" width="10" height="12" rx="3" fill="currentColor"/><path d="M20 16h24M20 24h24M20 32h24M20 40h24M20 48h24" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M44 16L20 24M44 24L20 32M44 32L20 40M44 40L20 48" stroke="currentColor" stroke-width="3"/></g>', 'i'),
+};
+const PIC = {
+  tires: sv('0 0 230 230', '<ellipse cx="115" cy="205" rx="80" ry="12" fill="rgba(0,0,0,.3)"/><circle cx="115" cy="110" r="96" fill="#2a2230"/><circle cx="115" cy="110" r="96" fill="none" stroke="#4a3f50" stroke-width="10" stroke-dasharray="6 9"/><circle cx="115" cy="110" r="62" fill="#cfd6da"/><circle cx="115" cy="110" r="50" fill="#eef2f4"/><g fill="#8c949a"><circle cx="115" cy="76" r="9"/><circle cx="147" cy="99" r="9"/><circle cx="135" cy="137" r="9"/><circle cx="95" cy="137" r="9"/><circle cx="83" cy="99" r="9"/></g><circle cx="115" cy="110" r="14" fill="#6d7880"/>'),
+  brakes: sv('0 0 230 230', '<ellipse cx="115" cy="205" rx="80" ry="12" fill="rgba(0,0,0,.3)"/><circle cx="115" cy="110" r="92" fill="#cfd6da"/><circle cx="115" cy="110" r="92" fill="none" stroke="#9aa3a8" stroke-width="5" stroke-dasharray="3 14"/><circle cx="115" cy="110" r="40" fill="#8c949a"/><circle cx="115" cy="110" r="16" fill="#3a2f3a"/><path d="M150 26a92 92 0 0152 70l-34 8a58 58 0 00-30-44z" fill="#e8452f"/><g fill="#3a2f3a"><circle cx="115" cy="84" r="6"/><circle cx="141" cy="110" r="6"/><circle cx="115" cy="136" r="6"/><circle cx="89" cy="110" r="6"/></g>'),
+  engine: sv('0 0 230 230', '<ellipse cx="115" cy="208" rx="86" ry="11" fill="rgba(0,0,0,.3)"/><rect x="40" y="86" width="150" height="96" rx="12" fill="#9aa3a8"/><rect x="56" y="52" width="118" height="44" rx="8" fill="#e8452f"/><g fill="#3a2f3a"><rect x="68" y="34" width="14" height="24" rx="4"/><rect x="96" y="34" width="14" height="24" rx="4"/><rect x="124" y="34" width="14" height="24" rx="4"/><rect x="152" y="34" width="14" height="24" rx="4"/></g><circle cx="78" cy="140" r="24" fill="#3a2f3a"/><circle cx="78" cy="140" r="12" fill="#cfd6da"/><circle cx="152" cy="150" r="16" fill="#3a2f3a"/><path d="M78 116l74 18M78 164l74 2" stroke="#2a2230" stroke-width="7"/><rect x="186" y="110" width="26" height="30" rx="6" fill="#6d7880"/>'),
+  susp: sv('0 0 230 230', '<ellipse cx="115" cy="210" rx="60" ry="10" fill="rgba(0,0,0,.3)"/><rect x="100" y="14" width="30" height="40" rx="8" fill="#6d7880"/><rect x="104" y="170" width="22" height="36" rx="8" fill="#6d7880"/><rect x="108" y="50" width="14" height="124" fill="#cfd6da"/><g fill="none" stroke="#62eeae" stroke-width="13" stroke-linecap="round"><path d="M72 62h86M72 90h86M72 118h86M72 146h86M72 174h86"/></g><g stroke="#3fc48c" stroke-width="8"><path d="M158 62L72 90M158 90L72 118M158 118L72 146M158 146L72 174"/></g>'),
+};
+const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+
+export class UI {
+  constructor(root, H) {
+    this.root = root; this.H = H; this.marks = {}; this.moneyShown = S.money; this.cur = null; this.tab = 'game'; this.shopSel = S.car; this.garSel = 'tires'; this.thumbs = {};
+    root.innerHTML = `
+<div id="hud" class="hide">
+  <div class="tl">
+    <div class="pill status" id="status">${ICON.taxi}<i class="bar"></i><span id="st-text">Свободен</span></div>
+    <div class="sub hide" id="st-sub"></div>
+    <div class="card offer hide" id="offer">
+      <div class="row">${ICON.taxi.replace('<svg', '<svg style="width:calc(var(--h)*84);height:calc(var(--h)*40)"')}<i class="bar"></i><span>Новый заказ</span></div>
+      <div class="line"></div>
+      <div class="row route">${ICON.pin}<span id="of-route"></span></div>
+      <div class="meta" id="of-meta"></div>
+      <button class="btn-accept" id="of-btn">Принять<span id="of-key">E</span><i id="of-bar"></i></button>
+    </div>
+    <div class="card done hide" id="done">
+      <div class="row"><span class="chk">${ICON.check}</span><span>Заказ выполнен</span></div>
+      <div style="height:calc(var(--h)*12)"></div>
+      <div class="r2"><span>Поездка</span><span id="dn-fare"></span></div>
+      <div class="r2"><span>Чаевые</span><span id="dn-tip"></span></div>
+      <div class="line"></div>
+      <div class="total" id="dn-total"></div>
+    </div>
+  </div>
+  <div class="pill money" id="money"><em>$</em><span id="money-v">0</span></div>
+  <button class="pill" id="btn-pause" aria-label="Пауза">${ICON.pauseS}</button>
+  <canvas id="minimap" width="392" height="396"></canvas>
+  <div class="pill" id="toast"></div>
+  <div class="pill hide" id="hint"></div>
+  <div id="marks"></div>
+  <div id="touch">
+    <div id="stickzone"></div><div id="stickbase"><div id="stickknob"></div></div>
+    <button class="tbtn" id="tb-left" aria-label="Влево">${ICON.left}</button><button class="tbtn" id="tb-right" aria-label="Вправо">${ICON.right}</button>
+    <button class="tbtn" id="tb-gas">ГАЗ</button><button class="tbtn" id="tb-brake">ТОРМОЗ</button><button class="tbtn" id="tb-horn" aria-label="Сигнал">${ICON.horn}</button>
+  </div>
+</div>
+<div class="screen on" id="s-load"><div class="logo">ТАКСИ<div class="chk">${'<i></i>'.repeat(12)}</div><small>Пальма-Бэй · 1984</small></div><div class="lbar"><i id="l-bar"></i></div><div class="ltxt" id="l-txt">Строим город…</div></div>
+<div class="screen" id="s-menu">
+  <div class="menu-col">
+    <div class="logo">ТАКСИ<div class="chk">${'<i></i>'.repeat(12)}</div><small>Пальма-Бэй · 1984</small></div>
+    <button class="btn mint" data-a="play" id="m-play">Играть</button>
+    <button class="btn" data-a="shop">Магазин авто</button>
+    <button class="btn" data-a="garage">Улучшения</button>
+    <button class="btn" data-a="settings">Настройки</button>
+    <div class="menu-stats" id="m-stats"></div>
+  </div>
+  <div class="ver">сборка ${typeof __BUILD__ !== 'undefined' ? __BUILD__ : ''}</div>
+</div>
+<div class="screen" id="s-pause">
+  <div class="panel pausebox"><h2>${ICON.pause}Пауза</h2>
+    <button class="btn mint" data-a="resume">Продолжить</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="menu">В главное меню</button></div>
+  <div class="panel curr hide" id="curr">${ICON.route}<div><b>Текущий заказ</b><span id="cu-route"></span><em id="cu-dist"></em></div></div>
+</div>
+<div class="screen" id="s-set">
+  <div id="preview"></div>
+  <div class="set-h"><button class="back" data-a="back" aria-label="Назад">${ICON.back}</button><i class="bar"></i>Настройки</div>
+  <div class="tabs"><button data-tab="game" class="on">Игра</button><i class="bar"></i><button data-tab="sound">Звук</button><i class="bar"></i><button data-tab="ctrl">Управление</button></div>
+  <div class="set-body" id="set-body"></div>
+  <div class="prev-l">Предпросмотр</div>
+  <button class="btn mint apply" data-a="apply">${ICON.ok}<i class="bar"></i>Применить</button>
+</div>
+<div class="screen" id="s-shop">
+  <div class="head"><button class="back" data-a="back" aria-label="Назад">${ICON.back}</button><i class="bar c"></i>Магазин авто<div class="wal">${ICON.wallet}<i class="bar c"></i><span class="wal-v"></span></div></div>
+  <div class="panel shop-info"><h3 class="it" id="sh-name"></h3><div class="mu"></div>
+    <div class="stats"><div class="stat">${ICON.seat}<i class="bar"></i><span id="sh-seats"></span></div><div class="stat">${ICON.gauge}<i class="bar"></i><span id="sh-kmh"></span></div></div>
+    <div class="cl"></div><button class="btn" id="sh-btn"></button><div class="note" id="sh-note"></div></div>
+  <div class="cars" id="sh-cars"></div>
+</div>
+<div class="screen" id="s-garage">
+  <div class="head"><button class="back" data-a="back" aria-label="Назад">${ICON.back}</button><i class="bar c"></i>Улучшения<div class="wal">${ICON.wallet}<i class="bar c"></i><span class="wal-v"></span></div></div>
+  <div class="panel g-name it"><span id="g-car"></span><div class="mu"></div></div>
+  <div class="panel g-list" id="g-list"></div>
+  <div class="panel g-det"><h4 class="it" id="g-title"></h4><div class="pic" id="g-pic"></div><div class="lv" id="g-lv"></div><div class="dots" id="g-dots"></div><div class="cl"></div><div class="st" id="g-stat"></div><div class="pc" id="g-pct"></div><button class="btn mint" id="g-btn"></button></div>
+</div>
+<div class="screen" id="s-help"><div class="panel helpbox"><h2>Как играть</h2><div id="help-body"></div><button class="btn mint" data-a="helpok">Поехали</button></div></div>`;
+    this.el = id => root.querySelector('#' + id);
+    root.addEventListener('click', e => {
+      const b = e.target.closest('[data-a]'); if (b) { H.click && H.click(); this.act(b.dataset.a); return; }
+      const t = e.target.closest('[data-tab]'); if (t) { H.click && H.click(); this.tab = t.dataset.tab; this.renderSettings(); }
+    });
+    this.el('of-btn').addEventListener('click', () => H.accept());
+    this.el('btn-pause').addEventListener('click', () => H.pause());
+    this.el('sh-btn').addEventListener('click', () => this.shopAction());
+    this.el('g-btn').addEventListener('click', () => { H.upgrade(this.garSel); });
+    this.scale(); addEventListener('resize', () => this.scale());
+    this.setMoney(S.money, false);
+  }
+  scale() {
+    const w = innerWidth, h = innerHeight, port = h > w;
+    const base = Math.min(w / 1672, h / 941);
+    const s = port ? Math.min(w / 900, h / 1500) : base;
+    const touch = this.root.classList.contains('touch');
+    const hs = port ? Math.min(0.78, Math.max(w / 660, 0.5)) : Math.max(base, touch ? Math.min(0.62, h / 620) : 0.5);
+    this.s = s; this.hs = hs;
+    document.documentElement.style.setProperty('--s', s + 'px'); document.documentElement.style.setProperty('--h', hs + 'px');
+  }
+  setTouch(on, mode) { this.root.classList.toggle('touch', on); this.root.classList.toggle('mode-stick', mode === 'stick'); this.root.classList.toggle('mode-pedals', mode !== 'stick'); this.el('of-key').classList.toggle('hide', on); this.scale(); }
+  act(a) { const H = this.H; if (H[a]) H[a](); }
+  screen(name) {
+    this.cur = name;
+    for (const s of this.root.querySelectorAll('.screen')) s.classList.toggle('on', s.id === 's-' + name);
+    this.el('hud').classList.toggle('hide', !!name && name !== 'pause' && name !== 'help'); this.root.classList.toggle('scr', !!name);
+    if (name === 'menu') this.renderMenu(); if (name === 'settings' || name === 'set') this.renderSettings(); if (name === 'shop') this.renderShop(); if (name === 'garage') this.renderGarage();
+  }
+  loading(p, txt) { this.el('l-bar').style.width = Math.round(p * 100) + '%'; if (txt) this.el('l-txt').textContent = txt; }
+  // --- HUD
+  setStatus(text, sub) { this.el('st-text').textContent = text; const s = this.el('st-sub'); if (sub) { s.innerHTML = sub; s.classList.remove('hide'); } else s.classList.add('hide'); }
+  showOffer(o, kmText) {
+    this.el('done').classList.add('hide');
+    this.el('of-route').textContent = `${o.from.short} → ${o.to.short}`;
+    this.el('of-meta').innerHTML = `<span><b>${kmText}</b></span><span>≈ <b>$${o.fare}</b></span><span><b>${o.n}</b> ${o.n === 1 ? 'пассажир' : o.n < 5 ? 'пассажира' : 'пассажиров'}${o.lug ? ' · багаж' : ''}</span>`;
+    const c = this.el('offer'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL();
+  }
+  offerTime(k) { this.el('of-bar').style.transform = `scaleX(${Math.max(0, k)})`; }
+  hideOffer() { this.el('offer').classList.add('hide'); this.syncTL(); }
+  // плашка статуса уступает место карточке заказа или итога
+  syncTL() { const card = !this.el('offer').classList.contains('hide') || !this.el('done').classList.contains('hide'); this.el('status').classList.toggle('hide', card); this.el('hud').classList.toggle('card-on', card); }
+  showDone(r) {
+    this.el('offer').classList.add('hide');
+    this.el('dn-fare').textContent = '$' + r.fare; this.el('dn-tip').textContent = '$' + r.tip; this.el('dn-total').textContent = '+$' + r.total;
+    const c = this.el('done'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL();
+  }
+  hideDone() { this.el('done').classList.add('hide'); this.syncTL(); }
+  setMoney(v, anim = true) {
+    this.moneyTarget = v;
+    if (!anim) { this.moneyShown = v; this.el('money-v').textContent = v; for (const e of this.root.querySelectorAll('.wal-v')) e.textContent = '$' + v; return; }
+    const m = this.el('money'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop');
+  }
+  tick(dt) {
+    if (this.moneyShown !== this.moneyTarget) {
+      const d = this.moneyTarget - this.moneyShown, st = Math.sign(d) * Math.max(1, Math.ceil(Math.abs(d) * dt * 5));
+      this.moneyShown = Math.abs(st) >= Math.abs(d) ? this.moneyTarget : this.moneyShown + st;
+      this.el('money-v').textContent = this.moneyShown; for (const e of this.root.querySelectorAll('.wal-v')) e.textContent = '$' + this.moneyShown;
+    }
+    if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) this.el('toast').classList.remove('on'); }
+  }
+  toast(t, d = 2.6) { const e = this.el('toast'); e.textContent = t; e.classList.add('on'); this.toastT = d; }
+  hint(html) { const e = this.el('hint'); if (!html) { e.classList.add('hide'); return; } e.innerHTML = html; e.classList.remove('hide'); }
+  // маркер на экране: kind = person | dest | arrow | null
+  mark(id, kind, x, y, rot = 0, bob = false) {
+    let m = this.marks[id];
+    if (!kind) { if (m) m.el.style.display = 'none'; return; }
+    if (!m) { m = this.marks[id] = { el: document.createElement('div'), kind: null }; m.el.className = 'mark'; this.el('marks').appendChild(m.el); }
+    if (m.kind !== kind) { m.kind = kind; m.el.innerHTML = ICON[kind]; }
+    m.el.classList.toggle('bob', bob);
+    m.el.style.display = ''; m.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${rot.toFixed(3)}rad)`;
+  }
+  // --- меню
+  renderMenu() {
+    this.el('m-play').textContent = S.stats.trips > 0 ? 'Продолжить' : 'Играть';
+    this.el('m-stats').innerHTML = S.stats.trips > 0 ? `В кошельке <b>$${S.money}</b> · поездок <b>${S.stats.trips}</b> · заработано <b>$${S.stats.earned}</b>` : 'Развози пассажиров по Пальма-Бэй, копи на новые машины и улучшения.';
+  }
+  pauseInfo(o, dist) { const c = this.el('curr'); if (!o) { c.classList.add('hide'); return; } c.classList.remove('hide'); this.el('cu-route').textContent = `${o.from.short} → ${o.to.short}`; this.el('cu-dist').textContent = dist; }
+  // --- настройки
+  renderSettings() {
+    for (const b of this.root.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === this.tab);
+    const st = S.set, body = this.el('set-body'), H = this.H;
+    const slider = (id, v) => `<div class="sl" data-sl="${id}"><div class="tr"></div><div class="fi" style="width:${v * 100}%"></div><div class="kn" style="left:${v * 100}%"></div></div>`;
+    const seg = (id, opts, cur) => `<div class="seg" data-seg="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    if (this.tab === 'game') body.innerHTML = `
+      <div class="srow">${ICON.cam}<i class="bar"></i><span>Масштаб камеры</span><span class="val" id="v-zoom">${Math.round(st.zoom * 100)}%</span>${slider('zoom', (st.zoom - 0.7) / 0.8)}</div>
+      <div class="srow">${ICON.nav}<i class="bar"></i><span>Стрелки маршрута</span><button class="tg ${st.arrows ? 'on' : ''}" data-tg="arrows" role="switch" aria-checked="${st.arrows}" aria-label="Стрелки маршрута"></button></div>
+      <div class="srow">${ICON.map}<i class="bar"></i><span>Вращение мини-карты</span><button class="tg ${st.mapRot ? 'on' : ''}" data-tg="mapRot" role="switch" aria-checked="${st.mapRot}" aria-label="Вращение мини-карты"></button></div>
+      <div class="srow">${ICON.gfx}<i class="bar"></i><span>Графика</span>${seg('quality', [['auto', 'Авто'], ['low', 'Низк.'], ['mid', 'Средн.'], ['high', 'Выс.']], st.quality)}</div>`;
+    else if (this.tab === 'sound') body.innerHTML = `
+      <div class="srow">${ICON.note}<i class="bar"></i><span>Музыка</span><span class="val" id="v-music">${Math.round(st.music * 100)}%</span>${slider('music', st.music)}</div>
+      <div class="srow">${ICON.vol}<i class="bar"></i><span>Звуки</span><span class="val" id="v-sfx">${Math.round(st.sfx * 100)}%</span>${slider('sfx', st.sfx)}</div>`;
+    else body.innerHTML = `
+      <div class="srow">${ICON.pad}<i class="bar"></i><span>На телефоне</span>${seg('touch', [['stick', 'Стик'], ['pedals', 'Руль и педали']], st.touch)}</div>
+      <div class="srow col"><div class="keys"><div><kbd>W A S D</kbd>или стрелки — газ, тормоз, руль</div><div><kbd>Пробел</kbd>ручной тормоз</div><div><kbd>E</kbd>принять заказ · <kbd>H</kbd>сигнал</div><div><kbd>Esc</kbd>пауза · <kbd>M</kbd>музыка</div><div>Стик на телефоне: куда тянешь — туда едет.</div></div></div>`;
+    for (const t of body.querySelectorAll('[data-tg]')) t.onclick = () => { const k = t.dataset.tg; S.set[k] = !S.set[k]; t.classList.toggle('on', S.set[k]); t.setAttribute('aria-checked', S.set[k]); H.click && H.click(); H.setting(k, S.set[k]); };
+    for (const g of body.querySelectorAll('[data-seg]')) for (const b of g.querySelectorAll('button')) b.onclick = () => { const k = g.dataset.seg; S.set[k] = b.dataset.v; for (const o of g.querySelectorAll('button')) o.classList.toggle('on', o === b); H.click && H.click(); H.setting(k, S.set[k]); };
+    for (const sl of body.querySelectorAll('[data-sl]')) {
+      const k = sl.dataset.sl;
+      const set = (e) => { const r = sl.getBoundingClientRect(); const v = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); sl.querySelector('.fi').style.width = v * 100 + '%'; sl.querySelector('.kn').style.left = v * 100 + '%'; const val = k === 'zoom' ? Math.round((0.7 + v * 0.8) * 20) / 20 : Math.round(v * 20) / 20; S.set[k] = val; const lab = this.el('v-' + k); if (lab) lab.textContent = Math.round(val * 100) + '%'; H.setting(k, val); };
+      sl.onpointerdown = (e) => { sl.setPointerCapture(e.pointerId); set(e); sl.onpointermove = set; };
+      sl.onpointerup = sl.onpointercancel = () => { sl.onpointermove = null; };
+    }
+  }
+  previewRect() { const r = this.el('preview').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
+  // --- магазин
+  renderShop() {
+    const id = this.shopSel, c = CARS[id], owned = S.owned.includes(id);
+    this.el('sh-name').textContent = c.name;
+    this.el('sh-seats').textContent = `${c.seats} ${c.seats < 5 ? 'пассажира' : 'пассажиров'}`; this.el('sh-kmh').textContent = `${c.kmh} км/ч`;
+    const b = this.el('sh-btn'), n = this.el('sh-note');
+    b.className = 'btn';
+    if (owned && S.car === id) { b.innerHTML = 'В гараже · выбрана'; b.classList.add('lock'); n.textContent = ''; }
+    else if (owned) { b.innerHTML = `${ICON.ok}<i class="bar"></i>Выбрать`; b.classList.add('mint'); n.textContent = 'Машина уже ваша'; }
+    else if (S.money >= c.price) { b.innerHTML = `Купить за $${c.price}`; b.classList.add('mint'); n.textContent = `Останется $${S.money - c.price}`; }
+    else { b.innerHTML = `${ICON.lock}<i class="bar"></i>Купить за $${c.price}`; b.classList.add('lock'); n.textContent = `Не хватает $${c.price - S.money}`; }
+    this.el('sh-cars').innerHTML = CAR_ORDER.map(k => { const q = CARS[k], ow = S.owned.includes(k); return `<button class="carc ${k === id ? 'on' : ''}" data-car="${k}"><div><b>${q.name}</b><span>${ow ? (S.car === k ? 'В гараже' : 'Куплена') : `<i class="bar"></i>$${q.price}`}</span></div>${this.thumbs[k] ? `<img src="${this.thumbs[k]}" alt="">` : ''}</button>`; }).join('');
+    for (const el of this.el('sh-cars').querySelectorAll('[data-car]')) el.onclick = () => { this.shopSel = el.dataset.car; this.H.click && this.H.click(); this.renderShop(); this.H.shopShow(this.shopSel); };
+    for (const e of this.root.querySelectorAll('.wal-v')) e.textContent = '$' + this.moneyShown;
+  }
+  shopAction() { const id = this.shopSel, c = CARS[id]; if (S.owned.includes(id)) { if (S.car !== id) this.H.select(id); } else if (S.money >= c.price) this.H.buy(id); else { this.H.deny && this.H.deny(); const b = this.el('sh-btn'); b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 220 }); } }
+  // --- гараж
+  renderGarage() {
+    const car = S.car, up = S.up[car], k = this.garSel, U = UPG[k], lv = up[k];
+    this.el('g-car').textContent = CARS[car].name;
+    this.el('g-list').innerHTML = UPG_ORDER.map(q => `<button class="g-item ${q === k ? 'on' : ''}" data-up="${q}" style="--bgc:${q === k ? '#62eeae' : '#3c1a2b'}">${ICON[q]}<i class="bar"></i><div>${UPG[q].name}<small>ур. ${up[q] + 1} из 4</small></div>${ICON.chev}</button>`).join('');
+    for (const el of this.el('g-list').querySelectorAll('[data-up]')) el.onclick = () => { this.garSel = el.dataset.up; this.H.click && this.H.click(); this.renderGarage(); this.H.garageShow(this.garSel); };
+    this.el('g-title').textContent = U.levels[Math.min(3, lv + (lv < 3 ? 1 : 0))];
+    this.el('g-pic').innerHTML = PIC[k];
+    this.el('g-dots').innerHTML = [0, 1, 2, 3].map(i => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('');
+    const b = this.el('g-btn'); b.className = 'btn';
+    if (lv >= 3) { this.el('g-lv').textContent = 'Уровень 4 — максимум'; this.el('g-stat').textContent = U.stat; this.el('g-pct').textContent = `+${U.pct * 3}%`; b.textContent = 'Установлено'; b.classList.add('lock'); }
+    else {
+      const price = U.price[lv];
+      this.el('g-lv').textContent = `Уровень ${lv + 1} → ${lv + 2}`; this.el('g-stat').textContent = U.stat; this.el('g-pct').textContent = `+${U.pct}%`;
+      if (S.money >= price) { b.textContent = `Улучшить за $${price}`; b.classList.add('mint'); } else { b.innerHTML = `${ICON.lock}<i class="bar c"></i>Нужно $${price}`; b.classList.add('lock'); }
+    }
+    for (const e of this.root.querySelectorAll('.wal-v')) e.textContent = '$' + this.moneyShown;
+  }
+  help(touch) {
+    this.el('help-body').innerHTML = touch
+      ? '<p>Тяни <b>стик</b> слева — машина едет туда, куда тянешь. <b>Тормоз</b> справа.</p><p>Жми <b>«Принять»</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p>'
+      : '<p><b>W A S D</b> или стрелки — газ, тормоз, руль. <b>Пробел</b> — ручник.</p><p>Жми <b>E</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p>';
+    this.screen('help');
+  }
+}
+void $;

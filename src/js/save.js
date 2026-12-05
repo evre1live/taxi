@@ -1,0 +1,36 @@
+// Сохранение: деньги, машины, улучшения, настройки. Хранится в браузере игрока.
+import { CAR_ORDER } from './vehicles.js';
+
+const KEY = 'taksi-save-v1';
+export const UPG = {
+  tires: { name: 'Шины', levels: ['Заводские шины', 'Дорожные шины', 'Спортивные шины', 'Гоночные шины'], stat: 'Сцепление с дорогой', pct: 15, price: [60, 140, 280] },
+  brakes: { name: 'Тормоза', levels: ['Заводские тормоза', 'Усиленные колодки', 'Вентилируемые диски', 'Спортивные тормоза'], stat: 'Тормозная сила', pct: 20, price: [50, 120, 240] },
+  engine: { name: 'Двигатель', levels: ['Заводской мотор', 'Чип-тюнинг', 'Турбонаддув', 'Форсированный мотор'], stat: 'Разгон и скорость', pct: 12, price: [90, 210, 420] },
+  susp: { name: 'Подвеска', levels: ['Заводская подвеска', 'Мягкие пружины', 'Газовые стойки', 'Пневмоподвеска'], stat: 'Комфорт и чаевые', pct: 5, price: [70, 160, 320] },
+};
+export const UPG_ORDER = ['tires', 'brakes', 'engine', 'susp'];
+
+function fresh() {
+  const up = {}; for (const c of CAR_ORDER) up[c] = { tires: 0, brakes: 0, engine: 0, susp: 0 };
+  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, stats: { trips: 0, earned: 0, tips: 0, km: 0 }, set: { zoom: 1, arrows: true, mapRot: false, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
+}
+export const S = fresh();
+export function load() {
+  try {
+    const raw = localStorage.getItem(KEY); if (!raw) return false;
+    const d = JSON.parse(raw); if (!d || d.v !== 1) return false;
+    const f = fresh();
+    S.money = Number.isFinite(d.money) ? d.money : f.money;
+    S.owned = Array.isArray(d.owned) ? d.owned.filter(c => CAR_ORDER.includes(c)) : f.owned; if (!S.owned.includes('palma')) S.owned.unshift('palma');
+    S.car = S.owned.includes(d.car) ? d.car : 'palma';
+    for (const c of CAR_ORDER) for (const k of UPG_ORDER) S.up[c][k] = Math.max(0, Math.min(3, (d.up && d.up[c] && d.up[c][k]) | 0));
+    Object.assign(S.stats, d.stats || {}); Object.assign(S.set, d.set || {});
+    return true;
+  } catch (e) { return false; }
+}
+let timer = 0;
+export function save() {
+  clearTimeout(timer);
+  timer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* хранилище недоступно — играем без сохранения */ } }, 150);
+}
+export function reset() { Object.assign(S, fresh()); save(); }

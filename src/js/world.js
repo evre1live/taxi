@@ -1,0 +1,75 @@
+// Контейнер города: геометрия копится по кускам (чанкам) и в конце превращается в сетки.
+import * as THREE from 'three';
+import { Batch, TBatch } from './geom.js';
+import { makeMain, makeDepth, makeTex, TEX, U } from './gfx.js';
+
+const CX = 37.5, CZ = 38;
+
+export class World {
+  constructor(atlas) {
+    this.atlas = atlas;
+    this.chunks = new Map();
+    this.group = new THREE.Group();
+    this.mats = null;
+    this.nightMats = [];
+    this.stats = { tris: 0, meshes: 0 };
+    this.statics = [];   // неподвижные люди (сидят, стоят, лежат)
+    this.boats = [];
+  }
+  person(x, z, a, o = {}) { this.statics.push({ x, z, a, y: o.y, pose: o.pose || 'stand', ...o }); }
+  key(x, z) { return Math.floor((x + 150) / CX) + ',' + Math.floor((z + 114) / CZ); }
+  at(x, z) {
+    const k = this.key(x, z);
+    let c = this.chunks.get(k);
+    if (!c) {
+      c = { k, main: new Batch(), road: new TBatch(), tile: new TBatch(), pave: new TBatch(), grain: new TBatch(), grass: new TBatch(), roof: new TBatch(), wood: new TBatch(), sign: new TBatch(), decal: new TBatch(), neon: new TBatch(), nglow: new TBatch(), halo: new TBatch() };
+      this.chunks.set(k, c);
+    }
+    return c;
+  }
+  makeMaterials() {
+    const a = this.atlas.tex;
+    this.mats = {
+      main: makeMain(), depth: makeDepth(),
+      road: makeTex(TEX.asphalt), tile: makeTex(TEX.tile), pave: makeTex(TEX.pave), grain: makeTex(TEX.grain), grass: makeTex(TEX.grass), roof: makeTex(TEX.roof), wood: makeTex(TEX.wood),
+      sign: makeTex(a, { alphaTest: 0.4 }),
+      decal: makeTex(a, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      neon: new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, vertexColors: true }),
+      nglow: new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true }),
+      halo: new THREE.MeshBasicMaterial({ map: TEX.glow, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true }),
+    };
+    return this.mats;
+  }
+  // превратить накопленное в сетки
+  finalize() {
+    const M = this.mats || this.makeMaterials();
+    const cfg = {
+      main: { cast: true, recv: true, depth: true }, road: { recv: true }, tile: { recv: true }, pave: { recv: true }, grain: { recv: true }, grass: { recv: true }, wood: { recv: true, cast: true },
+      roof: { cast: true, recv: true }, sign: { recv: true }, decal: { recv: true, order: 2 }, neon: { order: 5 }, nglow: { order: 6 }, halo: { order: 7 },
+    };
+    for (const c of this.chunks.values()) {
+      for (const name of Object.keys(cfg)) {
+        const b = c[name]; if (!b || !b.pos.length) continue;
+        const mesh = new THREE.Mesh(b.build(), M[name]);
+        const f = cfg[name];
+        mesh.castShadow = !!f.cast; mesh.receiveShadow = !!f.recv;
+        if (f.depth) mesh.customDepthMaterial = M.depth;
+        if (f.order) mesh.renderOrder = f.order;
+        mesh.matrixAutoUpdate = false; mesh.name = name + ':' + c.k;
+        this.group.add(mesh);
+        this.stats.tris += b.tris; this.stats.meshes++;
+        c[name] = null;
+      }
+    }
+    this.chunks.clear();
+  }
+  // яркость неона и ореолов по времени суток
+  setNight(n) {
+    if (!this.mats) return;
+    const M = this.mats;
+    M.neon.color.setScalar(0.82 + 0.18 * n);
+    M.nglow.color.setScalar(0.12 + 0.5 * n);
+    M.halo.color.setScalar(Math.max(0, n * 1.1 - 0.1));
+    U.uNight.value = n;
+  }
+}

@@ -1,0 +1,255 @@
+// Материалы, процедурные текстуры и атлас вывесок.
+import * as THREE from 'three';
+import { rng } from './geom.js';
+
+export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 } };
+
+function patchCommon(sh, sway) {
+  sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uWind = U.uWind;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec2 aFx;\nuniform float uTime;\nuniform float uWind;\nvarying float vGlow;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (sway ? 'if(aFx.y>0.0){ vec4 wp0 = modelMatrix * vec4(position,1.0); float ph = uTime*1.7 + wp0.x*0.23 + wp0.z*0.19; transformed.x += (sin(ph)+0.35*sin(ph*2.3+1.0))*aFx.y*0.42*uWind; transformed.z += cos(ph*0.83)*aFx.y*0.30*uWind; transformed.y += sin(ph*1.31)*aFx.y*0.10*uWind; }\n' : ''));
+}
+
+// основной материал: цвет по вершинам (sRGB в байтах), свечение окон/неона, покачивание листвы
+export function makeMain(opts = {}) {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, ...opts });
+  m.shadowSide = THREE.DoubleSide;
+  m.onBeforeCompile = (sh) => {
+    patchCommon(sh, true);
+    sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));\n vGlow = aFx.x;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying float vGlow;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  if (vGlow > 0.02) {
+    if (vGlow < 0.26) { // окна: днём стекло, вечером тёплый свет
+      vec3 wcol = vGlow < 0.075 ? vec3(1.0,0.78,0.42) : vGlow < 0.125 ? vec3(1.0,0.60,0.30) : vGlow < 0.175 ? vec3(1.0,0.64,0.62) : vGlow < 0.225 ? vec3(0.50,0.72,1.0) : vec3(1.0,0.86,0.55);
+      totalEmissiveRadiance += wcol * uNight * 0.95; diffuseColor.rgb *= (1.0 - 0.85*uNight);
+    } else if (vGlow < 0.51) { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.25)*4.0) * (0.3 + uNight) * 1.1; }
+    else { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.5)*2.0) * (0.5+0.8*uNight); }
+  }`);
+  };
+  m.customProgramCacheKey = () => 'main' + (opts.side || 0) + (opts.transparent ? 't' : '');
+  return m;
+}
+export function makeDepth() {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => { patchCommon(sh, true); };
+  m.customProgramCacheKey = () => 'depthSway';
+  return m;
+}
+// текстурный материал с подкраской по вершинам (sRGB)
+export function makeTex(map, opts = {}) {
+  const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, ...opts });
+  m.shadowSide = THREE.DoubleSide;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));');
+  };
+  m.customProgramCacheKey = () => 'tex' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0);
+  return m;
+}
+
+export function canvasTex(w, h, draw, repeat = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+  t.anisotropy = 4;
+  return t;
+}
+
+export const TEX = {};
+export function makeTextures() {
+  const R = rng(77);
+  // плитка тротуара: 8×8 плиток на 8 м
+  TEX.tile = canvasTex(512, 512, (g, w) => {
+    g.fillStyle = '#d6c8c0'; g.fillRect(0, 0, w, w);
+    const n = 8, s = w / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const v = 240 + R() * 15, k = R();
+      g.fillStyle = `rgb(${v | 0},${(v * (0.955 + k * 0.045)) | 0},${(v * (0.93 + k * 0.07)) | 0})`;
+      g.fillRect(i * s + 1.2, j * s + 1.2, s - 2.4, s - 2.4);
+      if (R() < 0.1) { g.fillStyle = 'rgba(120,70,60,0.05)'; g.fillRect(i * s + 1.2, j * s + 1.2, s - 2.4, s - 2.4); }
+    }
+    for (let i = 0; i < 2600; i++) { g.fillStyle = R() < 0.5 ? 'rgba(90,50,50,0.07)' : 'rgba(255,255,255,0.10)'; g.fillRect(R() * w, R() * w, 1 + R() * 1.6, 1 + R() * 1.6); }
+  });
+  // плитка площадей: крупнее, со смещением рядов
+  TEX.pave = canvasTex(512, 512, (g, w) => {
+    g.fillStyle = '#cbbfb4'; g.fillRect(0, 0, w, w);
+    const rows = 8, rh = w / rows;
+    for (let j = 0; j < rows; j++) for (let i = -1; i < 4; i++) {
+      const bw = w / 4, x = i * bw + (j % 2) * bw / 2;
+      const v = 226 + R() * 28;
+      g.fillStyle = `rgb(${v | 0},${(v * 0.975) | 0},${(v * 0.94) | 0})`;
+      g.fillRect(x + 1.3, j * rh + 1.3, bw - 2.6, rh - 2.6);
+    }
+    for (let i = 0; i < 2200; i++) { g.fillStyle = R() < 0.5 ? 'rgba(90,60,50,0.06)' : 'rgba(255,255,255,0.09)'; g.fillRect(R() * w, R() * w, 1 + R() * 1.5, 1 + R() * 1.5); }
+  });
+  // асфальт: 12 м
+  TEX.asphalt = canvasTex(512, 512, (g, w) => {
+    g.fillStyle = '#d2cacc'; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 26; i++) {
+      const x = R() * w, y = R() * w, r = 40 + R() * 90;
+      for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, w], [0, -w]]) {
+        const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        const d = R() < 0.5;
+        gr.addColorStop(0, d ? 'rgba(60,40,50,0.06)' : 'rgba(255,245,240,0.07)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+      }
+    }
+    for (let i = 0; i < 9000; i++) { const d = R(); g.fillStyle = d < 0.45 ? 'rgba(50,30,40,0.16)' : d < 0.9 ? 'rgba(255,250,245,0.16)' : 'rgba(255,220,190,0.3)'; const s = 0.8 + R() * 1.5; g.fillRect(R() * w, R() * w, s, s); }
+  });
+  // зерно: трава, песок, гравий на крышах
+  TEX.grain = canvasTex(256, 256, (g, w) => {
+    g.fillStyle = '#e4e4e4'; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 5200; i++) { const d = R(); g.fillStyle = d < 0.5 ? 'rgba(40,40,40,0.13)' : 'rgba(255,255,255,0.20)'; const s = 0.8 + R() * 1.8; g.fillRect(R() * w, R() * w, s, s); }
+  });
+  // трава: мазки
+  TEX.grass = canvasTex(256, 256, (g, w) => {
+    g.fillStyle = '#dcdcdc'; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 2600; i++) {
+      const x = R() * w, y = R() * w, l = 3 + R() * 6, d = R();
+      g.strokeStyle = d < 0.5 ? 'rgba(30,60,30,0.16)' : 'rgba(255,255,220,0.22)'; g.lineWidth = 1 + R();
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 3, y - l); g.stroke();
+    }
+  });
+  // черепица: 2.4 м, 6 рядов
+  TEX.roof = canvasTex(256, 256, (g, w) => {
+    const rows = 6, rh = w / rows, cols = 8, cw = w / cols;
+    for (let j = 0; j < rows; j++) {
+      for (let i = -1; i < cols + 1; i++) {
+        const x = i * cw + (j % 2) * cw / 2, y = j * rh;
+        const v = 205 + R() * 50;
+        const gr = g.createLinearGradient(0, y, 0, y + rh);
+        gr.addColorStop(0, `rgb(${v | 0},${v | 0},${v | 0})`); gr.addColorStop(0.75, `rgb(${(v * 0.9) | 0},${(v * 0.88) | 0},${(v * 0.88) | 0})`); gr.addColorStop(1, `rgb(${(v * 0.62) | 0},${(v * 0.58) | 0},${(v * 0.6) | 0})`);
+        g.fillStyle = gr; g.fillRect(x, y, cw, rh);
+        const g2 = g.createLinearGradient(x, 0, x + cw, 0);
+        g2.addColorStop(0, 'rgba(60,30,30,0.35)'); g2.addColorStop(0.12, 'rgba(60,30,30,0)'); g2.addColorStop(0.5, 'rgba(255,255,255,0.14)'); g2.addColorStop(0.88, 'rgba(60,30,30,0)'); g2.addColorStop(1, 'rgba(60,30,30,0.35)');
+        g.fillStyle = g2; g.fillRect(x, y, cw, rh);
+      }
+    }
+  });
+  TEX.roof.anisotropy = 8;
+  // доски
+  TEX.wood = canvasTex(256, 256, (g, w) => {
+    const n = 8, s = w / n;
+    for (let i = 0; i < n; i++) {
+      const v = 200 + R() * 50;
+      g.fillStyle = `rgb(${v | 0},${(v * 0.96) | 0},${(v * 0.9) | 0})`; g.fillRect(0, i * s, w, s);
+      g.fillStyle = 'rgba(60,35,25,0.5)'; g.fillRect(0, i * s, w, 1.6);
+      for (let k = 0; k < 16; k++) { g.fillStyle = 'rgba(70,40,30,0.10)'; g.fillRect(R() * w, i * s + R() * s, 20 + R() * 60, 1); }
+      const jx = R() * w; g.fillStyle = 'rgba(60,35,25,0.45)'; g.fillRect(jx, i * s, 1.6, s);
+      g.fillStyle = 'rgba(40,25,20,0.5)'; g.beginPath(); g.arc(jx + 5, i * s + s / 2, 1.5, 0, 7); g.arc(jx - 5, i * s + s / 2, 1.5, 0, 7); g.fill();
+    }
+  });
+  // конус света фар (узкий яркий конец — сверху)
+  TEX.beam = canvasTex(128, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,236,190,0.95)'); gr.addColorStop(0.25, 'rgba(255,226,170,0.5)'); gr.addColorStop(1, 'rgba(255,220,160,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(w * 0.36, 0); g.lineTo(w * 0.64, 0); g.lineTo(w * 0.98, h); g.lineTo(w * 0.02, h); g.closePath();
+    g.filter = 'none'; g.fill();
+    const g2 = g.createLinearGradient(0, 0, w, 0); g2.addColorStop(0, 'rgba(0,0,0,1)'); g2.addColorStop(0.22, 'rgba(0,0,0,0)'); g2.addColorStop(0.78, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,1)');
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = g2; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+  }, false);
+  return TEX;
+}
+
+// ---------- атлас вывесок, декалей и неона ----------
+export class Atlas {
+  constructor(size = 2048) {
+    this.size = size;
+    this.canvas = document.createElement('canvas'); this.canvas.width = this.canvas.height = size;
+    this.g = this.canvas.getContext('2d');
+    this.x = 4; this.y = 4; this.rowH = 0;
+    this.tex = new THREE.CanvasTexture(this.canvas);
+    this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
+    this.tex.generateMipmaps = true; this.tex.minFilter = THREE.LinearMipmapLinearFilter;
+  }
+  add(w, h, draw) {
+    w = Math.ceil(w); h = Math.ceil(h);
+    const pad = 6, S = this.size;
+    if (this.x + w + pad > S) { this.x = 4; this.y += this.rowH + pad; this.rowH = 0; }
+    if (this.y + h + pad > S) { console.warn('Атлас переполнен'); return { u0: 0, v0: 0, u1: 0.01, v1: 0.01, w, h, asp: w / h }; }
+    const g = this.g;
+    g.save(); g.translate(this.x, this.y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); draw(g, w, h); g.restore();
+    const r = { u0: this.x / S, u1: (this.x + w) / S, v1: 1 - this.y / S, v0: 1 - (this.y + h) / S, w, h, asp: w / h };
+    this.x += w + pad; this.rowH = Math.max(this.rowH, h);
+    this.tex.needsUpdate = true;
+    return r;
+  }
+  // надпись на плашке
+  board(text, o = {}) {
+    const px = o.px || 56, font = `${o.weight || 700} ${px}px ${o.font || 'Oswald'}`;
+    const g = this.g; g.font = font;
+    const ls = o.ls || 0;
+    const tw = g.measureText(text).width + ls * text.length;
+    const padX = o.padX !== undefined ? o.padX : px * 0.45, padY = o.padY !== undefined ? o.padY : px * 0.22;
+    const w = tw + padX * 2, h = px * 1.12 + padY * 2;
+    return this.add(w, h, (g, w, h) => {
+      if (o.bg) { g.fillStyle = o.bg; rr(g, 0, 0, w, h, o.radius || 0); g.fill(); }
+      if (o.border) { g.strokeStyle = o.border; g.lineWidth = o.bw || 5; rr(g, (o.bw || 5) / 2 + 2, (o.bw || 5) / 2 + 2, w - (o.bw || 5) - 4, h - (o.bw || 5) - 4, Math.max(0, (o.radius || 0) - 3)); g.stroke(); }
+      g.font = font; g.textBaseline = 'middle'; g.textAlign = 'left';
+      if (ls) try { g.letterSpacing = ls + 'px'; } catch (e) { /* нет поддержки */ }
+      if (o.shadow) { g.fillStyle = o.shadow; g.fillText(text, padX + px * 0.05, h / 2 + px * 0.09); }
+      if (o.stroke) { g.strokeStyle = o.stroke; g.lineWidth = o.sw || px * 0.12; g.lineJoin = 'round'; g.strokeText(text, padX, h / 2 + px * 0.04); }
+      g.fillStyle = o.fg || '#fff'; g.fillText(text, padX, h / 2 + px * 0.04);
+      if (ls) try { g.letterSpacing = '0px'; } catch (e) { /* */ }
+    });
+  }
+  // неоновая надпись: возвращает { core, glow }
+  neon(text, o = {}) {
+    const px = o.px || 90, font = `${o.weight || 400} ${px}px ${o.font || 'Pacifico'}`;
+    const g = this.g; g.font = font;
+    const ls = o.ls || 0;
+    const tw = g.measureText(text).width + ls * text.length, pad = px * (o.pad !== undefined ? o.pad : 0.55);
+    const w = tw + pad * 2, h = px * 1.3 + pad * 2;
+    const color = o.color || '#ff5fa2';
+    const drawT = (g, glow) => {
+      g.font = font; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineCap = 'round';
+      if (ls) try { g.letterSpacing = ls + 'px'; } catch (e) { /* */ }
+      if (glow) {
+        g.shadowColor = color; g.shadowBlur = px * 0.42; g.strokeStyle = color; g.lineWidth = px * 0.16;
+        g.strokeText(text, pad, h / 2); g.strokeText(text, pad, h / 2);
+        g.shadowBlur = 0;
+      } else {
+        g.strokeStyle = color; g.lineWidth = o.tube || px * 0.11; g.strokeText(text, pad, h / 2);
+        g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = (o.tube || px * 0.11) * 0.36; g.strokeText(text, pad, h / 2);
+        if (o.fill) { g.fillStyle = o.fill; g.fillText(text, pad, h / 2); }
+      }
+      if (ls) try { g.letterSpacing = '0px'; } catch (e) { /* */ }
+    };
+    const core = this.add(w, h, g => drawT(g, false));
+    const glow = this.add(w * 0.5, h * 0.5, g => { g.scale(0.5, 0.5); drawT(g, true); });
+    return { core, glow, asp: w / h };
+  }
+  // неоновый рисунок по контуру: draw(g) рисует path в координатах w×h
+  neonShape(w, h, color, path, tube = 9) {
+    const core = this.add(w, h, g => {
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      g.strokeStyle = color; g.lineWidth = tube; path(g); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = tube * 0.36; path(g); g.stroke();
+    });
+    const glow = this.add(w * 0.5, h * 0.5, g => {
+      g.scale(0.5, 0.5); g.lineJoin = 'round'; g.lineCap = 'round';
+      g.shadowColor = color; g.shadowBlur = tube * 3.6; g.strokeStyle = color; g.lineWidth = tube * 1.5; path(g); g.stroke(); path(g); g.stroke();
+    });
+    return { core, glow, asp: w / h };
+  }
+}
+export function rr(g, x, y, w, h, r) {
+  g.beginPath();
+  if (r <= 0) { g.rect(x, y, w, h); return; }
+  r = Math.min(r, w / 2, h / 2);
+  g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r); g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+}
+
+// радиальное пятно света (для ореолов и пятен на земле)
+export function glowTexture() {
+  return canvasTex(128, 128, (g, w) => {
+    const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.14)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+  }, false);
+}

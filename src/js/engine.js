@@ -1,0 +1,128 @@
+// Рендерер, изометрическая камера, свет и тени.
+import * as THREE from 'three';
+import { CAM, CF, CR } from './config.js';
+
+const PI = Math.PI;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+export class Engine {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', stencil: true });
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.NoToneMapping;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.setClearColor(0x157f78, 1);
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 120, 520);
+    this.dirF = new THREE.Vector3(CF.x * Math.cos(CAM.pitch), -Math.sin(CAM.pitch), CF.z * Math.cos(CAM.pitch));
+    this.target = new THREE.Vector3();
+    this.zoom = 1; this.viewH = CAM.viewH; this.aspect = 1; this.halfW = 1; this.halfH = 1;
+    this.pixelRatio = 1; this.quality = 'high';
+    this.viewport = null; // {x,y,w,h} в CSS-пикселях — окно предпросмотра
+
+    // свет
+    this.sun = new THREE.DirectionalLight(0xffffff, 1);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.05; this.sun.shadow.radius = 2.2;
+    this.sun.shadow.camera.near = 1; this.sun.shadow.camera.far = 420;
+    this.fill = new THREE.DirectionalLight(0xffffff, 1);
+    this.fill.position.set(0.9, 0.55, 0.25);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
+    this.scene.add(this.sun, this.sun.target, this.fill, this.hemi);
+    this.sunDir = new THREE.Vector3();
+    this.night = 0;
+    this.setNight(0);
+    this.setQuality('high');
+  }
+  setQuality(q) {
+    this.quality = q;
+    const weak = q === 'low' || q === 'min';
+    const dpr = Math.min(window.devicePixelRatio || 1, weak ? 1 : q === 'mid' ? 1.5 : 2);
+    this.pixelRatio = dpr;
+    const ms = weak ? 1024 : 2048;
+    this.sun.castShadow = q !== 'min'; // на самом слабом уровне теней нет вовсе
+    if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
+    this.sun.shadow.radius = weak ? 1.2 : 2.2;
+    this.shadowSkip = q === 'low'; this.renderer.shadowMap.autoUpdate = !this.shadowSkip; this.renderer.shadowMap.needsUpdate = true;
+    this.resize();
+  }
+  resize() {
+    const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
+    this.width = w; this.height = h;
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.renderer.setSize(w, h, false);
+    this.updateFrustum();
+  }
+  updateFrustum() {
+    const vp = this.viewport;
+    const w = vp ? vp.w : this.width, h = vp ? vp.h : this.height;
+    const a = this.aspect = w / Math.max(1, h);
+    const V = this.viewH / this.zoom;
+    if (a >= 1) { this.halfH = V / 2; this.halfW = this.halfH * a; }
+    else { this.halfW = V * 0.56; this.halfH = this.halfW / a; }
+    const c = this.camera;
+    c.left = -this.halfW; c.right = this.halfW; c.top = this.halfH; c.bottom = -this.halfH;
+    c.updateProjectionMatrix();
+  }
+  // 0 — золотой час, 1 — вечер
+  setNight(n) {
+    this.night = n; this.shadowDirty = true;
+    const el = lerp(36, 21, n) * PI / 180;
+    const hx = -0.6, hz = 0.8;
+    this.sunDir.set(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el)).normalize();
+    // цвета заданы в линейном пространстве (доля света на белой поверхности)
+    const L3 = (o, d, e) => o.setRGB(lerp(d[0], e[0], n), lerp(d[1], e[1], n), lerp(d[2], e[2], n));
+    L3(this.sun.color, [0.85, 0.78, 0.425], [0.50, 0.25, 0.20]); this.sun.intensity = PI;
+    L3(this.fill.color, [0.234, 0.13, 0.161], [0.17, 0.10, 0.25]); this.fill.intensity = PI;
+    L3(this.hemi.color, [0.42, 0.36, 0.46], [0.50, 0.33, 0.56]); L3(this.hemi.groundColor, [0.50, 0.36, 0.34], [0.60, 0.33, 0.42]); this.hemi.intensity = PI;
+  }
+  // камера смотрит на точку target (на земле)
+  look(x, z, zoom) {
+    if (zoom !== undefined && zoom !== this.zoom) { this.zoom = zoom; this.updateFrustum(); }
+    this.target.set(x, 0, z);
+    const c = this.camera;
+    c.position.copy(this.target).addScaledVector(this.dirF, -300);
+    c.up.set(0, 1, 0);
+    c.lookAt(this.target);
+    c.updateMatrixWorld();
+    // тени: коробка вокруг видимой области, привязка к текселям
+    // на низком качестве солнце и карта теней пересчитываются через кадр (запас по краям это позволяет)
+    this.tick = (this.tick || 0) + 1;
+    if (this.shadowSkip && (this.tick & 1) && !this.shadowDirty) return;
+    this.shadowDirty = false; this.renderer.shadowMap.needsUpdate = true;
+    const W = this.halfW * 2, D = this.halfH * 2 / Math.sin(CAM.pitch);
+    const R = Math.ceil(0.5 * Math.hypot(W, D) * 1.04 + (this.shadowSkip ? 8 : 6));
+    const sc = this.sun.shadow.camera;
+    if (sc.right !== R) { sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
+    const L = this.sunDir;
+    const lx = _v1.set(0, 1, 0).cross(L).normalize(), ly = _v2.copy(L).cross(lx).normalize();
+    const texel = 2 * R / this.sun.shadow.mapSize.x;
+    const T = this.target;
+    const a = Math.round(T.dot(lx) / texel) * texel, b = Math.round(T.dot(ly) / texel) * texel, cc = T.dot(L);
+    _v3.set(0, 0, 0).addScaledVector(lx, a).addScaledVector(ly, b).addScaledVector(L, cc);
+    this.sun.target.position.copy(_v3);
+    this.sun.position.copy(_v3).addScaledVector(L, 210);
+    this.sun.target.updateMatrixWorld();
+  }
+  // мировая точка на земле → экран (CSS-пиксели)
+  project(x, y, z, out) {
+    _v1.set(x, y, z).project(this.camera);
+    const vp = this.viewport;
+    const w = vp ? vp.w : this.width, h = vp ? vp.h : this.height, ox = vp ? vp.x : 0, oy = vp ? vp.y : 0;
+    out.x = ox + (_v1.x * 0.5 + 0.5) * w; out.y = oy + (-_v1.y * 0.5 + 0.5) * h;
+    return out;
+  }
+  render(scene = this.scene, camera = this.camera) {
+    const r = this.renderer, vp = this.viewport;
+    if (vp) {
+      r.setScissorTest(true);
+      const y = this.height - vp.y - vp.h;
+      r.setViewport(vp.x, y, vp.w, vp.h); r.setScissor(vp.x, y, vp.w, vp.h);
+    } else { r.setScissorTest(false); r.setViewport(0, 0, this.width, this.height); }
+    r.render(scene, camera);
+  }
+}
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
