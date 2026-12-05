@@ -227,5 +227,9 @@ async function boot() {
   setState('menu');
   requestAnimationFrame(loop);
 }
-boot().catch(e => { console.error(e); const t = document.getElementById('l-txt'); if (t) t.textContent = 'Не удалось запустить игру: ' + (e && e.message ? e.message : e); });
+boot().catch(e => {
+  console.error(e);
+  const t = document.getElementById('l-txt'), m = String(e && e.message ? e.message : e);
+  if (t) t.textContent = /webgl/i.test(m) ? 'Браузер не дал включить 3D-графику (WebGL). Обновите браузер или откройте игру в другом.' : 'Не удалось запустить игру: ' + m;
+});
 void CAM;

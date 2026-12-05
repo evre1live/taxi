@@ -107,7 +107,7 @@ svg{display:block}
 .logo .chk i:nth-child(even){background:transparent;box-shadow:0 calc(var(--s)*22) 0 var(--cream)}
 .lbar{width:calc(var(--s)*520);height:calc(var(--s)*12);border-radius:calc(var(--s)*6);background:rgba(248,232,210,.18);overflow:hidden;margin-top:calc(var(--s)*40)}
 .lbar i{display:block;height:100%;width:0;background:var(--mint);border-radius:inherit;transition:width .2s}
-.ltxt{font-size:calc(var(--s)*26);font-weight:500;color:var(--dim)}
+.ltxt{font-size:calc(var(--s)*26);font-weight:500;color:var(--dim);text-align:center;max-width:88vw;line-height:1.35}
 /* меню */
 #s-menu{background:linear-gradient(90deg,rgba(52,20,44,.94) 0%,rgba(52,20,44,.82) 30%,rgba(52,20,44,0) 62%)}
 .menu-col{position:absolute;left:calc(var(--s)*96);top:50%;transform:translateY(-50%);width:calc(var(--s)*470);display:flex;flex-direction:column;gap:calc(var(--s)*18)}
