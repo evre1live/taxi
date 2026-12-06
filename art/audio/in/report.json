@@ -1,0 +1,267 @@
+[
+ {
+  "file": "ui_click-1.mp3",
+  "bytes": 25946,
+  "md5": "96c5a9915d307489eb61957873bcf560"
+ },
+ {
+  "file": "ui_click-2.mp3",
+  "bytes": 25946,
+  "md5": "3176e19d7207abf7387d2b63804d2e32"
+ },
+ {
+  "file": "ui_deny-1.mp3",
+  "bytes": 27618,
+  "md5": "2178146d835cb79f0771209092ae683b"
+ },
+ {
+  "file": "ui_deny-2.mp3",
+  "bytes": 27618,
+  "md5": "00a08c12b1e7eee4821ab1efdc0c82fd"
+ },
+ {
+  "file": "offer-1.mp3",
+  "bytes": 40156,
+  "md5": "0fbfe3abf1ed16d8a083e4913086e9a1"
+ },
+ {
+  "file": "offer-2.mp3",
+  "bytes": 40156,
+  "md5": "69f5e988d9c8930766c0c7f318b0ffa8"
+ },
+ {
+  "file": "accept-1.mp3",
+  "bytes": 34305,
+  "md5": "a65b797455e859d60d7e93928fe7d7c1"
+ },
+ {
+  "file": "accept-2.mp3",
+  "bytes": 34305,
+  "md5": "cc2a6c3604a8f300ee90acd5ade2ee37"
+ },
+ {
+  "file": "cash-1.mp3",
+  "bytes": 41828,
+  "md5": "4fe85befaa7487de89562cec7e0ab2af"
+ },
+ {
+  "file": "cash-2.mp3",
+  "bytes": 41828,
+  "md5": "af9594e8b40af1c5137b59ba042ca803"
+ },
+ {
+  "file": "fanfare-1.mp3",
+  "bytes": 53531,
+  "md5": "8e2c649cb22ae630dd4aebba91653b15"
+ },
+ {
+  "file": "fanfare-2.mp3",
+  "bytes": 53531,
+  "md5": "ddee5983e9dba12c80c1a846bc0e0a8c"
+ },
+ {
+  "file": "upgrade-1.mp3",
+  "bytes": 43918,
+  "md5": "0e3fa67df299134e6caf883ab0c300c6"
+ },
+ {
+  "file": "upgrade-2.mp3",
+  "bytes": 43918,
+  "md5": "2e0f74350b3f98d835ec2d38e17a0459"
+ },
+ {
+  "file": "door_open-1.mp3",
+  "bytes": 30961,
+  "md5": "5d4a982356c91238cbcfc7ae3701cdd3"
+ },
+ {
+  "file": "door_open-2.mp3",
+  "bytes": 30961,
+  "md5": "188d3da5804ca13a52b5dbb06ed699a9"
+ },
+ {
+  "file": "door_close-1.mp3",
+  "bytes": 30961,
+  "md5": "b4d4d2fd959f587acf1f96b930f1f4cf"
+ },
+ {
+  "file": "door_close-2.mp3",
+  "bytes": 30961,
+  "md5": "9a2ee2e24ca5c2c4e51f268cfdefba43"
+ },
+ {
+  "file": "trunk_open-1.mp3",
+  "bytes": 32215,
+  "md5": "9fc4620d46d3e4df8257d999e076d4b0"
+ },
+ {
+  "file": "trunk_open-2.mp3",
+  "bytes": 32215,
+  "md5": "f7a4bcd93114f4fbd92a614b81bf4ea7"
+ },
+ {
+  "file": "trunk_close-1.mp3",
+  "bytes": 30961,
+  "md5": "d060ccec0657511211fbe2abde68359b"
+ },
+ {
+  "file": "trunk_close-2.mp3",
+  "bytes": 30961,
+  "md5": "e97e302d5c5414a897df047a714607fc"
+ },
+ {
+  "file": "horn-1.mp3",
+  "bytes": 29289,
+  "md5": "87d4d64e5d1a1419ff06f4e7d8e8629b"
+ },
+ {
+  "file": "horn-2.mp3",
+  "bytes": 29289,
+  "md5": "7e3c03a8cd4a687f777d9480f5a62478"
+ },
+ {
+  "file": "honk-1.mp3",
+  "bytes": 29289,
+  "md5": "c00754e558860eabe979ef92dc79c016"
+ },
+ {
+  "file": "honk-2.mp3",
+  "bytes": 29289,
+  "md5": "1aba51116f8880470dadb92ddd2ccaa2"
+ },
+ {
+  "file": "honk-3.mp3",
+  "bytes": 29289,
+  "md5": "a83a13e15b6dcf1b5115b7cf3207ed17"
+ },
+ {
+  "file": "honk-4.mp3",
+  "bytes": 29289,
+  "md5": "77b525a3c882ad61a601183a8bc884e6"
+ },
+ {
+  "file": "crash_light-1.mp3",
+  "bytes": 30961,
+  "md5": "9bdc971870622633c7f295ac3e7aee45"
+ },
+ {
+  "file": "crash_light-2.mp3",
+  "bytes": 30961,
+  "md5": "323b5e657ed4aa9b3fa3a04a11229033"
+ },
+ {
+  "file": "crash_heavy-1.mp3",
+  "bytes": 40156,
+  "md5": "3b814af572ce6fa3011112e20ea87f05"
+ },
+ {
+  "file": "crash_heavy-2.mp3",
+  "bytes": 40156,
+  "md5": "6c5f762f981a2ed585d52f6f413c5d02"
+ },
+ {
+  "file": "curb-1.mp3",
+  "bytes": 27618,
+  "md5": "cbc9f86cfc88f9feed652292d96f6c9c"
+ },
+ {
+  "file": "curb-2.mp3",
+  "bytes": 27618,
+  "md5": "47a1d517b6d2b9f109d6fd769afa987f"
+ },
+ {
+  "file": "hey_man-1.mp3",
+  "bytes": 34305,
+  "md5": "a2cdde3d634a85d59536d93c4f8e45a3"
+ },
+ {
+  "file": "hey_man-2.mp3",
+  "bytes": 34305,
+  "md5": "7ab0b1ae3ff14dd85ee197e3b9670673"
+ },
+ {
+  "file": "hey_woman-1.mp3",
+  "bytes": 34305,
+  "md5": "d6f1f239e5e8624b22d1f685d175f96a"
+ },
+ {
+  "file": "hey_woman-2.mp3",
+  "bytes": 34305,
+  "md5": "2a24d4f95f16a7b0236b418628cee455"
+ },
+ {
+  "file": "splash-1.mp3",
+  "bytes": 50187,
+  "md5": "302c1f3b47109e6a83988b7527251687"
+ },
+ {
+  "file": "splash-2.mp3",
+  "bytes": 50187,
+  "md5": "506d963c96b41cdd13903d4a7f734028"
+ },
+ {
+  "file": "engine_start-1.mp3",
+  "bytes": 53531,
+  "md5": "b4960497c3dfda4863d0113e2ecf330b"
+ },
+ {
+  "file": "engine_start-2.mp3",
+  "bytes": 53531,
+  "md5": "95f9d905fa821b3177a03f189edf7c9b"
+ },
+ {
+  "file": "engine_idle-1.mp3",
+  "bytes": 114135,
+  "md5": "0c2ff49a25f47fa983463af41c7c09d7"
+ },
+ {
+  "file": "engine_run-1.mp3",
+  "bytes": 146318,
+  "md5": "768b66b46db2aa501f0e967831bd41df"
+ },
+ {
+  "file": "skid-1.mp3",
+  "bytes": 82370,
+  "md5": "2779435c94aea07f7bc56a1bb5ed55c2"
+ },
+ {
+  "file": "amb_day-1.mp3",
+  "bytes": 338161,
+  "md5": "46a25497ff93fdfc8bbb8e715f98524a"
+ },
+ {
+  "file": "amb_night-1.mp3",
+  "bytes": 338161,
+  "md5": "03fa763f861d7219e4ca8cc9d65ba1e5"
+ },
+ {
+  "file": "sea-1.mp3",
+  "bytes": 258331,
+  "md5": "fd983fb506372f5af9805fbb6c08115d"
+ },
+ {
+  "file": "garage-1.mp3",
+  "bytes": 258331,
+  "md5": "3b62edb7484d089ccccee59fd4beca64"
+ },
+ {
+  "file": "radio_day_1-1.mp3",
+  "bytes": 1938706,
+  "md5": "d2b097b78d4bc2c3281c8c0118190e6c"
+ },
+ {
+  "file": "radio_day_2-1.mp3",
+  "bytes": 1938706,
+  "md5": "245bf4dc7e4a8e714db71d4bd69f9c04"
+ },
+ {
+  "file": "radio_night-1.mp3",
+  "bytes": 1938706,
+  "md5": "262296062cd4cb81da253a8b7d5fb17f"
+ },
+ {
+  "file": "menu-1.mp3",
+  "bytes": 1218706,
+  "md5": "ef9b0bc0ecd972fe4213f8f1731b9888"
+ }
+]
