@@ -16,6 +16,11 @@
    "concept": "Plain light grey background, soft even light, no long shadows, no people, no cars, no extra text",
    "edit": "Draw a completely different building in exactly the same art style, the same isometric camera angle and the same lighting as this picture. Do not copy the cinema, its sign or its marquee. The new building is",
    "editTail": "The whole building complete and free-standing: full roof, all walls down to the ground, nothing cropped, main entrance facing the viewer. Stylized 3D render, hand-painted textures, rich detail. No text and no letters anywhere, sign boards are blank. Plain light grey background, no people, no cars, no street"
+  },
+  "person": {
+   "lead": "A single cartoon character, 3D game asset concept, full body, straight front view, standing upright in an A-pose: both arms straight and held out to the sides at 45 degrees away from the body, open hands with fingers together, legs straight and slightly apart, feet flat on the ground pointing forward, head straight, calm friendly face. Whole figure in frame with margin above the head and below the feet.",
+   "style": "Stylized 3D render in the style of a colourful mobile game, 1980s Miami mood. Chunky simple proportions, slightly oversized head, big simple hands, smooth clean surfaces, flat solid colors with soft shading, no patterns on clothes, no logos, no outlines",
+   "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, nothing in the hands, no bag, no hat, no glasses, no text"
   }
  },
  "groupDefaults": {
@@ -36,6 +41,12 @@
    "geometry": "standard",
    "faces": 24000,
    "tex": 1024
+  },
+  "person": {
+   "textureQuality": "standard",
+   "geometry": "standard",
+   "faces": 5000,
+   "tex": 512
   }
  },
  "models": [
@@ -1153,6 +1164,53 @@
      "tint": "ffd08a"
     }
    ]
+  },
+  {
+   "id": "pd-guy",
+   "group": "person",
+   "lead": "person",
+   "name": "Парень в рубашке и шортах",
+   "prompt": "a young man with short dark brown hair and light tan skin, wearing a plain bright green short-sleeve polo shirt, plain royal blue knee-length shorts and white sneakers",
+   "tint": {
+    "top": {
+     "hue": [
+      80,
+      165
+     ],
+     "sat": 0.3,
+     "val": 0.15
+    },
+    "bottom": {
+     "hue": [
+      195,
+      260
+     ],
+     "sat": 0.3,
+     "val": 0.15
+    },
+    "skin": {
+     "hue": [
+      5,
+      42
+     ],
+     "sat": 0.18,
+     "satMax": 0.75,
+     "val": 0.5
+    },
+    "hair": {
+     "hue": [
+      340,
+      45
+     ],
+     "sat": 0.12,
+     "val": 0.1,
+     "valMax": 0.48,
+     "y": [
+      0.7,
+      1.1
+     ]
+    }
+   }
   }
  ]
 }

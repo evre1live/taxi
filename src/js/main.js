@@ -16,6 +16,7 @@ import { CARS } from './vehicles.js';
 import { CAM, CF, CR } from './config.js';
 import { pois, VX, poiById, routeTo, poiDistance, queryColliders, surfaceR } from './map.js';
 import { People } from './people.js';
+import { loadFolk, loadClips, FOLK_IDS } from './folk.js';
 import { Peds } from './peds.js';
 import { PlayerCar } from './car.js';
 import { Traffic } from './traffic.js';
@@ -113,7 +114,7 @@ async function boot() {
   show.useModels();
   try { ui.thumbs = show.thumbs(); } catch (e) { console.warn('миниатюры', e); }
   // остальные такси (и всё, что не успело к старту) подставляются, когда придут
-  const lateCars = loadModels(Object.keys(MODELS).filter(id => MODELS[id].kind !== 'prop')).then(() => {
+  const lateCars = loadModels(Object.keys(MODELS).filter(id => MODELS[id].kind !== 'prop' && MODELS[id].kind !== 'folk')).then(() => {
     if (TAXI_MODEL[S.car] && car.model !== TAXI_MODEL[S.car] && model(TAXI_MODEL[S.car])) car.setModel(S.car, S.up[S.car]);
     if (show.useModels()) { try { ui.thumbs = show.thumbs(); if (G.state === 'shop') ui.renderShop(); } catch (e) { console.warn('миниатюры', e); } }
   });
@@ -122,7 +123,11 @@ async function boot() {
   const reAO = () => { clearTimeout(G.aoT); G.aoT = setTimeout(() => { if (!G.ao) return; try { const old = G.ao, t0 = performance.now(); G.ao = bakeAO(engine.renderer, world.group, engine.post.ok); G.aoN = (G.aoN || 1) + 1; G.aoAt = performance.now(); G.aoMs = G.aoAt - t0; if (old.rt) old.rt.dispose(); } catch (e) { console.warn('Тени в углах не пересняты.', e && e.message); } }, Math.max(250, 4000 - (performance.now() - (G.aoAt || -1e9)))); }; // не чаще раза в четыре секунды: на медленной сети модели приходят по одной
   const siteQ = [...world.sites].sort((a, b) => Math.hypot(a.x - car.x, a.z - car.z) - Math.hypot(b.x - car.x, b.z - car.z));
   const siteRun = async () => { for (let S; (S = siteQ.shift());) { if (attachModel(world, S, await loadModel(S.id))) reAO(); } };
-  Promise.all([lateCars, siteRun(), siteRun()]).then(() => { G.modelsDone = true; });
+  // люди-модели: сетки и движения приходят после старта; до тех пор (и на самой слабой графике) люди — фигурки из частей.
+  // ?folk=0 — оставить фигурки
+  const folkLoad = new URLSearchParams(location.search).get('folk') === '0' ? Promise.resolve() :
+    Promise.all([loadClips(), ...FOLK_IDS.map(id => loadFolk(id, TEXQ.small, 160))]).then(([ok, ...types]) => { if (ok) people.setFolk(types); });
+  Promise.all([lateCars, siteRun(), siteRun(), folkLoad]).then(() => { G.modelsDone = true; });
   const orders = new Orders(people, car, {
     onState: (st) => { if (st === 'offer') ui.showOffer(orders.offer, fmtKm(orders.offer.len)); else ui.hideOffer(); if (st === 'free') ui.hideDone(); fx.setZone(orders.target()); },
     onPay: (r) => { ui.showDone(r); ui.setMoney(S.money); },
@@ -136,6 +141,7 @@ async function boot() {
 
   function applyQuality() {
     let q = S.set.quality; if (q === 'auto') q = G.autoQ || (coarse ? 'mid' : 'high');
+    people.folkOk = q !== 'min'; people.folkShadow = q !== 'low'; // на самой слабой графике люди остаются фигурками из частей, на слабой — модели без теней
     if (engine.quality !== q) { engine.setQuality(q); if (G.nightInit) { world.setNight(engine.night); car.setNight(engine.night); } } // яркость огней зависит от того, включена ли обработка кадра
   }
   applyQuality();
@@ -177,6 +183,7 @@ async function boot() {
     const sf = clamp(car.speed / 18, 0, 1), fxv = Math.sin(car.a), fzv = Math.cos(car.a);
     let tx = car.x + fxv * clamp(car.vf * 0.5, -2.5, 8), tz = car.z + fzv * clamp(car.vf * 0.5, -2.5, 8), zm = S.set.zoom / (1 + 0.24 * sf);
     if (st === 'menu') { const port = engine.height > engine.width; tx = car.x + (port ? CF.x * -9 : CR.x * -9 + CF.x * 1.5); tz = car.z + (port ? CF.z * -9 : CR.z * -9 + CF.z * 1.5); zm = 1.08; }
+    if (G.camAt) { tx = G.camAt.x; tz = G.camAt.z; if (G.camAt.zoom) zm = G.camAt.zoom; } // для проверок и снимков: камера смотрит в заданную точку, машина остаётся где была
     const k = 1 - Math.exp(-dt * (st === 'play' ? 4.2 : 3)); G.cam.x += (tx - G.cam.x) * k; G.cam.z += (tz - G.cam.z) * k; G.zoom += (zm - G.zoom) * (1 - Math.exp(-dt * 2.2));
     G.shake *= Math.exp(-dt * 7);
   }
@@ -203,6 +210,7 @@ async function boot() {
     if (st !== 'pause') spinSites(world, dt * n, G.cam.x, G.cam.z);
     fx.update(dt * n, st === 'play' ? orders.route : null, S.set.arrows && (orders.state === 'toPickup' || orders.state === 'ride'), G.time);
     if (st === 'settings') { engine.renderer.setScissorTest(false); engine.renderer.setViewport(0, 0, engine.width, engine.height); engine.renderer.setClearColor(0x34142c, 1); engine.renderer.clear(); engine.renderer.setClearColor(0x157f78, 1); }
+    people.draw(G.cam.x, G.cam.z, Math.hypot(engine.halfW, engine.halfH / Math.sin(CAM.pitch)) + 6);
     engine.render();
     window.__frames = (window.__frames || 0) + 1;
     // автоподбор качества

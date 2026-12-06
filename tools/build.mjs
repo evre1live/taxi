@@ -52,7 +52,7 @@ writeFileSync(join(out, 'index.html'), html);
 
 // модели машин из Tripo: сетки и текстуры (готовит tools/cars.py)
 const md = join(root, 'assets/models');
-if (existsSync(md)) { mkdirSync(join(out, 'models'), { recursive: true }); for (const f of readdirSync(md)) if (/\.(mesh\.json|webp)$/.test(f)) copyFileSync(join(md, f), join(out, 'models', f)); }
+if (existsSync(md)) { mkdirSync(join(out, 'models'), { recursive: true }); for (const f of readdirSync(md)) if (/\.(mesh\.json|webp)$/.test(f) || f === 'mocap.json') copyFileSync(join(md, f), join(out, 'models', f)); }
 
 // звук из ElevenLabs: дорожка коротких звуков, петли и музыка (готовит tools/audio.py)
 const ad = join(root, 'assets/audio');

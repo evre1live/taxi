@@ -1831,6 +1831,23 @@
      "ffd89e"
     ]
    ]
+  },
+  "pd-guy": {
+   "id": "pd-guy",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4830,
+   "verts": 3355,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.75,
+   "native": {
+    "top": "2aa53c",
+    "bottom": "2a55da",
+    "skin": "d78758",
+    "hair": "403029"
+   },
+   "name": "Парень в рубашке и шортах"
   }
  }
 }

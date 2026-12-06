@@ -136,6 +136,18 @@ await page.click('#s-garage [data-a="back"]'); await frames(page, 2);
 await ev(`if (d.G.state !== 'play') d.setState('play'); d.tp('park'); d.sim(0.2);`); await frames(page, 2);
 const spin0 = await ev(`return d.world.sites.find(x => x.id === 'lm-park').mesh.rotation.y`); await frames(page, 5);
 ok('карусель в парке крутится', await ev(`const s = d.world.sites.find(x => x.id === 'lm-park'); return s.spin > 0 && s.mesh.rotation.y`) !== spin0, 'состояние: ' + await ev(`return d.G.state`));
+// 7б. люди — модели со скелетом: один вид человека на всех, позы из клипов; на самой слабой графике — прежние фигурки
+await page.waitForFunction(() => window.__dbg.people.folk, null, { timeout: 30000 }).catch(() => {});
+await ev(`d.tp('rio'); d.sim(0.3);`); await frames(page, 3);
+ok('люди — модели со скелетом', await ev(`const P = d.people, T = P.types[0]; return P.folk && P.types.length >= 1 && P.shown >= 3 && T.mesh.count === P.shown && T.mesh.parent === d.engine.scene && !P.m.torso.visible && P.m.hat.visible`), await ev(`const P = d.people; return 'в кадре ' + P.shown + ', видов ' + P.types.length + ', клипы ' + P.folk`));
+ok('пешеход идёт клипом походки, стоящий — «занятием»', await ev(`const P = d.people, w = d.peds.walkers.find(w => w.p.moving && w.p.an && w.st === 'walk'), s = P.list.find(p => p.static && p.pose === 'stand' && p.an); return !!w && w.p.an.cur.name === 'walk' && w.p.an.cur.stride > 1 && !!s && ['relax', 'look', 'fold', 'talk'].includes(s.an.cur.name)`));
+const row0 = await ev(`const T = d.people.types[0]; return Array.from(T.data.subarray(0, 64 * 4 * Math.max(1, T.count))).reduce((a, v, i) => a + v * (1 + i % 7), 0)`); await frames(page, 4);
+ok('позы людей меняются от кадра к кадру', await ev(`const T = d.people.types[0]; return Array.from(T.data.subarray(0, 64 * 4 * Math.max(1, T.count))).reduce((a, v, i) => a + v * (1 + i % 7), 0)`) !== row0);
+ok('кости людей целы', await ev(`const T = d.people.types[0], D = T.data; for (let r = 0; r < T.count; r++) for (let b = 0; b < T.nb; b++) { const o = r * 256 + b * 8, n = Math.hypot(D[o], D[o + 1], D[o + 2], D[o + 3]); if (!(Math.abs(n - 1) < 0.02) || !(Math.abs(D[o + 4]) < 3 && Math.abs(D[o + 5]) < 3 && Math.abs(D[o + 6]) < 3)) return false; } return T.count > 0`));
+await ev(`d.S.set.quality = 'min'; d.H.setting('quality', 'min');`); await frames(page, 3);
+ok('на самой слабой графике люди — фигурки из частей', await ev(`const P = d.people; return P.m.torso.visible && P.types[0].mesh.count === 0 && P.shown === 0`));
+await ev(`d.S.set.quality = 'high'; d.H.setting('quality', 'high');`); await frames(page, 3);
+ok('на высокой графике модели возвращаются', await ev(`const P = d.people; return !P.m.torso.visible && P.types[0].mesh.count > 0`));
 // 8. сохранение переживает перезагрузку
 // сторож тишины: плеер «играет», но звука нет — игра сама уходит на музыку из кода
 await ev(`const s = d.sound; s.mprobe.getFloatTimeDomainData = (b) => b.fill(0); s.scene = null; s.setScene('menu');`);
@@ -156,6 +168,8 @@ await page.tap('#m-play'); await frames(page, 2); await page.tap('[data-a="helpo
 ok('телефон: сенсорный интерфейс включён', await ev(`return document.querySelector('#ui').classList.contains('touch') && getComputedStyle(document.querySelector('#touch')).display !== 'none'`));
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 }).catch(() => {});
 ok('телефон: текстуры зданий вдвое меньше', await ev(`const m = d.model('lm-rio'); return !!m && m.tex.image.width === 512 && d.world.sites.every(x => x.mesh)`), await ev(`const m = d.model('lm-rio'); return m ? String(m.tex.image.width) : 'нет модели'`));
+await page.waitForFunction(() => window.__dbg.people.folk, null, { timeout: 30000 }).catch(() => {});
+ok('телефон: текстуры людей вдвое меньше', await ev(`const T = d.people.types[0]; return !!T && T.mat.map.image.width === 256`));
 await ev(`d.engine.setQuality('low'); d.orders.next = 999; d.car.place(0, 38, 0);`);
 const client = await tctx.newCDPSession(page);
 await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 280, id: 1 }] });
@@ -185,6 +199,7 @@ await page.goto(URL0); await page.waitForFunction(() => window.__dbg && window._
 ok('без моделей: игра запускается на машинах из кода', await ev(`return d.car.model === null && d.car.wheels.length === 4 && d.traffic.protos.every(p => !p.model)`));
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 30000 }).catch(() => {});
 ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 17 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
+ok('без моделей: люди — фигурки из частей', await ev(`const P = d.people; return !P.folk && P.types.length === 0 && P.m.torso.visible`));
 await page.click('#m-play'); await frames(page, 2); await page.click('[data-a="helpok"]'); await frames(page, 2);
 await page.keyboard.down('KeyW'); await ev(`d.sim(1.5)`); await page.keyboard.up('KeyW');
 await frames(page, 2);

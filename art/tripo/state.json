@@ -286,6 +286,21 @@
       ],
       "concept": "8477055b-9478-4fd5-96dc-7a98349f4dee",
       "model": "a203c80e-32d6-40ca-b692-4cce5f01fc3e"
+    },
+    "pd-guy": {
+      "concepts": [
+        {
+          "task": "61c04d81-9ea6-47c7-856f-d96a4675ffa2",
+          "file": "art/tripo/raw/pd-guy-concept1.jpg"
+        }
+      ],
+      "concept": "61c04d81-9ea6-47c7-856f-d96a4675ffa2",
+      "model": "43ba1251-6699-4b60-8f55-db4c6232d81f",
+      "rig1": "778d1b5c-ed90-4ee2-93f7-8159af741e9d",
+      "anims1": {
+        "walk": "51701f5a-2a5e-4572-94fe-d0277f58cc12",
+        "run": "b537f209-e4cd-4c7a-9e58-a091607befe6"
+      }
     }
   },
   "ledger": [
@@ -708,6 +723,48 @@
       "type": "image_to_model",
       "task": "a203c80e-32d6-40ca-b692-4cce5f01fc3e",
       "credits": 40
+    },
+    {
+      "at": "2026-12-06T14:31:00.394Z",
+      "label": "pd-guy образец",
+      "type": "text_to_image",
+      "task": "61c04d81-9ea6-47c7-856f-d96a4675ffa2",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T14:32:47.274Z",
+      "label": "pd-guy модель",
+      "type": "image_to_model",
+      "task": "43ba1251-6699-4b60-8f55-db4c6232d81f",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T14:33:08.167Z",
+      "label": "задача",
+      "type": "animate_prerigcheck",
+      "task": "75aae5e0-0830-467a-aece-98df9a1ea173",
+      "credits": 0
+    },
+    {
+      "at": "2026-12-06T14:33:22.563Z",
+      "label": "pd-guy скелет v1.0",
+      "type": "animate_rig",
+      "task": "778d1b5c-ed90-4ee2-93f7-8159af741e9d",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-06T14:33:51.257Z",
+      "label": "pd-guy движение walk",
+      "type": "animate_retarget",
+      "task": "51701f5a-2a5e-4572-94fe-d0277f58cc12",
+      "credits": 10
+    },
+    {
+      "at": "2026-12-06T15:04:31.477Z",
+      "label": "pd-guy движение run",
+      "type": "animate_retarget",
+      "task": "b537f209-e4cd-4c7a-9e58-a091607befe6",
+      "credits": 10
     }
   ]
 }
