@@ -1,4 +1,4 @@
-# Временное действие: скачать записи голосов из ElevenLabs в эту ветку и расшифровать их для сверки с текстом.
+# Временное действие: скачать записи голосов из ElevenLabs в эту ветку (сверка слов делается уже на рабочей машине).
 # В main этого файла нет; после переноса ветка опустошается.
 name: zvuki-fetch
 on:
@@ -28,25 +28,6 @@ jobs:
               except Exception as e:
                   rep.append({'file': f['file'], 'error': repr(e)[:300]})
               print(rep[-1])
-          json.dump(rep, open('art/audio/in/report.json', 'w'), indent=1, ensure_ascii=False)
-          PY
-      - name: Расшифровать записи (сверка слов)
-        continue-on-error: true
-        run: |
-          pip install -q faster-whisper
-          python3 - <<'PY'
-          import json, os
-          from faster_whisper import WhisperModel
-          m = WhisperModel('medium', device='cpu', compute_type='int8')
-          rep = json.load(open('art/audio/in/report.json', encoding='utf8'))
-          for r in rep:
-              if 'error' in r: continue
-              try:
-                  segs, info = m.transcribe(os.path.join('art/audio/in', r['file']), language='ru', beam_size=5, vad_filter=False)
-                  r['heard'] = ' '.join(s.text.strip() for s in segs); r['sec'] = round(info.duration, 2)
-              except Exception as e:
-                  r['heard_error'] = repr(e)[:200]
-              print(r['file'], r.get('sec'), r.get('heard'))
           json.dump(rep, open('art/audio/in/report.json', 'w'), indent=1, ensure_ascii=False)
           PY
       - name: Положить файлы в ветку
