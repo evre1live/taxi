@@ -1,0 +1,305 @@
+{
+  "models": {
+    "taxi-costa": {
+      "concepts": [
+        {
+          "task": "ecd049e2-fcc6-426a-b1b2-d99c45d88492",
+          "file": "art/tripo/raw/taxi-costa-concept1.jpg"
+        },
+        {
+          "task": "a537d517-7aa3-475b-b17e-3928e11468a4",
+          "file": "art/tripo/raw/taxi-costa-concept2.jpg"
+        },
+        {
+          "task": "ce17e4cf-f436-4630-962c-b254dc60885c",
+          "file": "art/tripo/raw/taxi-costa-concept3.png"
+        },
+        {
+          "task": "7d2d3399-5062-4736-b59c-0c13a1e487db",
+          "file": "art/tripo/raw/taxi-costa-concept4.png"
+        }
+      ],
+      "concept": "7d2d3399-5062-4736-b59c-0c13a1e487db",
+      "pick": 2,
+      "model": "3fd133fb-fe09-46ec-ad2d-4c7b1ec844d7"
+    },
+    "taxi-marina": {
+      "concepts": [
+        {
+          "task": "db2a6278-2a76-42c5-8b16-9b6c82d9e2d3",
+          "file": "art/tripo/raw/taxi-marina-concept1.jpg"
+        },
+        {
+          "task": "d979c1c9-544c-483a-9284-65f438df4257",
+          "file": "art/tripo/raw/taxi-marina-concept2.jpg"
+        },
+        {
+          "task": "3e95db22-5269-4ca7-b937-4806651a4ef1",
+          "file": "art/tripo/raw/taxi-marina-concept3.png"
+        }
+      ],
+      "concept": "3e95db22-5269-4ca7-b937-4806651a4ef1",
+      "model": "b0f0a4c6-b564-4233-82ff-daf84c248716"
+    },
+    "taxi-palma": {
+      "concepts": [
+        {
+          "task": "a415e89b-1b5b-47b5-baad-2b973e1cf3ef",
+          "file": "art/tripo/raw/taxi-palma-concept1.jpg"
+        },
+        {
+          "task": "7702245d-ba86-4aa6-88e4-2afd6b296ca4",
+          "file": "art/tripo/raw/taxi-palma-concept2.jpg"
+        },
+        {
+          "task": "54db9d9f-b862-4293-950e-66abcd2b8f60",
+          "file": "art/tripo/raw/taxi-palma-concept3.png"
+        }
+      ],
+      "concept": "54db9d9f-b862-4293-950e-66abcd2b8f60",
+      "model": "59c16956-9896-47cf-bbd2-9ceff8f7c12f"
+    },
+    "traffic-conv": {
+      "concepts": [
+        {
+          "task": "2d6995ad-c331-43c7-887e-e9fab2c0f59c",
+          "file": "art/tripo/raw/traffic-conv-concept1.png"
+        }
+      ],
+      "concept": "2d6995ad-c331-43c7-887e-e9fab2c0f59c",
+      "model": "340b5ab1-8704-41ff-8cca-d97ceffcb78a"
+    },
+    "traffic-van": {
+      "concepts": [
+        {
+          "task": "e89315a0-e7b8-4e58-8cd8-42818438c2ea",
+          "file": "art/tripo/raw/traffic-van-concept1.png"
+        }
+      ],
+      "concept": "e89315a0-e7b8-4e58-8cd8-42818438c2ea",
+      "model": "9ed8f48c-7aaa-4c2c-8ed3-2abb751c4d3b"
+    },
+    "traffic-sedan": {
+      "concepts": [
+        {
+          "task": "b8b74daa-6ec6-4526-b401-f077ee1ebf57",
+          "file": "art/tripo/raw/traffic-sedan-concept1.png"
+        }
+      ],
+      "concept": "b8b74daa-6ec6-4526-b401-f077ee1ebf57",
+      "model": "a8083ded-0d11-47c6-beba-02540174a176"
+    },
+    "traffic-hatch": {
+      "concepts": [
+        {
+          "task": "3756288a-ffcb-4551-91cd-bf81704428d8",
+          "file": "art/tripo/raw/traffic-hatch-concept1.png"
+        },
+        {
+          "task": "fadf061d-72ca-48e3-9f6f-2c8fbdbadb9c",
+          "file": "art/tripo/raw/traffic-hatch-concept2.jpg"
+        },
+        {
+          "task": "7abe9cbe-8984-48c5-9279-4dac8965f043",
+          "file": "art/tripo/raw/traffic-hatch-concept3.png"
+        }
+      ],
+      "concept": "7abe9cbe-8984-48c5-9279-4dac8965f043",
+      "model": "f70955f9-776b-4ef0-bf15-7fbd569f293f"
+    },
+    "traffic-coupe": {
+      "concepts": [
+        {
+          "task": "3a8ceafd-f95f-41ae-bc55-d6a238f32827",
+          "file": "art/tripo/raw/traffic-coupe-concept1.png"
+        }
+      ],
+      "concept": "3a8ceafd-f95f-41ae-bc55-d6a238f32827",
+      "model": "a31e4bf1-07de-4d4c-9b21-26746b8a7e05"
+    }
+  },
+  "ledger": [
+    {
+      "at": "2026-12-06T07:13:36.713Z",
+      "label": "taxi-costa образец",
+      "type": "text_to_image",
+      "task": "ecd049e2-fcc6-426a-b1b2-d99c45d88492",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:13:36.829Z",
+      "label": "taxi-marina образец",
+      "type": "text_to_image",
+      "task": "db2a6278-2a76-42c5-8b16-9b6c82d9e2d3",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:13:40.691Z",
+      "label": "taxi-palma образец",
+      "type": "text_to_image",
+      "task": "a415e89b-1b5b-47b5-baad-2b973e1cf3ef",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:14:37.203Z",
+      "label": "taxi-costa образец",
+      "type": "text_to_image",
+      "task": "a537d517-7aa3-475b-b17e-3928e11468a4",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:14:37.231Z",
+      "label": "taxi-palma образец",
+      "type": "text_to_image",
+      "task": "7702245d-ba86-4aa6-88e4-2afd6b296ca4",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:14:41.222Z",
+      "label": "taxi-marina образец",
+      "type": "text_to_image",
+      "task": "d979c1c9-544c-483a-9284-65f438df4257",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:17:09.197Z",
+      "label": "taxi-palma образец",
+      "type": "generate_image",
+      "task": "54db9d9f-b862-4293-950e-66abcd2b8f60",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:17:10.725Z",
+      "label": "taxi-marina образец",
+      "type": "generate_image",
+      "task": "3e95db22-5269-4ca7-b937-4806651a4ef1",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:20:00.000Z",
+      "label": "проба generate_image (пустой запрос, картинка не нужна)",
+      "type": "generate_image",
+      "task": "01e39fcc-cb3d-498f-bffc-c03e3386aa20",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:22:07.079Z",
+      "label": "taxi-costa образец",
+      "type": "generate_image",
+      "task": "ce17e4cf-f436-4630-962c-b254dc60885c",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:23:42.904Z",
+      "label": "taxi-costa образец",
+      "type": "generate_image",
+      "task": "7d2d3399-5062-4736-b59c-0c13a1e487db",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:36:48.079Z",
+      "label": "taxi-palma модель",
+      "type": "image_to_model",
+      "task": "59c16956-9896-47cf-bbd2-9ceff8f7c12f",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T07:41:08.017Z",
+      "label": "taxi-marina модель",
+      "type": "image_to_model",
+      "task": "b0f0a4c6-b564-4233-82ff-daf84c248716",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T07:41:08.036Z",
+      "label": "taxi-costa модель",
+      "type": "image_to_model",
+      "task": "3fd133fb-fe09-46ec-ad2d-4c7b1ec844d7",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T07:43:17.844Z",
+      "label": "traffic-conv образец",
+      "type": "generate_image",
+      "task": "2d6995ad-c331-43c7-887e-e9fab2c0f59c",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:43:22.103Z",
+      "label": "traffic-van образец",
+      "type": "generate_image",
+      "task": "e89315a0-e7b8-4e58-8cd8-42818438c2ea",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:44:51.753Z",
+      "label": "traffic-sedan образец",
+      "type": "generate_image",
+      "task": "b8b74daa-6ec6-4526-b401-f077ee1ebf57",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:54:06.062Z",
+      "label": "traffic-hatch образец",
+      "type": "generate_image",
+      "task": "3756288a-ffcb-4551-91cd-bf81704428d8",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T07:55:12.198Z",
+      "label": "traffic-sedan модель",
+      "type": "image_to_model",
+      "task": "a8083ded-0d11-47c6-beba-02540174a176",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T07:55:20.896Z",
+      "label": "traffic-van модель",
+      "type": "image_to_model",
+      "task": "9ed8f48c-7aaa-4c2c-8ed3-2abb751c4d3b",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T07:55:24.658Z",
+      "label": "traffic-conv модель",
+      "type": "image_to_model",
+      "task": "340b5ab1-8704-41ff-8cca-d97ceffcb78a",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T07:59:00.157Z",
+      "label": "traffic-coupe образец",
+      "type": "generate_image",
+      "task": "3a8ceafd-f95f-41ae-bc55-d6a238f32827",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T08:01:00.599Z",
+      "label": "traffic-coupe модель",
+      "type": "image_to_model",
+      "task": "a31e4bf1-07de-4d4c-9b21-26746b8a7e05",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T08:11:01.510Z",
+      "label": "traffic-hatch образец",
+      "type": "text_to_image",
+      "task": "fadf061d-72ca-48e3-9f6f-2c8fbdbadb9c",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T08:18:45.277Z",
+      "label": "traffic-hatch образец",
+      "type": "generate_image",
+      "task": "7abe9cbe-8984-48c5-9279-4dac8965f043",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T08:21:28.766Z",
+      "label": "traffic-hatch модель",
+      "type": "image_to_model",
+      "task": "f70955f9-776b-4ef0-bf15-7fbd569f293f",
+      "credits": 30
+    }
+  ]
+}

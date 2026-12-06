@@ -4,6 +4,7 @@ import { Batch, shade } from './geom.js';
 import { makeMain, makeDepth, canvasTex, U } from './gfx.js';
 import { CARS, CAR_ORDER, carSolid } from './vehicles.js';
 import { PROTO, GN, GL } from './props.js';
+import { taxiModel, carMat } from './models.js';
 
 const PI = Math.PI;
 function sunsetTex() {
@@ -45,7 +46,8 @@ export class Showroom {
     this.mat = makeMain(); this.matBack = makeMain({ side: THREE.BackSide }); this.depth = makeDepth();
     this.cam = new THREE.PerspectiveCamera(30, 1, 0.5, 120);
     this.cars = {};
-    for (const id of CAR_ORDER) { const c = CARS[id], s = carSolid(c.kind, { body: c.body, roof: c.roof }, { taxi: true }); this.cars[id] = { geo: s.b.build(), S: s.S, wheels: s.wheels }; }
+    // машины из кода — запас на случай, если модели из Tripo не загрузились
+    for (const id of CAR_ORDER) { const c = CARS[id], s = carSolid(c.kind, { body: c.body, roof: c.roof }, { taxi: true }), S = s.S; this.cars[id] = { geo: s.b.build(), mat: this.mat, matBack: this.matBack, wheels: s.wheels, wr: S.wr, W: S.W, hood: { y: S.hoodF + 0.05, z0: (S.cab ? S.cab[3] : 0.9) + 0.12, z1: S.L1 - 0.14 } }; }
     this.neon = neonPalmTex(false); this.neonGlow = neonPalmTex(true);
     this.buildShop(); this.buildGarage();
   }
@@ -103,7 +105,7 @@ export class Showroom {
     this.shopCar = new THREE.Group(); sc.add(this.shopCar); this.shopMirror = new THREE.Group(); this.shopMirror.scale.y = -1; sc.add(this.shopMirror);
     const pm = new Batch(); pm.cyl(0, 0, 0, PR + 0.12, PR + 0.12, 0.38, 44, gold, { cap: false }); this.shopMirror.add(new THREE.Mesh(pm.build(), this.matBack));
     this.extras = {};
-    for (const [id, k, r, ry] of [['palma', 2.75, 8.6, 2.3], ['costa', -3.05, 8.8, -0.4], ['marina', 2.75, 8.6, 2.3]]) { const [x, z] = at(A0 + k * DA, r); const m = new THREE.Mesh(this.cars[id].geo, this.mat); m.position.set(x, 0, z); m.rotation.y = ry; m.castShadow = true; sc.add(m); this.extras[id] = m; }
+    for (const [id, k, r, ry] of [['palma', 2.75, 8.6, 2.3], ['costa', -3.05, 8.8, -0.4], ['marina', 2.75, 8.6, 2.3]]) { const [x, z] = at(A0 + k * DA, r); const m = new THREE.Mesh(this.cars[id].geo, this.cars[id].mat); m.position.set(x, 0, z); m.rotation.y = ry; m.castShadow = true; sc.add(m); this.extras[id] = m; }
   }
   buildGarage() {
     const sc = this.gar = new THREE.Scene(); sc.background = new THREE.Color(0x2a1830);
@@ -162,23 +164,37 @@ export class Showroom {
     this.hlMat = new THREE.MeshBasicMaterial({ color: 0x62eeae, toneMapped: false, transparent: true, opacity: 0.95 });
     this.hlGlow = new THREE.MeshBasicMaterial({ color: 0x62eeae, toneMapped: false, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false });
   }
+  // подставляет загруженные модели из Tripo; true — если что-то изменилось
+  useModels() {
+    let ch = false;
+    for (const id of CAR_ORDER) {
+      const tm = taxiModel(id), c = this.cars[id];
+      if (!tm || c.model === tm.id) continue;
+      const me = tm.meta;
+      this.cars[id] = { model: tm.id, geo: tm.geo, mat: tm.mat, matBack: carMat(tm.tex, { side: THREE.BackSide }), wheels: me.wheels, wr: me.wr, W: me.W, hood: { y: me.hood.y + 0.05, z0: me.hood.z0 + 0.1, z1: me.hood.z1 } };
+      if (this.extras && this.extras[id]) { this.extras[id].geometry = tm.geo; this.extras[id].material = tm.mat; }
+      ch = true;
+    }
+    if (ch && this.carId) this.setCar(this.carId);
+    return ch;
+  }
   setCar(id) {
     this.carId = id; const c = this.cars[id];
-    for (const g of [this.shopCar, this.garCar]) { for (const ch of [...g.children]) if (ch !== this.hl) g.remove(ch); const m = new THREE.Mesh(c.geo, this.mat); m.castShadow = true; m.receiveShadow = true; g.add(m); }
+    for (const g of [this.shopCar, this.garCar]) { for (const ch of [...g.children]) if (ch !== this.hl) g.remove(ch); const m = new THREE.Mesh(c.geo, c.mat); m.castShadow = true; m.receiveShadow = true; g.add(m); }
     this.shopCar.position.y = 0.38;
     if (this.extras) { this.extras.palma.visible = id !== 'palma'; this.extras.marina.visible = id === 'palma'; this.extras.costa.visible = id !== 'costa'; }
     for (const ch of [...this.shopMirror.children].slice(1)) this.shopMirror.remove(ch);
-    const mm = new THREE.Mesh(c.geo, this.matBack); mm.position.y = 0.38; this.mcar = mm; this.shopMirror.add(mm);
+    const mm = new THREE.Mesh(c.geo, c.matBack); mm.position.y = 0.38; this.mcar = mm; this.shopMirror.add(mm);
     this.setPart(this.part);
   }
   setPart(key) {
     this.part = key; const hl = this.hl; for (const ch of [...hl.children]) { hl.remove(ch); ch.geometry.dispose(); }
-    const c = this.cars[this.carId]; if (!c) return; const S = c.S;
+    const c = this.cars[this.carId]; if (!c) return;
     // деталь подсвечивается мятным контуром и мягким ореолом
     const add = (g, glow, x, y, z, rx = 0, ry = 0) => { for (const [geo, mat] of [[g, this.hlMat], [glow, this.hlGlow]]) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); hl.add(m); } };
-    if (key === 'tires' || key === 'brakes') { const r = key === 'tires' ? S.wr + 0.07 : S.wr * 0.56; for (const w of c.wheels) add(new THREE.TorusGeometry(r, 0.04, 8, 28), new THREE.TorusGeometry(r, 0.1, 8, 28), w[0] + Math.sign(w[0]) * 0.14, w[1], w[2], 0, PI / 2); }
+    if (key === 'tires' || key === 'brakes') { const r = key === 'tires' ? c.wr + 0.07 : c.wr * 0.56; for (const w of c.wheels) add(new THREE.TorusGeometry(r, 0.04, 8, 28), new THREE.TorusGeometry(r, 0.1, 8, 28), w[0] + Math.sign(w[0]) * 0.14, w[1], w[2], 0, PI / 2); }
     else if (key === 'engine') {
-      const z0 = (S.cab ? S.cab[3] : 0.9) + 0.12, z1 = S.L1 - 0.14, w = S.W / 2 - 0.14, y = S.hoodF + 0.05, r = 0.16;
+      const z0 = c.hood.z0, z1 = c.hood.z1, w = c.W / 2 - 0.14, y = c.hood.y, r = 0.16;
       const pts = []; for (const [cx, cz, a0] of [[w - r, z1 - r, 0], [-(w - r), z1 - r, PI / 2], [-(w - r), z0 + r, PI], [w - r, z0 + r, PI * 1.5]]) for (let k = 0; k <= 4; k++) { const a = a0 + k / 4 * PI / 2; pts.push(new THREE.Vector3(cx + Math.cos(a) * r, y, cz + Math.sin(a) * r)); }
       const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.01);
       add(new THREE.TubeGeometry(curve, 64, 0.035, 6, true), new THREE.TubeGeometry(curve, 64, 0.09, 6, true), 0, 0, 0);
@@ -212,7 +228,7 @@ export class Showroom {
     const prev = r.getRenderTarget(), col = new THREE.Color(); r.getClearColor(col); const al = r.getClearAlpha();
     const n = U.uNight.value; U.uNight.value = 0.2;
     for (const id of CAR_ORDER) {
-      const m = new THREE.Mesh(this.cars[id].geo, this.mat); m.rotation.y = -0.42; sc.add(m);
+      const m = new THREE.Mesh(this.cars[id].geo, this.cars[id].mat); m.rotation.y = -0.42; sc.add(m);
       r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, W, H, buf); sc.remove(m);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = ((H - 1 - y) * W + x) * 4, t = (y * W + x) * 4, a = buf[s + 3] / 255; for (let k = 0; k < 3; k++) { const lin = a > 0 ? buf[s + k] / 255 / a : 0; img.data[t + k] = Math.min(255, Math.pow(Math.min(1, lin), 1 / 2.2) * 255); } img.data[t + 3] = buf[s + 3]; }
       g.putImageData(img, 0, 0); out[id] = cv.toDataURL('image/png');

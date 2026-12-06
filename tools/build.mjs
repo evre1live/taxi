@@ -50,6 +50,10 @@ const style = readFileSync(join(root, 'src/style.css'), 'utf8');
 html = html.replace('/*STYLE*/', style).replace(/__BUILD__/g, stamp);
 writeFileSync(join(out, 'index.html'), html);
 
+// модели машин из Tripo: сетки и текстуры (готовит tools/cars.py)
+const md = join(root, 'assets/models');
+if (existsSync(md)) { mkdirSync(join(out, 'models'), { recursive: true }); for (const f of readdirSync(md)) if (/\.(bin|webp)$/.test(f)) copyFileSync(join(md, f), join(out, 'models', f)); }
+
 // статические файлы (если есть)
 const st = join(root, 'src/static');
 if (existsSync(st)) for (const f of readdirSync(st)) copyFileSync(join(st, f), join(out, f));

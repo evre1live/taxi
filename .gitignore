@@ -3,3 +3,6 @@ public/
 .env
 shots/
 *.log
+
+# сырые файлы Tripo (4K-текстуры, образы) — вне репозитория
+art/tripo/raw/

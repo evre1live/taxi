@@ -1,0 +1,486 @@
+{
+  "version": "v3.1-20260211",
+  "leads": {
+    "car": {
+      "lead": "A single car, 3D game asset concept, three-quarter view from the front left corner, camera a little above the roof looking down, whole car in frame with margin, four wheels on the ground, front wheels straight, all doors closed.",
+      "from": "Redraw the car from the picture alone as a clean 3D game asset concept, keeping its design and colors. Remove the room, the platform under the car and any glowing rings. Three-quarter view from the front left corner, camera a little above the roof, whole car in frame with margin, four wheels on the ground, all doors closed. The car is",
+      "style": "Stylized 3D render, sunny 1980s Miami mood. Realistic full-size car proportions: long, low and wide. Clean smooth surfaces, flat pastel paint, simple bold details, opaque dark teal window glass, chrome bumpers, no outlines",
+      "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, no people, no extra text",
+      "edit": "Draw a different car in exactly the same art style, the same camera angle and the same lighting as this picture:",
+      "editTail": "Solid royal blue paint on the whole body including the roof. No roof sign, no checkers, no text, no people. Whole car in frame with margin, four wheels on the ground, plain light grey background"
+    }
+  },
+  "groupDefaults": {
+    "taxi": {
+      "textureQuality": "detailed",
+      "geometry": "standard",
+      "faces": 16000,
+      "tex": 1024
+    },
+    "traffic": {
+      "textureQuality": "standard",
+      "geometry": "standard",
+      "faces": 6000,
+      "tex": 512
+    }
+  },
+  "models": [
+    {
+      "id": "taxi-palma",
+      "group": "taxi",
+      "car": "palma",
+      "name": "Palma 84",
+      "prompt": "a long low boxy 1980s American full-size four-door sedan taxi cab with a long hood and a long flat trunk. Bright warm yellow body, cream white roof. Yellow roof sign box with black letters TAXI. A band of small black checkers on the rear door. Chrome grille with four rectangular headlights, amber corner lamps, red tail lights, steel wheels with chrome hubcaps",
+      "kind": "sedan",
+      "glow": [
+        {
+          "ax": [
+            0.37,
+            0.8
+          ],
+          "y": [
+            0.61,
+            0.83
+          ],
+          "z": [
+            1.95,
+            9
+          ],
+          "face": "front",
+          "lum": 0.6,
+          "sat": 0.7,
+          "k": 1
+        },
+        {
+          "ax": [
+            0.22,
+            0.86
+          ],
+          "y": [
+            0.7,
+            0.94
+          ],
+          "z": [
+            -9,
+            -1.95
+          ],
+          "face": "back",
+          "red": true,
+          "k": 0.85
+        },
+        {
+          "ax": [
+            0,
+            0.37
+          ],
+          "y": [
+            1.585,
+            9
+          ],
+          "k": 0.7
+        }
+      ],
+      "parts": {
+        "door": {
+          "z": [
+            -1.08,
+            -0.2
+          ],
+          "y": [
+            0.39,
+            1.5
+          ],
+          "in": 0.22
+        },
+        "lid": {
+          "ax": 0.8,
+          "y": [
+            0.96,
+            1.22
+          ],
+          "z": [
+            -2.12,
+            -1.22
+          ],
+          "hinge": [
+            1.07,
+            -1.22
+          ],
+          "open": 1.15
+        }
+      }
+    },
+    {
+      "id": "taxi-marina",
+      "group": "taxi",
+      "car": "marina",
+      "name": "Marina S",
+      "prompt": "a long low boxy 1980s American full-size four-door station wagon taxi cab, long flat roof reaching the tail, chrome roof rails. Soft teal mint green body, cream white roof. Yellow roof sign box with black letters TAXI. Chrome grille with four rectangular headlights, amber corner lamps, red tail lights, steel wheels with chrome hubcaps",
+      "kind": "wagon",
+      "glow": [
+        {
+          "ax": [
+            0.35,
+            0.8
+          ],
+          "y": [
+            0.57,
+            0.78
+          ],
+          "z": [
+            2.05,
+            9
+          ],
+          "face": "front",
+          "lum": 0.6,
+          "k": 1
+        },
+        {
+          "ax": [
+            0.7,
+            0.93
+          ],
+          "y": [
+            0.65,
+            0.91
+          ],
+          "z": [
+            -9,
+            -2.05
+          ],
+          "face": "back",
+          "hot": true,
+          "k": 0.85
+        },
+        {
+          "ax": [
+            0,
+            0.33
+          ],
+          "y": [
+            1.545,
+            9
+          ],
+          "k": 0.7
+        }
+      ],
+      "parts": {
+        "door": {
+          "z": [
+            -0.99,
+            -0.1
+          ],
+          "y": [
+            0.34,
+            1.42
+          ],
+          "in": 0.22
+        },
+        "lid": {
+          "ax": 0.7,
+          "y": [
+            0.62,
+            1.03
+          ],
+          "z": [
+            -2.45,
+            -2.1
+          ],
+          "hinge": [
+            0.62,
+            -2.26
+          ],
+          "open": -1.35
+        }
+      }
+    },
+    {
+      "id": "taxi-costa",
+      "group": "taxi",
+      "car": "costa",
+      "name": "Costa XL",
+      "prompt": "a late 1980s American seven-seat minivan taxi cab: short sloping nose, long tall body with a sliding side door and three side windows. Soft coral pink body, cream white roof. Yellow roof sign box with black letters TAXI. Rectangular headlights, thin grille, chrome bumper, red tail lights, steel wheels with chrome hubcaps",
+      "kind": "van",
+      "glow": [
+        {
+          "ax": [
+            0.47,
+            0.93
+          ],
+          "y": [
+            0.61,
+            0.84
+          ],
+          "z": [
+            2.1,
+            9
+          ],
+          "face": "front",
+          "lum": 0.66,
+          "sat": 0.8,
+          "k": 1
+        },
+        {
+          "ax": [
+            0.66,
+            0.96
+          ],
+          "y": [
+            0.64,
+            0.99
+          ],
+          "z": [
+            -9,
+            -2.1
+          ],
+          "face": "back",
+          "red": true,
+          "k": 0.85
+        },
+        {
+          "ax": [
+            0,
+            0.43
+          ],
+          "y": [
+            2.065,
+            9
+          ],
+          "k": 0.7
+        }
+      ],
+      "parts": {
+        "door": {
+          "z": [
+            -0.73,
+            0.5
+          ],
+          "y": [
+            0.31,
+            1.8
+          ],
+          "in": 0.2,
+          "slide": 1.0
+        },
+        "lid": {
+          "ax": 0.62,
+          "y": [
+            0.55,
+            1.95
+          ],
+          "z": [
+            -2.5,
+            -2.2
+          ],
+          "hinge": [
+            1.95,
+            -2.3
+          ],
+          "open": 1.25
+        }
+      }
+    },
+    {
+      "id": "traffic-sedan",
+      "group": "traffic",
+      "kind": "sedan",
+      "name": "Седан",
+      "from": "taxi-palma#3",
+      "edit": "a mid-size 1980s Japanese family four-door sedan with a slightly rounded wedge body, black rubber bumpers, rectangular headlights, a thin black grille, plain steel wheels with small hubcaps",
+      "glow": [
+        {
+          "ax": [
+            0.42,
+            0.82
+          ],
+          "y": [
+            0.62,
+            0.81
+          ],
+          "z": [
+            1.95,
+            9
+          ],
+          "face": "front",
+          "lum": 0.55,
+          "k": 1
+        },
+        {
+          "y": [
+            0.35,
+            1.35
+          ],
+          "z": [
+            -9,
+            -1.9
+          ],
+          "face": "back",
+          "hot": true,
+          "k": 0.85
+        }
+      ]
+    },
+    {
+      "id": "traffic-hatch",
+      "group": "traffic",
+      "kind": "hatch",
+      "name": "Хэтчбек",
+      "from": "taxi-palma#3",
+      "edit": "a tiny 1980s European city car, a two-box three-door hatchback: only one door on each side, no separate trunk, the roof runs back to the tail and ends in a steep sloping rear hatch with a big rear window; short and tall body, black plastic bumpers, round headlights, plain steel wheels",
+      "prompt": "a tiny 1980s European city car, a two-box three-door hatchback: one door on each side, no separate trunk, the roof runs back to the tail and ends in a steep sloping rear hatch; short and tall body, solid royal blue paint on the whole body including the roof, black plastic bumpers, round headlights, plain steel wheels, brown seats seen through clear windows",
+      "style": "Hand-painted comic illustration with thin dark ink outlines and soft cel shading, clean flat colors, realistic car proportions",
+      "glow": [
+        {
+          "ax": [
+            0.38,
+            0.7
+          ],
+          "y": [
+            0.5,
+            0.82
+          ],
+          "z": [
+            1.42,
+            9
+          ],
+          "face": "front",
+          "lum": 0.55,
+          "k": 1
+        },
+        {
+          "y": [
+            0.35,
+            1.35
+          ],
+          "z": [
+            -9,
+            -1.42
+          ],
+          "face": "back",
+          "hot": true,
+          "k": 0.85
+        }
+      ]
+    },
+    {
+      "id": "traffic-van",
+      "group": "traffic",
+      "kind": "van",
+      "name": "Фургон",
+      "from": "taxi-palma#3",
+      "edit": "a 1980s American full-size delivery panel van with a short hood and a tall boxy cargo body without rear side windows, chrome bumper, round headlights",
+      "glow": [
+        {
+          "ax": [
+            0.42,
+            0.81
+          ],
+          "y": [
+            0.68,
+            0.92
+          ],
+          "z": [
+            2.1,
+            9
+          ],
+          "face": "front",
+          "lum": 0.55,
+          "k": 1
+        },
+        {
+          "y": [
+            0.35,
+            1.35
+          ],
+          "z": [
+            -9,
+            -2.1
+          ],
+          "face": "back",
+          "hot": true,
+          "k": 0.85
+        }
+      ]
+    },
+    {
+      "id": "traffic-conv",
+      "group": "traffic",
+      "kind": "conv",
+      "name": "Кабриолет",
+      "from": "taxi-palma#3",
+      "edit": "a long low 1980s American two-door convertible with the soft top folded down, open cabin with cream white leather seats, nobody inside, chrome bumpers, whitewall tyres",
+      "glow": [
+        {
+          "ax": [
+            0.38,
+            0.82
+          ],
+          "y": [
+            0.62,
+            0.82
+          ],
+          "z": [
+            1.97,
+            9
+          ],
+          "face": "front",
+          "lum": 0.55,
+          "k": 1
+        },
+        {
+          "y": [
+            0.35,
+            1.35
+          ],
+          "z": [
+            -9,
+            -1.95
+          ],
+          "face": "back",
+          "hot": true,
+          "k": 0.85
+        }
+      ]
+    },
+    {
+      "id": "traffic-coupe",
+      "group": "traffic",
+      "kind": "coupe",
+      "name": "Купе",
+      "from": "taxi-palma#3",
+      "edit": "a low wedge-shaped 1980s mid-engine sports coupe with a pointed nose, closed pop-up headlights, side air intakes, a wide flat rear deck, five-spoke alloy wheels",
+      "glow": [
+        {
+          "ax": [
+            0.33,
+            0.74
+          ],
+          "y": [
+            0.46,
+            0.75
+          ],
+          "z": [
+            1.9,
+            9
+          ],
+          "face": "front",
+          "lum": 0.55,
+          "k": 1
+        },
+        {
+          "y": [
+            0.35,
+            1.35
+          ],
+          "z": [
+            -9,
+            -1.85
+          ],
+          "face": "back",
+          "hot": true,
+          "k": 0.85
+        }
+      ]
+    }
+  ]
+}

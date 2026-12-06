@@ -1,9 +1,17 @@
 // Встречные машины: едут по полосам, уступают на перекрёстках, тормозят перед игроком и пешеходами.
 import * as THREE from 'three';
 import { nodes, edges, armOffsets, boxHalf, SW, turnPath } from './map.js';
-import { rng } from './geom.js';
+import { rng, Batch } from './geom.js';
 import { carSolid, TRAFFIC_LOOKS } from './vehicles.js';
 import { carMaterials, DYN } from './car.js';
+import { model, carMat, repaint } from './models.js';
+import { C } from './config.js';
+
+// модели из Tripo и цвета, в которые их красим; порядок — как машины выходят на улицы
+const LOOKS = [
+  ['traffic-sedan', C.carPurple], ['traffic-hatch', C.carMint], ['traffic-van', C.carWhite], ['traffic-conv', C.carPink], ['traffic-coupe', C.carRed], ['traffic-sedan', C.carTeal],
+  ['traffic-hatch', 0xffd98a], ['traffic-sedan', C.carCream], ['traffic-van', 0x7fb5d0], ['traffic-coupe', 0xfff0d6], ['traffic-conv', 0xffd98a], ['traffic-hatch', C.carBlue], ['traffic-sedan', 0xf5a8c8],
+];
 
 const other = (e, n) => e.a === n ? e.b : e.a;
 
@@ -11,7 +19,18 @@ export class Traffic {
   constructor(scene, count = 16) {
     this.scene = scene; this.cars = []; this.dyn = []; this.R = rng(555); this.events = [];
     const M = carMaterials();
-    this.protos = TRAFFIC_LOOKS.map(([k, col]) => { const c = carSolid(k, col); return { geo: c.b.build(), len: c.S.L1 - c.S.L0, wid: c.S.W, L1: c.S.L1 }; });
+    // если модели из Tripo загрузились — поток из них (кузов перекрашивается), иначе прежние машины из кода
+    this.protos = [];
+    for (const [id, col] of LOOKS) { const m = model(id); if (m) this.protos.push({ model: id, geo: m.geo, mat: carMat(repaint(m.tex, m.meta.paint, col)), len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1 }); }
+    if (this.protos.length < 6) this.protos = TRAFFIC_LOOKS.map(([k, col]) => { const c = carSolid(k, col); return { geo: c.b.build(), mat: M.sharedMat, len: c.S.L1 - c.S.L0, wid: c.S.W, L1: c.S.L1 }; });
+    // в кабриолете из Tripo пусто — сажаем двоих, как в прежней машине из кода
+    const pb = new Batch();
+    for (const [sx, hair, shirt, skin] of [[0.38, 0x4a3024, 0xfff6ea, 0xc98a6a], [-0.38, 0x2a1c1c, 0xff5a8a, 0xe0a888]]) {
+      pb.box(sx, 0.84, -0.15, 0.42, 0.32, 0.22, shirt, { f: 63 });
+      pb.ball(sx, 1.28, -0.13, 0.125, 0.135, 0.125, skin, { ws: 7, hs: 5 });
+      pb.ball(sx, 1.335, -0.165, 0.135, 0.115, 0.145, hair, { ws: 7, hs: 4 });
+    }
+    const peopleGeo = pb.build();
     for (const n of nodes) n.lock = null;
     const R = this.R; let tries = 0;
     while (this.cars.length < count && tries++ < 400) {
@@ -22,7 +41,8 @@ export class Traffic {
       const lane = e.lanes === 2 ? (R() < 0.5 ? 0 : 1) : 0;
       if (this.cars.some(c => c.e === e && c.from === from && c.lane === lane && Math.abs(c.s - s) < 9)) continue;
       const pi = this.cars.length % this.protos.length, P = this.protos[pi];
-      const mesh = new THREE.Mesh(P.geo, M.sharedMat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = DYN; scene.add(mesh);
+      const mesh = new THREE.Mesh(P.geo, P.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = DYN; scene.add(mesh);
+      if (P.model === 'traffic-conv') { const pp = new THREE.Mesh(peopleGeo, M.sharedMat); pp.renderOrder = DYN; mesh.add(pp); }
       const bg = new THREE.PlaneGeometry(5.5, 8); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, P.L1 + 3.8);
       const beam = new THREE.Mesh(bg, M.beamMat); beam.renderOrder = 8; mesh.add(beam);
       const c = { mesh, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: R.range(0.86, 1.1), honk: 0 };

@@ -11,7 +11,7 @@ export const CARS = {
 };
 export const CAR_ORDER = ['palma', 'marina', 'costa'];
 
-const SPEC = {
+export const SPEC = {
   sedan: { L0: -2.25, L1: 2.3, W: 1.78, ax0: -1.32, ax1: 1.36, wr: 0.33, belt: 0.9, roof: 1.39, cab: [-1.5, -0.98, 0.32, 0.98], hoodF: 0.8, trunkY: 0.9, wc: 1.56 },
   wagon: { L0: -2.38, L1: 2.37, W: 1.8, ax0: -1.38, ax1: 1.42, wr: 0.33, belt: 0.9, roof: 1.42, cab: [-2.33, -2.12, 0.36, 1.03], hoodF: 0.8, trunkY: 0.9, wc: 1.58 },
   van: { L0: -2.45, L1: 2.45, W: 1.9, ax0: -1.42, ax1: 1.5, wr: 0.34, belt: 1.02, roof: 1.92, cab: [-2.42, -2.3, 1.02, 1.82], hoodF: 0.92, trunkY: 1.02, wc: 1.72 },

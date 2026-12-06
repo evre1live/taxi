@@ -7,7 +7,23 @@ const require = createRequire(import.meta.url);
 let pw;
 try { pw = require('playwright'); } catch { pw = require('/opt/npm-tools/node_modules/playwright'); }
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const URL0 = 'file://' + join(root, 'public/index.html');
+// страница раздаётся по http: с диска (file://) браузер не даёт скачать модели машин
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, normalize } from 'node:path';
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json' };
+const pub = join(root, 'public');
+const srv = createServer(async (req, res) => {
+  try {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
+    const f = normalize(join(pub, p)); if (!f.startsWith(pub)) { res.writeHead(403); res.end(); return; }
+    const d = await readFile(f); res.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); res.end(d);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise(r => srv.listen(0, '127.0.0.1', r));
+srv.unref();
+export const URL0 = `http://127.0.0.1:${srv.address().port}/index.html`;
+export const FILE0 = 'file://' + join(root, 'public/index.html');
 export async function launch() {
   const exe = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
   return pw.chromium.launch({ executablePath: exe, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'] });

@@ -1,11 +1,11 @@
 // Сквозная проверка игры: npm test
 // Меню → игра → клавиатура и сенсорный стик → заказ автопилотом → магазин → улучшение → сохранение.
-import { launch, open, frames } from './lib.mjs';
+import { launch, open, frames, URL0, FILE0 } from './lib.mjs';
 const res = []; let fail = 0;
 const ok = (name, cond, info = '') => { res.push(`${cond ? '  ок ' : 'СБОЙ '} ${name}${info ? ' — ' + info : ''}`); if (!cond) fail++; };
 const b = await launch();
 const ctx = await b.newContext({ viewport: { width: 960, height: 540 }, hasTouch: false });
-const mk = async () => { const p = await ctx.newPage(); p.logs = []; p.on('console', m => { if (m.type() === 'error') p.logs.push(m.text()); }); p.on('pageerror', e => p.logs.push('pageerror: ' + e.message)); await p.goto('file://' + new URL('../public/index.html', import.meta.url).pathname); await p.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 }); return p; };
+const mk = async () => { const p = await ctx.newPage(); p.logs = []; p.on('console', m => { if (m.type() === 'error') p.logs.push(m.text()); }); p.on('pageerror', e => p.logs.push('pageerror: ' + e.message)); await p.goto(URL0); await p.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 }); return p; };
 let page = await mk();
 const ev = (js) => page.evaluate(`(() => { const d = window.__dbg; ${js} })()`);
 
@@ -17,14 +17,27 @@ await page.click('[data-a="helpok"]'); await frames(page, 2);
 ok('после справки идёт игра', await ev(`return d.G.state`) === 'play');
 await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 999;`);
 
+// 1б. модели машин из Tripo
+await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
+ok('модели такси загружены', await ev(`return ['taxi-palma', 'taxi-marina', 'taxi-costa'].every(k => d.model(k) && d.model(k).geo.index.count > 9000)`));
+ok('машина игрока — модель из Tripo', await ev(`return d.car.model`) === 'taxi-palma');
+ok('поток — из моделей, кузова перекрашены', await ev(`return d.traffic.protos.length >= 10 && d.traffic.protos.every(p => p.model) && new Set(d.traffic.protos.map(p => p.mat.map.uuid)).size === d.traffic.protos.length`));
+ok('в магазине миниатюры трёх машин', await ev(`return ['palma', 'marina', 'costa'].every(k => (d.ui.thumbs[k] || '').length > 2000)`));
+await ev(`d.car.doorTarget = [1, 0]; d.car.lidTarget = 1; d.sim(0.7);`);
+ok('дверь и багажник модели открываются', await ev(`const c = d.car; return c.doors[0].visible && !c.doors[1].visible && c.lid.visible && c.cutU.uBoxOn.value.x === 1 && c.cutU.uBoxOn.value.z === 1 && Math.abs(c.doors[0].rotation.y) > 0.8`));
+await ev(`d.car.doorTarget = [0, 0]; d.car.lidTarget = 0; d.sim(1.2);`);
+ok('и закрываются', await ev(`const c = d.car; return !c.doors[0].visible && !c.lid.visible && c.cutU.uBoxOn.value.x === 0`));
+
 // 2. клавиатура: газ и руль
 const p0 = await ev(`d.car.place(4.8, 20, Math.PI); return [d.car.x, d.car.z]`);
 await page.keyboard.down('KeyW'); await ev(`d.sim(1.5)`); const v1 = await ev(`return d.car.speed`); await page.keyboard.up('KeyW');
 ok('W разгоняет машину', v1 > 5, v1.toFixed(1) + ' м/с');
 await page.keyboard.down('KeyS'); await ev(`d.sim(1.2)`); const v2 = await ev(`return d.car.vf`); await page.keyboard.up('KeyS');
 ok('S тормозит', v2 < 2, v2.toFixed(1) + ' м/с');
-await ev(`d.car.place(0, 38, Math.PI)`); await page.keyboard.down('KeyW'); await page.keyboard.down('KeyD'); await ev(`d.sim(1.0)`); const a1 = await ev(`return d.car.a`); await page.keyboard.up('KeyW'); await page.keyboard.up('KeyD');
-ok('D поворачивает вправо', a1 < Math.PI - 0.3, 'курс ' + a1.toFixed(2)); void p0;
+// место для поворота — у остановки, от которой дальше всего до машин потока (иначе встречная может упереться в бампер)
+const a0 = await ev(`let best = null, bd = -1; for (const p of d.pois) { const st = p.stop; let m = 1e9; for (const c of d.traffic.cars) m = Math.min(m, Math.hypot(c.x - st.x, c.z - st.z)); if (m > bd) { bd = m; best = st; } } d.car.place(best.x + Math.cos(best.ang) * 2.2, best.z - Math.sin(best.ang) * 2.2, best.ang); return best.ang`);
+await page.keyboard.down('KeyW'); await page.keyboard.down('KeyD'); await ev(`d.sim(1.0)`); const a1 = await ev(`return d.car.a`); await page.keyboard.up('KeyW'); await page.keyboard.up('KeyD');
+ok('D поворачивает вправо', a1 < a0 - 0.3, 'курс ' + a0.toFixed(2) + ' → ' + a1.toFixed(2)); void p0;
 
 // 3. заказ: карточка, кнопка «Принять», маршрут
 await ev(`d.tp('laundry'); d.order('pier', 'rio');`); await frames(page, 2);
@@ -62,7 +75,7 @@ await page.click('[data-car="marina"]'); await frames(page, 2);
 ok('дорогая машина заблокирована', await ev(`return document.querySelector('#sh-btn').classList.contains('lock')`));
 await ev(`d.S.money = 700; d.ui.setMoney(700, false); d.ui.renderShop();`);
 await page.click('#sh-btn'); await frames(page, 2);
-ok('покупка Marina S', await ev(`return d.S.owned.includes('marina') && d.S.car === 'marina' && d.S.money === 100 && d.car.id === 'marina'`));
+ok('покупка Marina S', await ev(`return d.S.owned.includes('marina') && d.S.car === 'marina' && d.S.money === 100 && d.car.id === 'marina' && d.car.model === 'taxi-marina'`));
 await page.click('#s-shop [data-a="back"]'); await frames(page, 2);
 ok('из магазина возвращаемся в игру', await ev(`return d.G.state`) === 'play');
 
@@ -87,7 +100,7 @@ const errs2 = page.logs.slice(); await page.close();
 // 9. телефон: сенсорный стик ведёт машину
 const tctx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 page = await tctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs.push('pageerror: ' + e.message));
-await page.goto('file://' + new URL('../public/index.html', import.meta.url).pathname); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
+await page.goto(URL0); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
 await page.tap('#m-play'); await frames(page, 2); await page.tap('[data-a="helpok"]'); await frames(page, 2);
 ok('телефон: сенсорный интерфейс включён', await ev(`return document.querySelector('#ui').classList.contains('touch') && getComputedStyle(document.querySelector('#touch')).display !== 'none'`));
 await ev(`d.engine.setQuality('low'); d.orders.next = 999; d.car.place(0, 38, 0);`);
@@ -110,6 +123,17 @@ ok('телефон: у автосалона появляется кнопка «
 await page.tap('#hint'); await frames(page, 3);
 ok('телефон: «Войти» открывает магазин', await ev(`return d.G.state`) === 'shop');
 const errs3 = page.logs.slice();
+
+// 10. модели не пришли (нет сети) — игра идёт на машинах из кода
+const fctx = await b.newContext({ viewport: { width: 960, height: 540 } });
+await fctx.route('**/models/**', r => r.abort());
+page = await fctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs.push('pageerror: ' + e.message));
+await page.goto(URL0); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
+ok('без моделей: игра запускается на машинах из кода', await ev(`return d.car.model === null && d.car.wheels.length === 4 && d.traffic.protos.every(p => !p.model)`));
+await page.click('#m-play'); await frames(page, 2); await page.click('[data-a="helpok"]'); await frames(page, 2);
+await page.keyboard.down('KeyW'); await ev(`d.sim(1.5)`); await page.keyboard.up('KeyW');
+ok('без моделей: машина едет, магазин открывается', await ev(`const v = d.car.speed; d.H.pause(); d.H.shop(); return v > 5 && d.G.state === 'shop'`), page.logs.join(' ; '));
+errs3.push(...page.logs);
 await b.close();
 const errs = [...errs1, ...errs2, ...errs3].filter(l => !l.includes('GPU stall'));
 ok('в консоли нет ошибок', errs.length === 0, errs.slice(0, 3).join(' ; '));

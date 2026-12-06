@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { Batch, shade } from './geom.js';
 import { C } from './config.js';
-import { CARS, buildCar } from './vehicles.js';
+import { CARS, SPEC, buildCar } from './vehicles.js';
+import { taxiModel, carMat, cutUniforms } from './models.js';
 import { queryColliders, surfaceR, nodes, CURB } from './map.js';
 import { makeMain, TEX } from './gfx.js';
 
@@ -17,6 +18,15 @@ export function carMaterials() {
     beamMat = new THREE.MeshBasicMaterial({ map: TEX.beam, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: 0x000000 });
   }
   return { sharedMat, xrayMat, beamMat };
+}
+// треугольники модели рядом с частью (дверью, колесом): часть рисуется ими, а точную границу режет шейдер
+function subGeo(geo, inside) {
+  const p = geo.attributes.position.array, ix = geo.index.array, out = [];
+  for (let i = 0; i < ix.length; i += 3) { const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3; if (inside(p[a], p[a + 1], p[a + 2]) || inside(p[b], p[b + 1], p[b + 2]) || inside(p[c], p[c + 1], p[c + 2])) out.push(ix[i], ix[i + 1], ix[i + 2]); }
+  const g = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, geo.attributes[k]);
+  g.setIndex(new THREE.BufferAttribute(new (ix.constructor)(out), 1)); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox;
+  return g;
 }
 // части кузова, которые открываются
 function doorBatch(S, col, side) {
@@ -52,26 +62,67 @@ export class PlayerCar {
   setModel(id, up) {
     if (up) this.up = up;
     const M = carMaterials();
-    this.id = id; const spec = this.spec = CARS[id];
-    for (const c of [...this.bodyG.children]) { this.bodyG.remove(c); if (c.geometry) c.geometry.dispose(); }
+    this.id = id; const spec = this.spec = CARS[id]; this.cutU = null; this.doorZ = -0.55;
+    for (const c of [...this.bodyG.children]) { this.bodyG.remove(c); if (c.geometry && !c.userData.shared) c.geometry.dispose(); }
     for (const c of [...this.group.children]) if (c !== this.bodyG) { this.group.remove(c); if (c.geometry && c.userData.own) c.geometry.dispose(); }
-    const car = buildCar(spec.kind, { body: spec.body, roof: spec.roof }, { taxi: true });
-    const S = this.S = car.S;
-    // тёмные проёмы под дверями и багажником
-    const hw = S.W / 2;
-    for (const s of [-1, 1]) car.b.box2(s * (hw + 0.004) - 0.002, 0.36, -1.0, s * (hw + 0.004) + 0.002, S.roof - 0.12, -0.06, 0x2a1c26, { f: s > 0 ? 1 : 2 });
-    const geo = car.b.build();
-    const body = new THREE.Mesh(geo, M.sharedMat); body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN;
-    // силуэт рисуется после города, но до машин и людей: просвечивает только сквозь дома и деревья
-    const xr = new THREE.Mesh(geo, M.xrayMat); xr.renderOrder = DYN - 1;
-    this.bodyG.add(body, xr);
-    // двери (0 — левая по ходу, 1 — правая)
-    this.doors = [];
-    for (const side of [1, -1]) { const d = doorBatch(S, spec.body, side); const m = new THREE.Mesh(d.b.build(), M.sharedMat); m.castShadow = true; m.renderOrder = DYN; m.position.set(d.pivot[0], d.pivot[1], d.pivot[2]); m.userData.side = side; this.bodyG.add(m); this.doors.push(m); }
-    const L = lidBatch(S, spec.kind === 'sedan' ? spec.body : spec.body, spec.kind); this.lid = new THREE.Mesh(L.b.build(), M.sharedMat); this.lid.position.set(L.pivot[0], L.pivot[1], L.pivot[2]); this.lid.userData.open = L.open; this.lid.castShadow = true; this.lid.renderOrder = DYN; this.bodyG.add(this.lid);
-    // колёса
-    const wg = car.wheel.build();
-    this.wheels = car.wheels.map((w, i) => { const piv = new THREE.Group(); piv.position.set(w[0], w[1], w[2]); const m = new THREE.Mesh(wg, M.sharedMat); m.castShadow = true; m.renderOrder = DYN; piv.add(m); this.group.add(piv); piv.userData.front = i < 2; return piv; });
+    const tm = taxiModel(id);
+    this.model = tm ? tm.id : null;
+    let S;
+    if (tm) {
+      // модель из Tripo: кузов одним куском, размеры для физики — прежние
+      S = this.S = SPEC[spec.kind];
+      const me = tm.meta, pr = me.parts, hw = me.W / 2;
+      const cut = this.cutU = pr ? cutUniforms() : null;
+      // части делятся между всеми показами модели: геометрия считается один раз
+      const PG = tm.partGeo || (tm.partGeo = {});
+      const part = (keep, inside) => { const g = inside ? (PG[keep] || (PG[keep] = subGeo(tm.geo, inside))) : tm.geo; const m = new THREE.Mesh(g, carMat(tm.tex, {}, cut, keep)); m.renderOrder = DYN; m.userData.shared = true; return m; }; // тень даёт кузов целиком
+      const body = pr ? part(-1) : new THREE.Mesh(tm.geo, tm.mat); body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN; body.userData.shared = true;
+      const xr = new THREE.Mesh(tm.geo, M.xrayMat); xr.renderOrder = DYN - 1; xr.userData.shared = true;
+      this.bodyG.add(body, xr);
+      this.doors = []; this.lid = null; this.wheels = [];
+      if (pr) {
+        // двери: 0 — левая по ходу (+X), 1 — правая; петля у передней кромки, у минивэна дверь сдвижная
+        const d = pr.door;
+        for (const side of [1, -1]) {
+          const k = side > 0 ? 0 : 1, x0 = side > 0 ? hw - d.in : -hw - 0.3, x1 = side > 0 ? hw + 0.3 : -hw + d.in;
+          cut.uBoxMin.value[k].set(x0, d.y[0], d.z[0]); cut.uBoxMax.value[k].set(x1, d.y[1], d.z[1]);
+          const g = new THREE.Group(), m = part(k, (x, y, z) => x > x0 - 0.06 && x < x1 + 0.06 && y > d.y[0] - 0.06 && y < d.y[1] + 0.06 && z > d.z[0] - 0.06 && z < d.z[1] + 0.06); g.position.set(side * (hw - 0.03), 0, d.z[1]); m.position.copy(g.position).negate(); g.add(m);
+          g.userData = { side, slide: d.slide || 0, bx: g.position.x, bz: g.position.z }; g.visible = false; this.bodyG.add(g); this.doors.push(g);
+        }
+        // багажник или задняя дверь
+        const l = pr.lid; cut.uBoxMin.value[2].set(-l.ax, l.y[0], l.z[0]); cut.uBoxMax.value[2].set(l.ax, l.y[1], l.z[1]);
+        const lg = this.lid = new THREE.Group(), lm = part(2, (x, y, z) => Math.abs(x) < l.ax + 0.06 && y > l.y[0] - 0.06 && y < l.y[1] + 0.06 && z > l.z[0] - 0.06 && z < l.z[1] + 0.06); lg.position.set(0, l.hinge[0], l.hinge[1]); lm.position.copy(lg.position).negate(); lg.add(lm); lg.userData.open = l.open; lg.visible = false; this.bodyG.add(lg);
+        // колёса: крутятся и поворачивают; за ними — тёмные ниши, чтобы не просвечивало насквозь
+        const nb = new Batch();
+        this.wheels = me.wheels.map((w, i) => {
+          cut.uWheel.value[i].set(w[0], w[1], w[2], me.wr + 0.008);
+          const piv = new THREE.Group(), spin = new THREE.Group(), m = part(10 + i, (x, y, z) => Math.abs(x - w[0]) < 0.2 && Math.hypot(y - w[1], z - w[2]) < me.wr + 0.07); piv.position.set(w[0], w[1], w[2]); m.position.copy(piv.position).negate(); spin.add(m); piv.add(spin); piv.userData.front = i < 2; this.bodyG.add(piv);
+          const sx = Math.sign(w[0]), xi = Math.abs(w[0]) - 0.19;
+          nb.box2(Math.min(sx * xi, sx * (xi + 0.03)), 0.06, w[2] - me.wr - 0.05, Math.max(sx * xi, sx * (xi + 0.03)), me.wr * 2 + 0.03, w[2] + me.wr + 0.05, 0x1c161e, { f: 63 });
+          return piv;
+        });
+        const niche = new THREE.Mesh(nb.build(), M.sharedMat); niche.renderOrder = DYN; this.bodyG.add(niche);
+        this.doorZ = (d.z[0] + d.z[1]) / 2;
+      }
+    } else {
+      const car = buildCar(spec.kind, { body: spec.body, roof: spec.roof }, { taxi: true });
+      S = this.S = car.S;
+      // тёмные проёмы под дверями и багажником
+      const hw = S.W / 2;
+      for (const s of [-1, 1]) car.b.box2(s * (hw + 0.004) - 0.002, 0.36, -1.0, s * (hw + 0.004) + 0.002, S.roof - 0.12, -0.06, 0x2a1c26, { f: s > 0 ? 1 : 2 });
+      const geo = car.b.build();
+      const body = new THREE.Mesh(geo, M.sharedMat); body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN;
+      // силуэт рисуется после города, но до машин и людей: просвечивает только сквозь дома и деревья
+      const xr = new THREE.Mesh(geo, M.xrayMat); xr.renderOrder = DYN - 1;
+      this.bodyG.add(body, xr);
+      // двери (0 — левая по ходу, 1 — правая)
+      this.doors = [];
+      for (const side of [1, -1]) { const d = doorBatch(S, spec.body, side); const m = new THREE.Mesh(d.b.build(), M.sharedMat); m.castShadow = true; m.renderOrder = DYN; m.position.set(d.pivot[0], d.pivot[1], d.pivot[2]); m.userData.side = side; this.bodyG.add(m); this.doors.push(m); }
+      const L = lidBatch(S, spec.kind === 'sedan' ? spec.body : spec.body, spec.kind); this.lid = new THREE.Mesh(L.b.build(), M.sharedMat); this.lid.position.set(L.pivot[0], L.pivot[1], L.pivot[2]); this.lid.userData.open = L.open; this.lid.castShadow = true; this.lid.renderOrder = DYN; this.bodyG.add(this.lid);
+      // колёса
+      const wg = car.wheel.build();
+      this.wheels = car.wheels.map((w, i) => { const piv = new THREE.Group(); piv.position.set(w[0], w[1], w[2]); const m = new THREE.Mesh(wg, M.sharedMat); m.castShadow = true; m.renderOrder = DYN; piv.add(m); this.group.add(piv); piv.userData.front = i < 2; return piv; });
+    }
     // свет фар
     const bg = new THREE.PlaneGeometry(6.5, 9); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, S.L1 + 4.2);
     this.beam = new THREE.Mesh(bg, M.beamMat); this.beam.renderOrder = 8; this.group.add(this.beam);
@@ -196,12 +247,20 @@ export class PlayerCar {
     const g = this.group; g.position.set(this.x, 0, this.z); g.rotation.y = this.a;
     const b = this.bodyG; b.position.y = this.bump * 0.06; b.rotation.z = this.roll; b.rotation.x = this.pitch;
     for (const w of this.wheels) { w.rotation.y = w.userData.front ? this.steer : 0; w.children[0].rotation.x = this.wheelSpin; }
-    for (let i = 0; i < 2; i++) { const d = this.doors[i]; d.rotation.y = -this.doorOpen[i] * 1.1 * d.userData.side; }
-    this.lid.rotation.x = this.lidOpen * this.lid.userData.open;
+    for (const d of this.doors) {
+      const o = this.doorOpen[d.userData.side > 0 ? 0 : 1];
+      if (d.userData.slide) { d.position.x = d.userData.bx + d.userData.side * Math.min(1, o * 4) * 0.09; d.position.z = d.userData.bz - o * d.userData.slide; }
+      else d.rotation.y = -o * 1.1 * d.userData.side;
+    }
+    if (this.lid) this.lid.rotation.x = this.lidOpen * this.lid.userData.open;
+    if (this.cutU) { // часть кузова вырезается, только пока дверь или багажник открыты
+      const a = this.doorOpen[0] > 0.004, c = this.doorOpen[1] > 0.004, l = Math.abs(this.lidOpen) > 0.004;
+      this.cutU.uBoxOn.value.set(a ? 1 : 0, c ? 1 : 0, l ? 1 : 0); this.doors[0].visible = a; this.doors[1].visible = c; this.lid.visible = l;
+    }
   }
   setNight(n) { if (beamMat) beamMat.color.setScalar(Math.max(0, n * 0.55 - 0.05)); }
   // точка у двери со стороны side (1 — левая по ходу, −1 — правая)
-  doorPoint(side, out = {}) { const hw = this.wid / 2 + 0.75, fx = Math.sin(this.a), fz = Math.cos(this.a); out.x = this.x + fz * side * hw + fx * -0.55; out.z = this.z - fx * side * hw + fz * -0.55; return out; }
+  doorPoint(side, out = {}) { const hw = this.wid / 2 + 0.75, fx = Math.sin(this.a), fz = Math.cos(this.a); const dz = this.doorZ; out.x = this.x + fz * side * hw + fx * dz; out.z = this.z - fx * side * hw + fz * dz; return out; }
   trunkPoint(out = {}) { const fx = Math.sin(this.a), fz = Math.cos(this.a), d = this.S.L0 - 0.7; out.x = this.x + fx * d; out.z = this.z + fz * d; return out; }
 }
 void shade; void CURB;

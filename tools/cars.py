@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""Машины из Tripo → файлы для игры.
+
+    python3 tools/cars.py [id …]      все модели из art/models.json (или названные), у которых есть сырой файл
+
+Читает art/tripo/raw/<id>.glb, разворачивает машину носом к +Z, ставит колёсами на землю, подгоняет длину
+под кузов из игры и пишет в assets/models/:
+    <id>.bin   — сетка (вершины в 16 битах, нормали в 8, координаты текстуры в 16)
+    <id>.webp  — текстура цвета; в альфа-канале — маска фар, фонарей и таблички (светятся ночью)
+    manifest.json — размеры, колёса, капот: игра читает его при сборке
+Нужны numpy и Pillow.
+"""
+import io, json, os, struct, sys
+import numpy as np
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RAW = os.path.join(ROOT, 'art', 'tripo', 'raw')
+OUT = os.path.join(ROOT, 'assets', 'models')
+# кузова из src/js/vehicles.js: зад, нос, ширина
+KIND = {'sedan': (-2.25, 2.3, 1.78), 'wagon': (-2.38, 2.37, 1.8), 'van': (-2.45, 2.45, 1.9), 'conv': (-2.3, 2.32, 1.82), 'coupe': (-2.2, 2.26, 1.84), 'hatch': (-1.75, 1.75, 1.6)}
+CT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
+
+
+def read_glb(path):
+    """Все треугольники файла в мировых координатах и картинка цвета."""
+    data = open(path, 'rb').read()
+    magic, _ver, _total = struct.unpack_from('<4sII', data, 0)
+    assert magic == b'glTF', 'не GLB'
+    off, js, bins = 12, None, None
+    while off < len(data):
+        n, kind = struct.unpack_from('<I4s', data, off)
+        chunk = data[off + 8: off + 8 + n]
+        if kind == b'JSON': js = json.loads(chunk)
+        elif kind[:3] == b'BIN': bins = chunk
+        off += 8 + n
+    for ext in js.get('extensionsRequired', []):
+        assert ext in ('KHR_mesh_quantization', 'EXT_texture_webp', 'KHR_materials_emissive_strength', 'KHR_texture_transform'), f'сжатие {ext} не поддержано'
+
+    def view(i):
+        v = js['bufferViews'][i]
+        return bins[v.get('byteOffset', 0): v.get('byteOffset', 0) + v['byteLength']], v.get('byteStride')
+
+    def acc(i):
+        a = js['accessors'][i]
+        assert 'sparse' not in a
+        raw, stride = view(a['bufferView'])
+        dt, nc, cnt = np.dtype(CT[a['componentType']]), NC[a['type']], a['count']
+        o = a.get('byteOffset', 0)
+        if stride and stride != dt.itemsize * nc:
+            arr = np.ndarray((cnt, nc), dt, raw, o, (stride, dt.itemsize)).copy()
+        else:
+            arr = np.frombuffer(raw, dt, cnt * nc, o).reshape(cnt, nc).copy()
+        if a.get('normalized') and dt.kind in 'iu':
+            arr = arr.astype(np.float32) / np.iinfo(dt).max
+            if dt.kind == 'i': arr = np.maximum(arr, -1)
+        return arr
+
+    def local(n):
+        if 'matrix' in n: return np.array(n['matrix'], np.float64).reshape(4, 4).T
+        m = np.eye(4)
+        if 'scale' in n: m = np.diag([*n['scale'], 1.0]) @ m
+        if 'rotation' in n:
+            x, y, z, w = n['rotation']
+            r = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+            rm = np.eye(4); rm[:3, :3] = r; m = rm @ m
+        if 'translation' in n: t = np.eye(4); t[:3, 3] = n['translation']; m = t @ m
+        return m
+
+    P, N, UV, IDX, img_i, base = [], [], [], [], None, 0
+
+    def walk(i, parent):
+        nonlocal base, img_i
+        n = js['nodes'][i]; m = parent @ local(n)
+        if 'mesh' in n:
+            for pr in js['meshes'][n['mesh']]['primitives']:
+                assert pr.get('mode', 4) == 4 and 'KHR_draco_mesh_compression' not in pr.get('extensions', {})
+                at = pr['attributes']
+                p = acc(at['POSITION']).astype(np.float64)
+                p = p @ m[:3, :3].T + m[:3, 3]
+                nm = acc(at['NORMAL']).astype(np.float64) @ np.linalg.inv(m[:3, :3]) if 'NORMAL' in at else np.zeros_like(p)
+                uv = acc(at['TEXCOORD_0']).astype(np.float64) if 'TEXCOORD_0' in at else np.zeros((len(p), 2))
+                ix = acc(pr['indices']).reshape(-1).astype(np.int64) if 'indices' in pr else np.arange(len(p))
+                P.append(p); N.append(nm); UV.append(uv); IDX.append(ix + base); base += len(p)
+                mat = js['materials'][pr['material']] if 'material' in pr else {}
+                t = mat.get('pbrMetallicRoughness', {}).get('baseColorTexture')
+                if t is not None and img_i is None:
+                    tx = js['textures'][t['index']]
+                    img_i = tx.get('source', tx.get('extensions', {}).get('EXT_texture_webp', {}).get('source'))
+        for c in n.get('children', []): walk(c, m)
+
+    sc = js['scenes'][js.get('scene', 0)]
+    for r in sc['nodes']: walk(r, np.eye(4))
+    P, N, UV, IDX = np.concatenate(P), np.concatenate(N), np.concatenate(UV), np.concatenate(IDX).reshape(-1, 3)
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    img = None
+    if img_i is not None:
+        im = js['images'][img_i]
+        raw, _ = view(im['bufferView'])
+        img = Image.open(io.BytesIO(raw)); img.load()
+    return P, N, UV, IDX, img
+
+
+def sample(img_arr, uv):
+    """Цвет текстуры в точках uv (v в glTF идёт сверху вниз)."""
+    h, w = img_arr.shape[:2]
+    x = np.clip((uv[:, 0] % 1.0) * w, 0, w - 1).astype(int); y = np.clip((uv[:, 1] % 1.0) * h, 0, h - 1).astype(int)
+    return img_arr[y, x, :3].astype(np.float64) / 255.0
+
+
+def wheels_of(P, hw):
+    """Колёса по пятнам касания: [x, r, z] × 4 (передние, потом задние; слева — +X) и радиус."""
+    out, rs = [], []
+    for sz in (1, -1):
+        for sx in (1, -1):
+            q = (P[:, 0] * sx > hw * 0.45) & (P[:, 2] * sz > 0.5)
+            low = q & (P[:, 1] < 0.035)
+            if low.sum() < 3: low = q & (P[:, 1] < 0.08)
+            cz, cx = np.median(P[low, 2]), np.median(P[low, 0])
+            est = []
+            for ym in (0.08, 0.12, 0.16, 0.2):
+                b = q & (np.abs(P[:, 0] - cx) < 0.14) & (np.abs(P[:, 2] - cz) < 0.6) & (np.abs(P[:, 1] - ym) < 0.025)
+                if b.sum() >= 2:
+                    wz = (P[b, 2].max() - P[b, 2].min()) / 2
+                    est.append((wz * wz + ym * ym) / (2 * ym))
+            r = float(np.median(est)) if est else 0.33
+            rs.append(r); out.append([float(cx), 0.0, float(cz)])
+    r = float(np.clip(np.median(rs), 0.26, 0.44))
+    # оси общие для левого и правого колеса, колея симметрична
+    for a, b in ((0, 1), (2, 3)):
+        z = (out[a][2] + out[b][2]) / 2; x = (abs(out[a][0]) + abs(out[b][0])) / 2
+        out[a] = [round(x, 3), round(r, 3), round(z, 3)]; out[b] = [round(-x, 3), round(r, 3), round(z, 3)]
+    return out, round(r, 3)
+
+
+def raster(pos_map, hit, uv3, p3):
+    """Записывает в карту положений (h×w×3) точки треугольника: uv3 — в пикселях текстуры, p3 — вершины в метрах."""
+    h, w = hit.shape
+    x0, y0 = np.floor(uv3.min(0)).astype(int); x1, y1 = np.ceil(uv3.max(0)).astype(int)
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, w - 1), min(y1, h - 1)
+    if x1 < x0 or y1 < y0: return
+    xs, ys = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+    (ax, ay), (bx, by), (cx, cy) = uv3
+    d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+    if abs(d) < 1e-12: return
+    l1 = ((by - cy) * (xs - cx) + (cx - bx) * (ys - cy)) / d; l2 = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / d; l3 = 1 - l1 - l2
+    e = -0.6 / max(1.0, np.sqrt(abs(d)))  # чуть шире — без щелей между треугольниками
+    inside = (l1 >= e) & (l2 >= e) & (l3 >= e)
+    sub = pos_map[y0:y1 + 1, x0:x1 + 1]
+    sub[inside] = (l1[..., None] * p3[0] + l2[..., None] * p3[1] + l3[..., None] * p3[2])[inside]
+    hit[y0:y1 + 1, x0:x1 + 1][inside] = True
+
+
+def paint_of(rgb):
+    """Главный насыщенный цвет текстуры — краска кузова: [тон в градусах, насыщенность, яркость]."""
+    a = rgb.reshape(-1, 3).astype(np.float32) / 255
+    mx, mn = a.max(1), a.min(1); d = mx - mn
+    sat = d / np.maximum(mx, 1e-3)
+    dd = np.maximum(d, 1e-6)
+    h = np.where(mx == a[:, 0], ((a[:, 1] - a[:, 2]) / dd) % 6, np.where(mx == a[:, 1], (a[:, 2] - a[:, 0]) / dd + 2, (a[:, 0] - a[:, 1]) / dd + 4)) * 60
+    q = (sat > 0.45) & (mx > 0.25)
+    hist = np.bincount((h[q] // 4).astype(int) % 90, minlength=90)
+    peak = float(hist.argmax() * 4 + 2)
+    sel = q & (np.abs((h - peak + 180) % 360 - 180) < 14)
+    return [round(float(np.median(h[sel])), 1), round(float(np.median(sat[sel])), 3), round(float(np.median(mx[sel])), 3)]
+
+
+def build(m, spec):
+    mid = m['id']; src = os.path.join(RAW, mid + '.glb')
+    P, N, UV, IDX, img = read_glb(src)
+    assert img is not None, 'в файле нет текстуры цвета'
+    tex0 = np.asarray(img.convert('RGB'))
+    kind = m['kind']; L0, L1, W = KIND[kind]
+    # ось длины и где нос
+    ext = P.max(0) - P.min(0)
+    ax = 0 if ext[0] > ext[2] else 2
+    front = m.get('front')
+    if not front:
+        # сзади красные фонари: считаем красные вершины у обоих концов
+        col = sample(tex0, UV); red = (col[:, 0] > 0.5) & (col[:, 1] < 0.3) & (col[:, 2] < 0.3)
+        t = (P[:, ax] - P[:, ax].min()) / ext[ax]
+        lo, hi = red[t < 0.05].sum(), red[t > 0.95].sum()
+        front = ('+' if lo >= hi else '-') + 'xz'[ax // 2]
+        print(f'  нос: {front} (красных вершин у концов: {lo} и {hi})')
+    ang = {'+z': 0.0, '-z': np.pi, '+x': -np.pi / 2, '-x': np.pi / 2}[front]
+    c, s = np.cos(ang), np.sin(ang)
+    R = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    P = P @ R.T; N = N @ R.T
+    # масштаб по длине, колёса на землю, середина по ширине
+    k = (L1 - L0) / (P[:, 2].max() - P[:, 2].min())
+    P *= k
+    P[:, 1] -= np.percentile(P[:, 1], 0.15)
+    H = float(P[:, 1].max())
+    bodyq = P[:, 1] < H * 0.5
+    xs = P[bodyq, 0]; P[:, 0] -= (np.percentile(xs, 0.3) + np.percentile(xs, 99.7)) / 2
+    xs = P[bodyq, 0]; Wm = float(np.percentile(xs, 99.7) - np.percentile(xs, 0.3))
+    fit = float(np.clip(W / Wm, 0.93, 1.07)) if m.get('fitW', True) else 1.0
+    P[:, 0] *= fit
+    N[:, 0] /= fit; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    P[:, 2] += L0 - P[:, 2].min()
+    wheels, wr = wheels_of(P, Wm * fit / 2)
+    # капот: высота и где начинается стекло
+    midq = np.abs(P[:, 0]) < 0.35
+    hoodY = float(np.percentile(P[midq & (P[:, 2] > L1 - 1.0) & (P[:, 2] < L1 - 0.45), 1], 98))
+    zf = L1 - 0.5
+    for z in np.arange(L1 - 0.5, 0.0, -0.05):
+        sl = midq & (np.abs(P[:, 2] - z) < 0.05)
+        if sl.sum() and P[sl, 1].max() > hoodY + 0.1: zf = float(z + 0.05); break
+    # текстура
+    T = int(m.get('tex', spec.get('groupDefaults', {}).get(m['group'], {}).get('tex', 1024)))
+    rgb = np.asarray(img.convert('RGB').resize((T, T), Image.LANCZOS)).copy()
+    glow = np.zeros((T, T), np.uint8)
+    rules = m.get('glow', [])
+    if not rules and m['group'] == 'traffic':
+        # синяя краска не путается с лампами: фары и поворотники — светлое и тёплое спереди, фонари — красное сзади
+        rules = [{'z': [L1 - 0.35, 9], 'y': [0.35, 1.25], 'face': 'front', 'lum': 0.58, 'warm': 0.08, 'k': 1.0}, {'z': [-9, L0 + 0.35], 'y': [0.35, 1.35], 'face': 'back', 'hot': True, 'k': 0.85}]
+    if rules:
+        # где на текстуре какая точка машины: только для треугольников возле ламп
+        cen = P[IDX].mean(1); fn = N[IDX].mean(1)
+        near = np.zeros(len(IDX), bool)
+        for g in rules:
+            ax_, y_, z_ = g.get('ax', [0, 9]), g.get('y', [0, 9]), g.get('z', [-9, 9])
+            q = (np.abs(cen[:, 0]) > ax_[0] - 0.12) & (np.abs(cen[:, 0]) < ax_[1] + 0.12) & (cen[:, 1] > y_[0] - 0.12) & (cen[:, 1] < y_[1] + 0.12) & (cen[:, 2] > z_[0] - 0.12) & (cen[:, 2] < z_[1] + 0.12)
+            if g.get('face') == 'front': q &= fn[:, 2] > 0.15
+            if g.get('face') == 'back': q &= fn[:, 2] < -0.15
+            near |= q
+        pm = np.zeros((T, T, 3), np.float32); hit = np.zeros((T, T), bool)
+        for tri in IDX[near]: raster(pm, hit, UV[tri] % 1.0 * T, P[tri])
+        r, gg, b = [rgb[:, :, i].astype(np.float32) / 255 for i in range(3)]
+        lum = 0.3 * r + 0.59 * gg + 0.11 * b; mx = np.maximum(np.maximum(r, gg), b); sat = (mx - np.minimum(np.minimum(r, gg), b)) / np.maximum(mx, 1e-3)
+        for g in rules:
+            ax_, y_, z_ = g.get('ax', [0, 9]), g.get('y', [0, 9]), g.get('z', [-9, 9])
+            ok = hit & (np.abs(pm[:, :, 0]) >= ax_[0]) & (np.abs(pm[:, :, 0]) <= ax_[1]) & (pm[:, :, 1] >= y_[0]) & (pm[:, :, 1] <= y_[1]) & (pm[:, :, 2] >= z_[0]) & (pm[:, :, 2] <= z_[1])
+            if 'lum' in g: ok &= lum > g['lum']
+            if 'sat' in g: ok &= sat < g['sat']
+            if 'warm' in g: ok &= (r - b) > g['warm']
+            if g.get('red'): ok &= (r > 0.42) & (gg < r * 0.4) & (b < r * 0.45)
+            if g.get('hot'): ok &= (r > 0.5) & (b < r * 0.42) & (gg < r * 0.7)
+            glow[ok] = np.maximum(glow[ok], int(round(127 * g.get('k', 1.0))))
+        print(f"  лампы: {int((glow > 0).sum())} точек текстуры")
+    rgba = np.dstack([rgb, 255 - glow])
+    os.makedirs(OUT, exist_ok=True)
+    Image.fromarray(rgba, 'RGBA').save(os.path.join(OUT, mid + '.webp'), quality=int(m.get('q', 88)), method=6, exact=True)
+    # сетка: квантуем и склеиваем одинаковые вершины
+    pmin, pmax = P.min(0), P.max(0)
+    qp = np.round((P - pmin) / (pmax - pmin) * 65535).astype(np.uint16)
+    quv = np.round(np.clip(np.stack([UV[:, 0] % 1.0, 1.0 - (UV[:, 1] % 1.0)], 1), 0, 1) * 65535).astype(np.uint16)
+    qn = np.round(N * 127).astype(np.int8)
+    key = np.concatenate([qp.astype(np.int32), quv.astype(np.int32), qn.astype(np.int32)], 1)
+    uniq, inv = np.unique(key, axis=0, return_inverse=True)
+    idx = inv.reshape(-1)[IDX]
+    good = (idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])
+    idx = idx[good]
+    nv, ni = len(uniq), idx.size
+    wide = nv > 65535
+    buf = bytearray(struct.pack('<4sIII6f', b'TXC1', nv, ni, 1 if wide else 0, *pmin, *pmax))
+    buf += uniq[:, 0:3].astype('<u2').tobytes() + uniq[:, 3:5].astype('<u2').tobytes() + uniq[:, 5:8].astype(np.int8).tobytes()
+    buf += b'\0' * (-len(buf) % 4)
+    buf += idx.astype('<u4' if wide else '<u2').tobytes()
+    open(os.path.join(OUT, mid + '.bin'), 'wb').write(buf)
+    tb = os.path.getsize(os.path.join(OUT, mid + '.webp'))
+    print(f'  {mid}: {len(idx)} треугольников, {nv} вершин, сетка {len(buf) // 1024} КБ, текстура {T}px {tb // 1024} КБ; ширина {Wm:.2f}→{Wm * fit:.2f} (кузов игры {W}), высота {H:.2f}, колесо r={wr}, оси {wheels[2][2]} и {wheels[0][2]}')
+    meta = {'id': mid, 'group': m['group'], 'kind': kind, 'tris': int(len(idx)), 'verts': int(nv), 'bin': len(buf), 'tex': T, 'webp': tb,
+            'L0': round(float(P[:, 2].min()), 3), 'L1': round(float(P[:, 2].max()), 3), 'W': round(Wm * fit, 3), 'H': round(H, 3),
+            'wheels': wheels, 'wr': wr, 'hood': {'y': round(hoodY, 3), 'z0': round(zf, 3), 'z1': round(L1 - 0.14, 3)}}
+    if m['group'] == 'traffic': meta['paint'] = paint_of(rgb); print('  краска:', meta['paint'])
+    for k2 in ('car', 'name', 'seats', 'sign', 'parts'):
+        if k2 in m: meta[k2] = m[k2]
+    if rules: meta['glow'] = True
+    return meta
+
+
+def main():
+    spec = json.load(open(os.path.join(ROOT, 'art', 'models.json'), encoding='utf8'))
+    want = [a for a in sys.argv[1:] if not a.startswith('-')]
+    mpath = os.path.join(OUT, 'manifest.json')
+    man = json.load(open(mpath, encoding='utf8')) if os.path.exists(mpath) else {'models': {}}
+    for m in spec['models']:
+        if want and m['id'] not in want: continue
+        if not os.path.exists(os.path.join(RAW, m['id'] + '.glb')):
+            print(f"  {m['id']}: сырого файла нет — пропуск"); continue
+        man['models'][m['id']] = build(m, spec)
+    order = [m['id'] for m in spec['models']]
+    man['models'] = {k: man['models'][k] for k in order if k in man['models']}
+    json.dump(man, open(mpath, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
+    print('манифест:', os.path.relpath(mpath, ROOT), '—', len(man['models']), 'моделей')
+
+
+if __name__ == '__main__':
+    main()

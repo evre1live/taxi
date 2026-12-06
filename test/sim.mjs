@@ -7,7 +7,9 @@ try {
   await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
   await page.evaluate(() => { const d = window.__dbg; d.S.set.seenHelp = true; d.H.play(); d.G.auto = true; d.orders.next = 0.1; if (window.__pre) window.__pre(d); });
   if (process.env.PRE) await page.evaluate(process.env.PRE);
-  for (let t = 0; t < SEC; t += CHUNK) { const log = await page.evaluate(([c, ev]) => window.__dbg.sim(c, 1 / 30, ev), [CHUNK, +(process.env.EVERY || 0)]); if (log.length) console.log(log.join('\n')); }
+  for (let t = 0; t < SEC; t += CHUNK) { const log = await page.evaluate(([c, ev]) => window.__dbg.sim(c, 1 / 30, ev), [CHUNK, +(process.env.EVERY || 0)]); if (log.length) console.log(log.join('\n'));
+    // машина встала — показываем, кто рядом и чем занят автопилот
+    if (log.some(l => l.includes('стоит'))) console.log('   ' + await page.evaluate(() => { const d = window.__dbg, c = d.car, ap = d.pilot; const near = d.traffic.cars.filter(o => Math.hypot(o.x - c.x, o.z - c.z) < 20).map(o => `${o.st}(${o.x.toFixed(1)},${o.z.toFixed(1)}) курс ${o.a.toFixed(2)} v=${o.v.toFixed(1)} ждёт ${(o.wait || 0).toFixed(0)}с стоит ${(o.idle || 0).toFixed(0)}с`); return `авто(${c.x.toFixed(1)},${c.z.toFixed(1)}) курс ${c.a.toFixed(2)} v=${c.speed.toFixed(1)} удар:${c.impactTag || '-'} заказ:${d.orders.state} автопилот:${ap ? JSON.stringify(Object.fromEntries(Object.entries(ap).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k, +v.toFixed(1)]))) : '-'} рядом: ${near.join(' ; ') || 'никого'}`; })); }
   console.log('итог:', JSON.stringify(await page.evaluate(() => ({ money: window.__dbg.S.money, stats: window.__dbg.S.stats }))));
 } catch (e) { console.log('ОШИБКА ' + e.message); }
 const errs = page.logs.filter(l => !l.includes('GPU stall'));
