@@ -10,7 +10,7 @@ import { makeWater } from './water.js';
 import { Weather, makeRain } from './weather.js';
 import { Signals } from './signals.js';
 import { Police, COP } from './police.js';
-import { FUEL, FINES, fuelUse, fuelCost, fuelFill, fineSum, repairPrice, DMG } from './rules.js';
+import { FUEL, CHARGE, FINES, LOOK, fuelUse, fuelCost, fuelFill, chargeCost, chargeFill, lookCost, fineSum, repairPrice, DMG } from './rules.js';
 import { KINDS, LINES, rateTrip, fmtRating, pickKind } from './talk.js';
 import { Career, levelOf, titleOf, perks, unlocksAt, dailyBonus, makeDaily, dailyEvent, tripXp, poiOpen, DISTRICTS, LVL_MAX } from './career.js';
 import { Demand, NIGHT_K, HOT_K, ZONES } from './events.js';
@@ -20,7 +20,7 @@ import { buildStreets, buildShores, buildWet } from './street.js';
 import { buildCity } from './city.js';
 import { makeArt, laundromat, fishMarket, rioTheatre, buildPier, buildBridges } from './landmarks.js';
 import { buildPlan } from './landmarks2.js';
-import { CARS } from './vehicles.js';
+import { CARS, PAINTS, RIMS, lookOf, stockLook } from './vehicles.js';
 import { CAM, CF, CR } from './config.js';
 import { pois, VX, poiById, routeTo, poiDistance, poiTrip, parTime, queryColliders, surfaceR, nodes, edges } from './map.js';
 import { People } from './people.js';
@@ -51,12 +51,14 @@ async function boot() {
   const canvas = document.getElementById('game'), root = document.getElementById('ui');
   const G = { state: 'load', ret: 'menu', time: 60, shake: 0, zoom: 1, cam: { x: 0, z: 0 }, fps: [], auto: false, speedMul: 1, enter: null };
   load();
+  for (const c of Object.values(CARS)) if (c.base && TAXI_MODEL[c.base]) TAXI_MODEL[c.id] = TAXI_MODEL[c.base]; // версии (электро, гибрид) ездят в кузове базовой машины
+  const look = (id) => lookOf(id, S.paint[id], S.rims[id]); // краска и диски машины: выбранные игроком или заводские для её версии
   const career = new Career(S, save, Object.values(CARS)); career.ensureDay(); // уровень водителя и задания на сегодня
   const demand = new Demand(((Date.now() >>> 3) & 0xffff) | 1);                 // зоны спроса
   const sound = new Sound(); sound.load(); // записи звука качаются, пока строится город
   const H = {
     click: () => sound.play('click'), deny: () => sound.play('deny'),
-    accept: () => { if (G.state !== 'play') return; if (orders.state === 'offer') orders.accept(); else if (G.enter) { if (G.enter.func === 'fuel') refuel(); else H[G.enter.func === 'shop' ? 'shop' : 'garage'](); } },
+    accept: () => { if (G.state !== 'play') return; if (orders.state === 'offer') orders.accept(); else if (G.fueling) refuel(); else if (G.enter) { if (G.enter.func === 'fuel' || G.enter.func === 'charge') refuel(G.enter.func); else H[G.enter.func === 'shop' ? 'shop' : 'garage'](); } },
     play: () => {
       setState('play'); sound.start(); sound.setVol(S.set.music, S.set.sfx); sound.play('engine_start'); // сначала состояние: музыка сразу включит радио, а не тему меню
       if (!S.set.seenHelp) { S.set.seenHelp = true; save(); ui.help(input.touch || coarse); G.state = 'help'; }
@@ -72,11 +74,21 @@ async function boot() {
     repairInfo: () => ({ n: car.dents.length, damage: car.damage, price: repairPrice(car.damage, car.dents.length, perks(career.lvl).repair), speed: Math.round(DMG.speed * car.damage * 100), tips: Math.round(DMG.tips * car.damage * 100) }),
     // развитие для интерфейса: уровень, шкала опыта, что откроет следующий уровень, задания дня
     career: () => { const L = career.level, D = S.daily, nx = L.lvl < LVL_MAX ? unlocksAt(L.lvl + 1, career.cars) : []; return { lvl: L.lvl, title: titleOf(L.lvl), cur: L.cur, need: L.need, k: L.k, next: nx.length ? nx.join(', ') : L.lvl < LVL_MAX ? 'премия $' + (20 + 10 * (L.lvl + 1)) : '', daily: career.off ? null : D, bonusPay: D ? dailyBonus(D) : 0 }; },
-    back: () => setState(G.ret || 'menu'),
+    back: () => { if (ui.lookSel) { ui.lookSel = null; show.setLook(S.car); } setState(G.ret || 'menu'); }, // примерил краску и ушёл — машина как была
+    // покраска и диски: что сейчас стоит, сколько стоит замена; примерка на машине в гараже; покупка
+    lookInfo: () => ({ cur: { paint: S.paint[S.car], rim: S.rims[S.car] }, stock: stockLook(S.car), prices: LOOK, cost: (p, r) => lookCost(S.paint[S.car], S.rims[S.car], p, r) }),
+    lookPreview: (p, r) => { if (p === undefined) show.setLook(S.car); else { const L = lookOf(S.car, p, r); show.setLook(S.car, L.body, L.rim); } },
+    lookApply: (p, r) => {
+      const p0 = S.paint[S.car], r0 = S.rims[S.car]; if (!PAINTS.some(q => q.id === p) || !RIMS.some(q => q.id === r) || (p === p0 && r === r0)) return;
+      const cost = lookCost(p0, r0, p, r); if (S.money < cost) { sound.play('deny'); return; }
+      S.money -= cost; S.paint[S.car] = p; S.rims[S.car] = r; save();
+      setCar(S.car); show.setLook(S.car); try { ui.thumbs = show.thumbs(); } catch (e) { console.warn('миниатюры', e); }
+      sound.play('upgrade'); ui.setMoney(S.money); ui.lookSel = null; ui.renderGarage();
+    },
     apply: () => { save(); setState(G.ret || 'menu'); },
     shopShow: (id) => show.setCar(id), garageShow: (k) => show.setPart(k),
-    buy: (id) => { const c = CARS[id]; if (S.money < c.price || S.owned.includes(id) || (c.lvl && career.lvl < c.lvl)) return; S.money -= c.price; S.owned.push(id); S.car = id; save(); sound.play('buy'); ui.setMoney(S.money); car.setModel(id, S.up[id], S.dents[id]); ui.renderShop(); ui.toast(`${c.name} — ваша!`); },
-    select: (id) => { if (!S.owned.includes(id)) return; S.car = id; save(); sound.play('accept'); car.setModel(id, S.up[id], S.dents[id]); ui.renderShop(); },
+    buy: (id) => { const c = CARS[id]; if (S.money < c.price || S.owned.includes(id) || (c.lvl && career.lvl < c.lvl)) return; S.money -= c.price; S.owned.push(id); S.car = id; save(); sound.play('buy'); ui.setMoney(S.money); setCar(id); ui.renderShop(); ui.toast(`${c.name} — ваша!`); if (c.bat) ui.toastLater(c.tank ? 'Батарею заряжают на станциях с молнией, бак — на заправке' : 'Заряжается на станциях с молнией — они на карте', 4.2); },
+    select: (id) => { if (!S.owned.includes(id)) return; S.car = id; save(); sound.play('accept'); setCar(id); ui.renderShop(); },
     upgrade: (k) => { const lv = S.up[S.car][k]; if (lv >= 3) return; const price = UPG[k].price[lv]; if (S.money < price) { sound.play('deny'); return; } S.money -= price; S.up[S.car][k] = lv + 1; save(); sound.play('upgrade'); ui.setMoney(S.money); car.up = S.up[S.car]; car.recalc(); ui.renderGarage(); },
     setting: (k, v) => { if (k === 'rain') weather.on = v !== false; if (k === 'music' || k === 'sfx') sound.setVol(S.set.music, S.set.sfx); if (k === 'quality') applyQuality(); if (k === 'touch') { input.mode = v; ui.setTouch(input.touch || coarse, v); } save(); },
   };
@@ -88,7 +100,7 @@ async function boot() {
   input.on = { accept: H.accept, pause: H.pause, horn: () => { if (G.state === 'play') sound.play('horn'); }, mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); } };
   input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-gas'), 'gas'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-left'), 'left'], [ui.el('tb-right'), 'right'], [ui.el('tb-horn'), 'horn']]);
   if (coarse) ui.setTouch(true, S.set.touch);
-  ui.el('hint').addEventListener('click', () => { if (G.enter) H.accept(); }); // на телефоне подсказка «Войти» — это кнопка
+  ui.el('hint').addEventListener('click', () => { if (G.enter || G.fueling) H.accept(); }); // на телефоне подсказка «Войти» — это кнопка
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !input.touch) { input.touch = true; ui.setTouch(true, S.set.touch); } }, true);
 
   const engine = new Engine(canvas);
@@ -126,7 +138,10 @@ async function boot() {
   const people = new People(engine.scene, 230), peds = new Peds(people, world);
   ui.loading(0.86, 'Выгоняем машины из гаража…'); await frame();
   await Promise.race([firstModels, new Promise(r => setTimeout(r, 9000))]); // медленная сеть — едем на машинах из кода
-  const car = new PlayerCar(engine.scene); car.setModel(S.car, S.up[S.car], S.dents[S.car]);
+  const car = new PlayerCar(engine.scene);
+  // машина игрока: кузов, улучшения, вмятины, краска и диски
+  const setCar = (id) => { const L = look(id); car.setLook(L.body, L.rim); car.setModel(id, S.up[id], S.dents[id]); };
+  setCar(S.car);
   const traffic = new Traffic(engine.scene, 17); traffic.signals = signals;
   // люди в машинах: таксист за рулём своей машины и водители потока
   car.driver = people.addRider(car, 0, { seed: 31337, cast: 'guy', top: 0xfff6ea, bottom: 0x3a4a6a, hair: 0x2a1c1c, skin: 0xd09a74 }); traffic.addRiders(people);
@@ -134,12 +149,12 @@ async function boot() {
   const dfx = new DriveFx(engine.scene);
   const fx = new RouteFx(engine.scene), boats = new Boats(engine.scene, water), mini = new Minimap(ui.el('minimap'));
   ui.loading(0.92, 'Готовим автосалон…'); await frame();
-  const show = new Showroom(engine); show.setCar(S.car);
+  const show = new Showroom(engine); show.lookOf = look; show.setCar(S.car);
   show.useModels();
   try { ui.thumbs = show.thumbs(); } catch (e) { console.warn('миниатюры', e); }
   // остальные такси (и всё, что не успело к старту) подставляются, когда придут
   const lateCars = loadModels(Object.keys(MODELS).filter(id => MODELS[id].kind !== 'prop' && MODELS[id].kind !== 'folk')).then(() => {
-    if (TAXI_MODEL[S.car] && car.model !== TAXI_MODEL[S.car] && model(TAXI_MODEL[S.car])) car.setModel(S.car, S.up[S.car], S.dents[S.car]);
+    if (TAXI_MODEL[S.car] && car.model !== TAXI_MODEL[S.car] && model(TAXI_MODEL[S.car])) setCar(S.car);
     if (show.useModels()) { try { ui.thumbs = show.thumbs(); if (G.state === 'shop') ui.renderShop(); } catch (e) { console.warn('миниатюры', e); } }
   });
   // знаковые места: модели зданий встают на свои места по мере загрузки, ближние к машине — первыми (по две сразу);
@@ -179,24 +194,55 @@ async function boot() {
   const busyCop = () => { if (police.state === 'calm') return false; ui.toast('Сначала разберитесь с полицией', 2, 'bad'); return true; };
   peds.onScare = (p, d) => { if (d < 2.4) { sound.play('eh', 1, p && p.x != null ? panOf(p.x, p.z) : 0); orders.scare(); police.report('ped'); } };
   // топливо: доля бака, заправка у колонки, буксир при пустом баке
-  const fuelStops = pois.filter(p => p.func === 'fuel');
-  const fuelK = () => S.fuel[S.car] / CARS[S.car].tank, fuelStopsXZ = fuelStops.map(p => p.stop), copCars = traffic.cars.filter(c => c.cop);
-  function refuel() {
-    if (G.fueling || G.state !== 'play' || busyCop()) return;
-    const E = CARS[S.car], have = S.fuel[S.car], pk = perks(career.lvl).fuel, lit = fuelFill(have, E.tank, S.money, pk);
+  // энергия: бензин в баке и заряд батареи, заправки и зарядные станции, буксир, когда кончилось всё
+  const fuelStops = pois.filter(p => p.func === 'fuel'), chargeStops = pois.filter(p => p.func === 'charge');
+  const spec = () => CARS[S.car];
+  const fuelShare = () => (spec().tank ? S.fuel[S.car] / spec().tank : 0), batShare = () => (spec().bat ? S.bat[S.car] / spec().bat : 0);
+  const fuelK = () => (spec().energy === 'ev' ? batShare() : fuelShare()); // главная шкала указателя: у электромобиля — батарея, у остальных — бак
+  // пора пополнять? у гибрида — когда батарея села и бензина мало
+  const energyLow = (lim = FUEL.low) => (spec().energy === 'hybrid' ? S.bat[S.car] <= 0 && fuelShare() < lim : fuelK() < lim);
+  const energyStops = () => (spec().energy === 'ev' ? chargeStops : fuelStops);
+  const onBattery = () => spec().bat > 0 && S.bat[S.car] > 0;
+  const fuelStopsXZ = fuelStops.map(p => p.stop), chargeStopsXZ = chargeStops.map(p => p.stop), copCars = traffic.cars.filter(c => c.cop);
+  // kind: 'fuel' — колонка, 'charge' — зарядная станция; без него — «хватит» во время зарядки
+  function refuel(kind = 'fuel') {
+    if (G.state !== 'play') return;
+    if (G.fueling) { if (G.fueling.key === 'bat' && G.fueling.t > 0.6) endFueling(); return; } // зарядку можно прервать: платишь за то, что успело зарядиться
+    if (busyCop()) return;
+    const E = spec(), pk = perks(career.lvl).fuel;
+    if (kind === 'charge') {
+      if (!E.bat) { sound.play('deny'); ui.toast('У этой машины нет батареи — ей нужна заправка', 2.6); return; }
+      const have = S.bat[S.car], kwh = chargeFill(have, E.bat, S.money, pk);
+      if (E.bat - have < 0.3) { ui.toast('Батарея заряжена', 1.6); return; }
+      if (kwh < 0.5) { sound.play('deny'); ui.toast('Не хватает денег на зарядку', 2.4, 'bad'); return; }
+      G.fueling = { key: 'bat', from: have, to: have + kwh, t: 0, dur: Math.max(1.5, kwh / CHARGE.rate), pk };
+      sound.play('nozzle'); sound.pump(true);
+      return;
+    }
+    if (!E.tank) { sound.play('deny'); ui.toast('Электромобилю бензин не нужен — ищите зарядку: молния на карте', 3); return; }
+    const have = S.fuel[S.car], lit = fuelFill(have, E.tank, S.money, pk);
     if (E.tank - have < 0.5) { ui.toast('Бак полон', 1.6); return; }
     if (lit < 1) { sound.play('deny'); ui.toast('Не хватает денег на бензин', 2.4, 'bad'); return; }
-    G.fueling = { from: have, to: have + lit, t: 0, dur: Math.max(1.3, lit / FUEL.rate), cost: fuelCost(lit, pk) };
+    G.fueling = { key: 'fuel', from: have, to: have + lit, t: 0, dur: Math.max(1.3, lit / FUEL.rate), cost: fuelCost(lit, pk) };
     sound.play('nozzle'); sound.pump(true); sound.voice('gas_hello');
   }
+  // колонка или зарядка закончили (или зарядку прервали): расчёт
+  function endFueling() {
+    const F = G.fueling; if (!F) return; G.fueling = null; sound.pump(false); sound.play('pump_ding');
+    if (F.key === 'bat') { const got = Math.max(0, S.bat[S.car] - F.from), cost = got > 0.05 ? Math.min(Math.max(0, S.money), chargeCost(got, F.pk)) : 0; S.money -= cost; ui.toast(`Заряжено ${Math.round(got)} кВт·ч · −$${cost}`, 2.8, 'good'); }
+    else { S.money -= F.cost; sound.voice('gas_done'); ui.toast(`Залито ${Math.round(F.to - F.from)} л · −$${F.cost}`, 2.8, 'good'); }
+    ui.setMoney(S.money); save();
+  }
   function tow() {
-    let best = null; for (const p of fuelStops) { const d = Math.hypot(p.stop.x - car.x, p.stop.z - car.z); if (!best || d < best.d) best = { p, d }; }
-    if (orders.state === 'ride' || orders.state === 'toPickup') orders.fail('Заказ сорван: кончился бензин', orders.state === 'ride' ? 1 : 2);
+    const E = spec(), ev = E.energy === 'ev';
+    let best = null; for (const p of energyStops()) { const d = Math.hypot(p.stop.x - car.x, p.stop.z - car.z); if (!best || d < best.d) best = { p, d }; }
+    if (orders.state === 'ride' || orders.state === 'toPickup') orders.fail(ev ? 'Заказ сорван: села батарея' : 'Заказ сорван: кончился бензин', orders.state === 'ride' ? 1 : 2);
     police.reset();
-    const cost = Math.min(Math.max(0, S.money), FUEL.tow), E = CARS[S.car], st = best.p.stop;
-    S.money -= cost; S.fuel[S.car] = Math.max(S.fuel[S.car], E.tank * FUEL.towShare); S.stats.tows = (S.stats.tows || 0) + 1; save();
+    const cost = Math.min(Math.max(0, S.money), FUEL.tow), st = best.p.stop;
+    S.money -= cost; if (ev) S.bat[S.car] = Math.max(S.bat[S.car], E.bat * FUEL.towShare); else S.fuel[S.car] = Math.max(S.fuel[S.car], E.tank * FUEL.towShare);
+    S.stats.tows = (S.stats.tows || 0) + 1; save();
     car.place(st.x, st.z, st.ang); car.noFuel = false; G.cam.x = car.x; G.cam.z = car.z; G.dryT = 0; G.towed = (G.towed || 0) + 1;
-    ui.setMoney(S.money); sound.play('tow'); ui.toast(cost ? `Буксир до заправки: −$${cost}` : 'Буксир до заправки — в долг', 3.8, 'bad');
+    ui.setMoney(S.money); sound.play('tow'); ui.toast(cost ? `Буксир до ${ev ? 'зарядки' : 'заправки'}: −$${cost}` : `Буксир до ${ev ? 'зарядки' : 'заправки'} — в долг`, 3.8, 'bad');
   }
   { const st = poiById('laundry').stop; car.place(st.x - 2.5, st.z, st.ang); } // старт у прачечной «Фламинго»
   G.cam.x = car.x; G.cam.z = car.z;
@@ -215,7 +261,7 @@ async function boot() {
     input.enabled = st === 'play';
     sound.pause(st !== 'play');
     engine.viewport = null;
-    if (st === 'menu') { ui.renderMenu(); police.reset(); if (G.fueling) { G.fueling = null; sound.pump(false); } }
+    if (st === 'menu') { ui.renderMenu(); police.reset(); if (G.fueling) { if (G.fueling.key === 'bat') endFueling(); else { G.fueling = null; sound.pump(false); } } }
     if (st !== 'play') sound.siren(0);
     if (st === 'pause') ui.pauseInfo(orders.order && orders.state !== 'done' ? orders.order : null, orders.state === 'ride' ? 'До цели ' + fmtKm(orders.remain) : orders.state === 'toPickup' ? 'До пассажира ' + fmtKm(orders.remain) : '');
     engine.updateFrustum();
@@ -240,9 +286,9 @@ async function boot() {
       orders.night = (G.forceNight != null ? G.forceNight : nightAt(G.time)) > 0.6; demand.update(dt, career.lvl);
       // мало топлива и нет заказа — маршрут к ближайшей заправке (автопилот из проверок едет заправляться раньше)
       const fk = fuelK(), os0 = orders.state;
-      if (fk < (G.auto ? 0.3 : FUEL.low) && (os0 === 'free' || os0 === 'offer') && !G.fueling) {
+      if (energyLow(G.auto ? 0.3 : FUEL.low) && (os0 === 'free' || os0 === 'offer') && !G.fueling) {
         G.navT = (G.navT || 0) - dt;
-        if (G.navT <= 0 || !G.nav) { G.navT = 0.4; let best = null; for (const p of fuelStops) { const r = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), p); if (!best || r.len < best.route.len) best = { poi: p, route: r }; } G.nav = best; }
+        if (G.navT <= 0 || !G.nav) { G.navT = 0.4; let best = null; for (const p of energyStops()) { const r = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), p); if (!best || r.len < best.route.len) best = { poi: p, route: r }; } G.nav = best; }
       } else G.nav = null;
       pilot.nav = G.nav ? G.nav.route : null;
       if (G.fueling) car.update(dt, HOLD, traffic.dyn); // колонка работает — стоим на ручнике
@@ -253,20 +299,25 @@ async function boot() {
       if (car.impact > 2.2) { const k = clamp(car.impact / 9, 0.15, 1); sound.play('crash', k); G.shake = Math.max(G.shake, k * 0.5); if (car.hit) dfx.sparks(car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, k); if (car.impact > 3.2) { orders.crash(car.impact); if (car.impactTag === 'car') police.report('crash'); } }
       for (const e of car.events) { if (e.t === 'curb') { sound.play('curb', clamp(e.v / 10, 0.3, 1)); if (e.v > 4.5) orders.jolt(e.v); } else if (e.t === 'rescue') { sound.play('splash'); ui.toast('Машину вытащили на дорогу'); } else if (e.t === 'dent') { S.dents[S.car] = car.dents.map(q => ({ x: q.x, z: q.z, nx: q.nx, nz: q.nz, depth: q.depth })); save(); if (car.damage > 0.6 && !G.dmgTold) { G.dmgTold = true; ui.toast('Машина побита: едет медленнее, чаевых меньше. Ремонт — в гараже', 4, 'bad'); } } } car.events.length = 0;
       // топливо: уходит с дорогой и газом; кончилось — машина глохнет, а встала — её увозит буксир
-      { const E = CARS[S.car]; let f = S.fuel[S.car];
-        if (G.fueling) { const F = G.fueling; F.t += dt; const k = Math.min(1, F.t / F.dur); f = S.fuel[S.car] = F.from + (F.to - F.from) * k;
-          if (k >= 1) { G.fueling = null; S.money -= F.cost; ui.setMoney(S.money); save(); sound.pump(false); sound.play('pump_ding'); sound.voice('gas_done'); ui.toast(`Залито ${Math.round(F.to - F.from)} л · −$${F.cost}`, 2.8, 'good'); } }
-        else if (f > 0) { f = S.fuel[S.car] = Math.max(0, f - fuelUse(car.speed * dt, car.inThr, E.tank, E.range));
-          if (f <= 0) { sound.play('stall'); ui.toast('Бак пуст!', 3, 'bad'); G.dryT = 0; }
-          else if (f / E.tank < FUEL.low && !G.lowTold) { G.lowTold = true; ui.toast('Мало топлива — заправка отмечена на карте', 3.6, 'bad'); } }
-        if (f / E.tank > FUEL.low + 0.05) G.lowTold = false;
-        car.noFuel = f <= 0;
+      { const E = spec(); let f = S.fuel[S.car], bt = S.bat[S.car];
+        if (G.fueling) { const F = G.fueling; F.t += dt; const k = Math.min(1, F.t / F.dur), v = F.from + (F.to - F.from) * k; if (F.key === 'bat') bt = S.bat[S.car] = v; else f = S.fuel[S.car] = v; if (k >= 1) endFueling(); }
+        else {
+          // сначала тратится батарея (если она есть и не села), потом бензин
+          const m = car.speed * dt, was = car.noFuel;
+          if (E.bat && bt > 0) { bt = S.bat[S.car] = Math.max(0, bt - fuelUse(m, car.inThr, E.bat, E.erange)); if (bt <= 0 && E.tank && f > 0) ui.toast('Батарея села — дальше на бензине', 3.2); }
+          else if (E.tank && f > 0) f = S.fuel[S.car] = Math.max(0, f - fuelUse(m, car.inThr, E.tank, E.range));
+          const empty = (!E.bat || bt <= 0) && (!E.tank || f <= 0), ev = E.energy === 'ev';
+          if (empty && !was) { sound.play('stall'); ui.toast(ev ? 'Батарея села!' : 'Бак пуст!', 3, 'bad'); G.dryT = 0; }
+          else if (!empty && energyLow() && !G.lowTold) { G.lowTold = true; ui.toast(ev ? 'Батарея садится — зарядка отмечена на карте' : 'Мало топлива — заправка отмечена на карте', 3.6, 'bad'); }
+        }
+        if (!energyLow(FUEL.low + 0.05)) G.lowTold = false;
+        car.noFuel = (!E.bat || bt <= 0) && (!E.tank || f <= 0);
         if (car.noFuel) { G.dryT = (G.dryT || 0) + (car.speed < 0.5 ? dt : 0); if (G.dryT > 2.2 && orders.state !== 'boarding' && orders.state !== 'alight') tow(); }
         G.fuelSave = (G.fuelSave || 0) + dt; if (G.fuelSave > 6) { G.fuelSave = 0; save(); } }
       // у какого места стоим: салон и гараж — без заказа, колонка — в любой момент, кроме посадки и высадки
       G.enter = null;
-      if (car.speed < 0.8 && !G.fueling) { const os = orders.state; for (const p of pois) if (p.func && orders.inZone(p) && (p.func === 'fuel' ? os !== 'boarding' && os !== 'alight' : os === 'free' || os === 'offer')) G.enter = p; }
-      if (G.auto && G.enter && G.enter.func === 'fuel' && fuelK() < 0.85 && S.money >= 4) refuel();
+      if (car.speed < 0.8 && !G.fueling) { const os = orders.state; for (const p of pois) if (p.func && orders.inZone(p) && (p.func === 'fuel' || p.func === 'charge' ? os !== 'boarding' && os !== 'alight' : os === 'free' || os === 'offer')) G.enter = p; }
+      if (G.auto && G.enter && G.enter.func === (spec().energy === 'ev' ? 'charge' : 'fuel') && fuelK() < 0.85 && S.money >= 4) refuel(G.enter.func);
       for (const e of traffic.events) { const d = Math.hypot(e.x - car.x, e.z - car.z); if (d < 45) sound.play('honk', clamp(1 - d / 50, 0.1, 1), panOf(e.x, e.z)); } traffic.events.length = 0;
     } else if (st === 'menu' || st === 'help') { car.update(dt, { thr: 0, steer: 0, hand: true, abs: null }, traffic.dyn); traffic.events.length = 0; car.events.length = 0; }
     people.update(dt);
@@ -286,7 +337,7 @@ async function boot() {
     ui.tick(dt);
     if (st === 'shop' || st === 'garage') { sound.ambient(st === 'garage' ? 1 : 0.35, 0, st, weather.rain); show.update(dt); show.render(); window.__frames = (window.__frames || 0) + 1; return; }
     const n = G.steps || 1; for (let i = 0; i < n; i++) step(dt);
-    if (st === 'play') { sound.engine(car.speed / car.P.vmax, G.auto ? 0.5 : input.abs ? input.abs.mag : (Math.abs(car.speed) < 1 || input.thr * car.speed > 0 ? Math.abs(input.thr) : 0), car.skid, true); hud(dt); }
+    if (st === 'play') { sound.ev = onBattery(); sound.engine(car.speed / car.P.vmax, G.auto ? 0.5 : input.abs ? input.abs.mag : (Math.abs(car.speed) < 1 || input.thr * car.speed > 0 ? Math.abs(input.thr) : 0), car.skid, true); hud(dt); }
     if (st !== 'load') sound.tick();
     const ng = G.forceNight != null ? G.forceNight : nightAt(G.time);
     // море слышно, когда вода рядом: считаем долю воды вокруг машины три раза в секунду
@@ -321,7 +372,7 @@ async function boot() {
       if (G.fpsSkip > 0) G.fpsSkip--; else G.fps.push(dt);
       if (G.fps.length >= 110) { const avg = G.fps.reduce((a, b) => a + b, 0) / G.fps.length; G.fps.length = 0; const i = QL.indexOf(engine.quality); if (avg > 0.0275 && i < QL.length - 1) { G.autoQ = QL[i + 1]; G.fpsSkip = 50; applyQuality(); } }
     }
-    acc += dt; if (acc > 0.05 && (st === 'play' || st === 'pause')) { acc = 0; const t = orders.target(); mini.draw(car, orders.route, orders.state === 'toPickup' && t ? t.stop : null, orders.state === 'ride' && t ? t.stop : null, S.set.mapRot, G.time, { fuel: fuelStopsXZ, low: fuelK() < FUEL.low, cops: copCars, nav: G.nav && !orders.route ? G.nav.route : null, zone: demand.zone }); }
+    acc += dt; if (acc > 0.05 && (st === 'play' || st === 'pause')) { acc = 0; const t = orders.target(); mini.draw(car, orders.route, orders.state === 'toPickup' && t ? t.stop : null, orders.state === 'ride' && t ? t.stop : null, S.set.mapRot, G.time, { fuel: fuelStopsXZ, charge: chargeStopsXZ, low: energyLow() ? (spec().energy === 'ev' ? 'charge' : 'fuel') : '', cops: copCars, nav: G.nav && !orders.route ? G.nav.route : null, zone: demand.zone }); }
   }
   function hud() {
     const os = orders.state, o = orders.order;
@@ -347,16 +398,18 @@ async function boot() {
     if (key !== shownStatus) { shownStatus = key; ui.setStatus(text, sub); }
     if (os === 'offer') ui.offerTime(1 - orders.t / 14);
     // топливо, полиция
-    const fk = fuelK(); ui.setFuel(fk, fk < FUEL.low);
+    { const E0 = spec(); ui.setFuel(fuelK(), energyLow(), E0.energy, E0.energy === 'hybrid' ? batShare() : 0); }
     ui.setCop(police.state !== 'calm' ? 'hot' : police.eye ? 'near' : '');
     if (police.state === 'stop') ui.wanted('Полиция: остановитесь!', 1 - police.t / COP.stop);
     else if (police.state === 'chase') ui.wanted(police.t < 3.2 ? 'Погоня! Остановитесь или оторвитесь' : `Погоня · до отрыва ${Math.max(0, Math.ceil((COP.far - police.route) / 5) * 5)} м`, 1 - clamp(police.route / COP.far, 0, 1));
     else ui.wanted(null);
     // вход в автосалон и гараж, заправка у колонки (место считает шаг мира)
     const en = G.enter, tch = input.touch || coarse;
-    if (G.fueling) ui.hint(`Заправка… <kbd>${Math.round(S.fuel[S.car])} л</kbd>`);
-    else if (en && en.func === 'fuel' && os !== 'offer') { const E = CARS[S.car], pk = perks(career.lvl).fuel, lit = fuelFill(S.fuel[S.car], E.tank, S.money, pk), full = E.tank - S.fuel[S.car] < 0.5;
-      ui.hint(full ? 'Бак полон' : lit < 1 ? 'Не хватает денег на бензин' : tch ? `Заправить: <kbd>$${fuelCost(lit, pk)}</kbd>` : `<kbd>E</kbd> — заправить: $${fuelCost(lit, pk)}`); }
+    if (G.fueling) ui.hint(G.fueling.key === 'bat' ? (tch ? `Зарядка… ${Math.round(S.bat[S.car])} кВт·ч · <kbd>хватит</kbd>` : `Зарядка… ${Math.round(S.bat[S.car])} кВт·ч · <kbd>E</kbd> — хватит`) : `Заправка… <kbd>${Math.round(S.fuel[S.car])} л</kbd>`);
+    else if (en && en.func === 'fuel' && os !== 'offer') { const E = spec(), pk = perks(career.lvl).fuel, lit = fuelFill(S.fuel[S.car], E.tank, S.money, pk), full = E.tank - S.fuel[S.car] < 0.5;
+      ui.hint(!E.tank ? 'Здесь бензин — электромобилю нужна зарядка' : full ? 'Бак полон' : lit < 1 ? 'Не хватает денег на бензин' : tch ? `Заправить: <kbd>$${fuelCost(lit, pk)}</kbd>` : `<kbd>E</kbd> — заправить: $${fuelCost(lit, pk)}`); }
+    else if (en && en.func === 'charge' && os !== 'offer') { const E = spec(), pk = perks(career.lvl).fuel, kwh = chargeFill(S.bat[S.car], E.bat, S.money, pk), full = E.bat - S.bat[S.car] < 0.3;
+      ui.hint(!E.bat ? 'Зарядка — для электромобилей и гибридов' : full ? 'Батарея заряжена' : kwh < 0.5 ? 'Не хватает денег на зарядку' : tch ? `Зарядить: <kbd>$${chargeCost(kwh, pk)}</kbd>` : `<kbd>E</kbd> — зарядить: $${chargeCost(kwh, pk)}`); }
     else if (en && os !== 'offer') ui.hint(tch ? `Войти: <kbd>${en.name}</kbd>` : `<kbd>E</kbd> — войти: ${en.name}`); else ui.hint(null);
     // маркеры
     const tg = orders.target();
@@ -393,7 +446,7 @@ async function boot() {
   const dbgOrder = (from, to, n = 1, lug = false, kind = 'normal') => { const f = poiById(from), t = poiById(to), len = poiDistance(f, t), K = KINDS[kind]; if (orders.state !== 'free') orders.cancel(); const sig = poiTrip(f, t).sig; orders.offer = { from: f, to: t, len, n, lug: lug || !!K.lug, kind, sig, fare: Math.round((5 + 12.5 * len * 0.0025) * (1 + 0.2 * (n - 1)) * (K.fareK || 1)), par: parTime(len, sig) * (K.parK || 1) }; orders.set('offer'); };
   const dbgTp = (id, back = 0) => { const st = poiById(id).stop; const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1; let a = st.ang; car.place(st.x - Math.sin(a) * back, st.z - Math.cos(a) * back, a); G.cam.x = car.x; G.cam.z = car.z; void ax; void az; };
   const dbgRide = (from, to, n = 1, lug = false, kind = 'normal') => { dbgOrder(from, to, n, lug, kind); orders.accept(); for (const p of orders.pax) { p.inCar = true; p.vis = false; p.dirty = true; } orders.set('ride'); orders.routeT = 0; orders.order.helloT = 0.6; orders.order.r0 = 0; };
-  window.__dbg = { career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
+  window.__dbg = { PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
   ui.loading(1, 'Поехали!'); await frame();
   setState('menu');
   requestAnimationFrame(loop);

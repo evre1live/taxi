@@ -17,6 +17,7 @@ export function makeArt2(atlas, A) {
   A.hall = letters(atlas, 'МЭРИЯ', { px: 84, fg: '#fff6ea', stroke: '#7a3a2a' });
   A.dealer = letters(atlas, 'АВТОСАЛОН', { px: 90, fg: '#fff6ea', stroke: '#3f8f86' });
   A.gas = atlas.board('БЕНЗИН', { px: 60, ls: 5, bg: '#fff6ea', fg: '#c8362c', border: '#3f8f86', radius: 10, bw: 6 });
+  A.charge = atlas.board('ЗАРЯДКА', { px: 60, ls: 5, bg: '#17332f', fg: '#62eeae', border: '#62eeae', radius: 10, bw: 6 });
   A.garage = atlas.board('ГАРАЖ «У РАУЛЯ»', { px: 60, ls: 3, bg: '#ffc93a', fg: '#2a2230', border: '#2a2230', radius: 6, bw: 5 });
   A.casino = letters(atlas, 'КАЗИНО', { px: 84, fg: '#ffe08a', stroke: '#7a1a4a' });
   A.fortuna = atlas.neon('Фортуна', { px: 110, color: '#ffd84a', pad: 0.35 });
@@ -266,6 +267,40 @@ function garage(world, A) {
 
 // ---------- заправка ----------
 // Будка с двумя колонками у тротуара — модель из Tripo; машина встаёт в карман у бордюра напротив колонок.
+// Зарядная станция для электромобилей и гибридов: навес с солнечными панелями, две колонки у бордюра, вывеска.
+// Строится из кода (модель из Tripo встанет на её место позже); позади — обычный дом с витриной.
+function chargeStation(world, A, id) {
+  return (w, x0, z0, x1, z1, R) => {
+    const P = poiById(id), cx = Math.max(x0 + 6.4, Math.min(x1 - 6.4, P.stop.x)), deep = 8.6;
+    building(world, x0, z0, x1, z1 - deep, { seed: R.int(1, 1e6), style: STYLES[1 % STYLES.length], floors: 2, shopS: true, roof: 'flat' });
+    const ch = world.at(cx, z1 - 3), b = ch.main, tb = ch.sign, WH = 0xf6f1e8, MINT = 0x62eeae, DARK = 0x2a3340;
+    paveRect(world, Math.max(x0, cx - 8), z1 - deep, Math.min(x1, cx + 8), z1, 0xd3e6dd);
+    // навес: четыре стойки, плита с мятной кромкой, сверху солнечные панели
+    const cz = z1 - 4.1, hw = 4.6, hd = 2.7, top = CURB + 3.25;
+    for (const [dx, dz] of [[-hw + 0.3, -hd + 0.3], [hw - 0.3, -hd + 0.3], [-hw + 0.3, hd - 0.3], [hw - 0.3, hd - 0.3]]) { b.cyl(cx + dx, CURB, cz + dz, 0.11, 0.11, 3.25, 8, WH); addCircle(cx + dx, cz + dz, 0.18, 'post'); }
+    b.box(cx, top, cz, hw * 2, 0.2, hd * 2, WH); b.box(cx, top + 0.02, cz, hw * 2 + 0.14, 0.09, hd * 2 + 0.14, MINT);
+    for (const dx of [-3.05, 0, 3.05]) b.box(cx + dx, top + 0.22, cz, 2.8, 0.05, hd * 2 - 0.7, 0x27406e, { top: 0x35579a });
+    // под навесом: шкаф с батареями и скамья
+    b.box(cx - 2.4, CURB, cz - 1.5, 2.4, 1.7, 0.8, 0xe4e9e6); b.box(cx - 2.4, CURB + 1.1, cz - 1.08, 2.4, 0.16, 0.03, MINT); addCircle(cx - 2.4, cz - 1.5, 1.0, 'box');
+    b.box(cx + 2.3, CURB + 0.42, cz - 1.5, 2.0, 0.08, 0.5, 0xc98a5a); for (const dx of [-0.85, 0.85]) b.box(cx + 2.3 + dx, CURB, cz - 1.5, 0.08, 0.42, 0.44, DARK);
+    // две колонки на тротуаре у бордюра: корпус, тёмный экран, мятная полоса, кабель с вилкой
+    for (const dx of [-1.9, 1.9]) {
+      const px = cx + dx, pz = z1 + 1.75;
+      b.box(px, CURB, pz, 0.46, 1.55, 0.34, WH); b.box(px, CURB + 1.55, pz, 0.52, 0.09, 0.4, MINT);
+      b.box(px, CURB + 1.02, pz + 0.175, 0.3, 0.3, 0.02, 0x16222e); b.box(px, CURB + 0.78, pz + 0.175, 0.3, 0.05, 0.02, MINT);
+      b.box(px + 0.27, CURB + 0.62, pz, 0.08, 0.5, 0.1, DARK); b.cyl(px + 0.31, CURB + 0.2, pz + 0.05, 0.035, 0.035, 0.45, 6, DARK);
+      addCircle(px, pz, 0.3, 'post'); halo(ch.halo, px, CURB + 1.2, pz + 0.3, 1.5, 0x1c4a3c);
+    }
+    // вывеска «ЗАРЯДКА» на двух стойках
+    const sxp = Math.min(x1 - 2.6, cx + 6.2), szp = z1 + 0.2, sh = 0.9, sw = sh * A.charge.asp;
+    for (const dx of [-sw / 2 - 0.1, sw / 2 + 0.1]) { b.cyl(sxp + dx, CURB, szp, 0.07, 0.07, 5.2, 6, 0x2f6f66); addCircle(sxp + dx, szp, 0.14, 'post'); }
+    b.box(sxp, CURB + 4.1, szp, sw + 0.3, sh + 0.24, 0.12, 0x17332f);
+    const Mx = frameS(sxp - sw / 2, szp + 0.07); tb.setM(Mx); signQuad(tb, A.charge, sw / 2, 4.22, sh, 0.01); tb.setM(null);
+    halo(ch.halo, sxp, CURB + 4.7, szp + 0.3, 3.4, 0x1c4a3c); halo(ch.halo, cx, top - 0.4, cz, 4.6, 0x15382e);
+    pool(ch.halo, cx, z1 + 1.6, 10, 0x1f5a48);
+    P.door = { x: cx, z: z1 + 1.2 };
+  };
+}
 function gasStation(world, A, id) {
   return (w, x0, z0, x1, z1, R) => {
     const P = poiById(id), M = MODELS['lm-gas'], mw = M ? (M.wall[2] - M.wall[0]) / 2 : 3;
@@ -623,7 +658,7 @@ export function buildPlan(world, A) {
     M10: hallBlock(world, A), M21: parkBlock(world, A), M12: hotelBlock(world, A), M01: dealerBlock(world, A),
     M32: { tpl: 'rows', ov: { S2: garage(world, A) } }, E10: { ov: { SW: gasStation(world, A, 'gas2') } }, E11: casinoBlock(world, A), E02: clubBlock(world, A), M11: cafeBlock(world, A),
     M02: villaBlock(world, A, true), E00: villaBlock(world, A, false),
-    M00: { tpl: 'rows' }, M31: { tpl: 'rows', ov: { S2: gasStation(world, A, 'gas') } }, M22: { tpl: 'rows' }, E12: { tpl: 'rows' },
+    M00: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge') } }, M31: { tpl: 'rows', ov: { S2: gasStation(world, A, 'gas') } }, M22: { tpl: 'rows' }, E12: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge2') } },
   };
   return { plan, shore };
 }

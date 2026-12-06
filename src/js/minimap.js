@@ -49,9 +49,15 @@ export class Minimap {
       }
       // заправки: янтарный кружок с каплей; когда топлива мало — пульсирует
       for (const st of extra.fuel || []) {
-        const q = P(st.x, st.z), r = (extra.low ? 12 + Math.sin(t * 6) * 2.5 : 10) / k;
+        const q = P(st.x, st.z), r = (extra.low === 'fuel' || extra.low === true ? 12 + Math.sin(t * 6) * 2.5 : 10) / k;
         g.fillStyle = '#ffc24a'; g.strokeStyle = '#441c2c'; g.lineWidth = 3 / k; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke();
         g.fillStyle = '#441c2c'; g.beginPath(); g.arc(q[0], q[1] + r * 0.12, r * 0.4, 0, 7); g.fill();
+      }
+      // зарядные станции: мятный кружок с молнией; когда батарея садится — пульсирует
+      for (const st of extra.charge || []) {
+        const q = P(st.x, st.z), r = (extra.low === 'charge' ? 12 + Math.sin(t * 6) * 2.5 : 10) / k;
+        g.fillStyle = '#62eeae'; g.strokeStyle = '#441c2c'; g.lineWidth = 3 / k; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = '#441c2c'; g.beginPath(); g.moveTo(q[0] + r * 0.12, q[1] - r * 0.62); g.lineTo(q[0] - r * 0.38, q[1] + r * 0.1); g.lineTo(q[0] - r * 0.02, q[1] + r * 0.1); g.lineTo(q[0] - r * 0.14, q[1] + r * 0.62); g.lineTo(q[0] + r * 0.38, q[1] - r * 0.12); g.lineTo(q[0] + r * 0.02, q[1] - r * 0.12); g.closePath(); g.fill();
       }
       // патрульные машины: синие точки; та, что гонится, мигает красным и синим
       for (const c of extra.cops || []) {

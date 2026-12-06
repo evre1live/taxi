@@ -196,6 +196,7 @@ export class Sound {
     if (!this.ctx) return; const t = this.ctx.currentTime;
     this.eg.gain.setTargetAtTime(0, t, 0.05); this.sg.gain.setTargetAtTime(0, t, 0.05);
     for (const k of ['engine_idle', 'engine_run', 'skid', 'siren', 'pump', 'wet']) if (this.L[k]) this.L[k].g.gain.setTargetAtTime(0, t, 0.08);
+    if (this.evg) this.evg.gain.setTargetAtTime(0, t, 0.08);
     if (this.srg) this.srg.gain.setTargetAtTime(0, t, 0.05); if (this.pg) this.pg.gain.setTargetAtTime(0, t, 0.05);
     this.paused = p;
   }
@@ -225,10 +226,19 @@ export class Sound {
   engine(sf, thr, skid, on) {
     const c = this.ctx; if (!c || this.paused) return; const t = c.currentTime;
     const L = this.L, run = L.engine_run, idle = L.engine_idle, sk = L.skid;
-    if (!on) { this.eg.gain.setTargetAtTime(0, t, 0.1); this.sg.gain.setTargetAtTime(0, t, 0.1); for (const x of [run, idle, sk]) if (x) x.g.gain.setTargetAtTime(0, t, 0.1); return; }
+    if (!on) { this.eg.gain.setTargetAtTime(0, t, 0.1); this.sg.gain.setTargetAtTime(0, t, 0.1); if (this.evg) this.evg.gain.setTargetAtTime(0, t, 0.1); for (const x of [run, idle, sk]) if (x) x.g.gain.setTargetAtTime(0, t, 0.1); return; }
     const s = Math.min(0.999, Math.max(0, sf)), gear = Math.floor(s * 4), g = s * 4 - gear, rpm = gear === 0 ? 0.18 + 0.82 * g : 0.42 + 0.58 * g;
     const skv = Math.max(0, Math.min(1, (skid - 2.4) / 5));
     if (sk) { sk.g.gain.setTargetAtTime(skv * 0.9, t, 0.05); this.sg.gain.setTargetAtTime(0, t, 0.05); } else this.sg.gain.setTargetAtTime(skv * 0.13, t, 0.05);
+    if (this.ev) { // электромотор: тихий свист, выше с набором скорости; мотора и холостых не слышно. Пока из кода — запись появится позже
+      if (!this.evg) { const o1 = this.evo = c.createOscillator(), o2 = this.evo2 = c.createOscillator(), f = c.createBiquadFilter(), g = this.evg = c.createGain(); o1.type = 'sine'; o2.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 2600; g.gain.value = 0; const g2 = c.createGain(); g2.gain.value = 0.35; o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(this.sfx); o1.start(); o2.start(); }
+      const f0 = 170 + s * 640 + Math.max(0, thr) * 70;
+      this.evo.frequency.setTargetAtTime(f0, t, 0.09); this.evo2.frequency.setTargetAtTime(f0 * 2.01, t, 0.09);
+      this.evg.gain.setTargetAtTime(s > 0.012 || thr > 0.05 ? 0.014 + s * 0.022 + Math.max(0, thr) * 0.024 : 0, t, 0.1);
+      for (const x of [run, idle]) if (x) x.g.gain.setTargetAtTime(0, t, 0.1); this.eg.gain.setTargetAtTime(0, t, 0.05);
+      return;
+    }
+    if (this.evg) this.evg.gain.setTargetAtTime(0, t, 0.1);
     if (run) { // записанный мотор: холостые плавно сменяются ходом, высота — по оборотам
       const mix = Math.min(1, s * 6 + Math.max(0, thr) * 0.6);
       // запись «на ходу» сделана примерно на 3900 об/мин; скорость проигрывания 0,65…1,33 — это около 2500…5200 об/мин

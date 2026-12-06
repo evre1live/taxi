@@ -4,13 +4,36 @@ import { Batch, shade, mixc } from './geom.js';
 import { C } from './config.js';
 import { GL, GN } from './props.js';
 
-// energy — чем питается ('fuel' — бензин; под электромобили и гибриды заложено отдельное значение), tank — бак в литрах, range — на сколько метров города его хватает
+// energy — чем питается: 'fuel' — бензин, 'ev' — батарея, 'hybrid' — батарея, а когда она села — бензин.
+// tank — бак в литрах, range — на сколько метров города его хватает; bat — батарея в кВт·ч, erange — на сколько метров хватает её.
+// base — чей кузов (модель) у этой версии; paint — её заводская краска (кузов базовой машины перекрашивается шейдером).
 export const CARS = {
-  palma: { id: 'palma', name: 'Palma 84', kind: 'sedan', seats: 3, kmh: 130, price: 0, body: C.taxi, roof: C.taxiRoof, vmax: 16.5, acc: 6.2, brake: 12.5, grip: 7.0, len: 4.55, wid: 1.78, energy: 'fuel', tank: 36, range: 7800 },
-  marina: { id: 'marina', name: 'Marina S', kind: 'wagon', seats: 4, kmh: 150, price: 600, lvl: 3, body: 0x86c9b0, roof: C.taxiRoof, vmax: 19.0, acc: 7.2, brake: 13.5, grip: 7.6, len: 4.75, wid: 1.8, energy: 'fuel', tank: 40, range: 8400 },
-  costa: { id: 'costa', name: 'Costa XL', kind: 'van', seats: 6, kmh: 140, price: 950, lvl: 5, body: 0xf58fa0, roof: C.taxiRoof, vmax: 17.8, acc: 6.8, brake: 13.0, grip: 7.2, len: 4.9, wid: 1.9, energy: 'fuel', tank: 46, range: 7400 },
+  palma: { id: 'palma', name: 'Palma 84', kind: 'sedan', seats: 3, kmh: 130, price: 0, body: C.taxi, roof: C.taxiRoof, vmax: 16.5, acc: 6.2, brake: 12.5, grip: 7.0, len: 4.55, wid: 1.78, energy: 'fuel', tank: 36, range: 7800, bat: 0, erange: 0 },
+  marina: { id: 'marina', name: 'Marina S', kind: 'wagon', seats: 4, kmh: 150, price: 600, lvl: 3, body: 0x86c9b0, roof: C.taxiRoof, vmax: 19.0, acc: 7.2, brake: 13.5, grip: 7.6, len: 4.75, wid: 1.8, energy: 'fuel', tank: 40, range: 8400, bat: 0, erange: 0 },
+  costa: { id: 'costa', name: 'Costa XL', kind: 'van', seats: 6, kmh: 140, price: 950, lvl: 5, body: 0xf58fa0, roof: C.taxiRoof, vmax: 17.8, acc: 6.8, brake: 13.0, grip: 7.2, len: 4.9, wid: 1.9, energy: 'fuel', tank: 46, range: 7400, bat: 0, erange: 0 },
+  // электромобиль: тихий, резвый, дешёвый в езде, но заряжается дольше, чем заправляется бензиновая машина
+  mvolt: { id: 'mvolt', name: 'Marina Volt', base: 'marina', kind: 'wagon', seats: 4, kmh: 160, price: 900, lvl: 4, body: 0x8fdcff, paint: 0x8fdcff, rim: 0xf6f1e8, roof: C.taxiRoof, vmax: 19.6, acc: 8.6, brake: 13.8, grip: 7.7, len: 4.75, wid: 1.8, energy: 'ev', tank: 0, range: 0, bat: 34, erange: 6400 },
+  // гибрид с розеткой: первые километры — на батарее, дальше — на бензине, и расход у него меньше
+  chybrid: { id: 'chybrid', name: 'Costa Hybrid', base: 'costa', kind: 'van', seats: 6, kmh: 145, price: 1300, lvl: 6, body: 0xb9e86a, paint: 0xb9e86a, rim: 0x2a2630, roof: C.taxiRoof, vmax: 18.2, acc: 7.2, brake: 13.2, grip: 7.3, len: 4.9, wid: 1.9, energy: 'hybrid', tank: 32, range: 8600, bat: 9, erange: 2100 },
 };
-export const CAR_ORDER = ['palma', 'marina', 'costa'];
+export const CAR_ORDER = ['palma', 'marina', 'costa', 'mvolt', 'chybrid'];
+// Краски кузова и диски для гаража: col — цвет 0xRRGGBB; null — заводской вид этой машины
+export const PAINTS = [
+  { id: 'stock', name: 'Заводской', col: null }, { id: 'mint', name: 'Мята', col: 0x5fe0b0 }, { id: 'sky', name: 'Небо', col: 0x5fb8ff }, { id: 'pink', name: 'Фламинго', col: 0xff7fb0 },
+  { id: 'lilac', name: 'Сирень', col: 0xb48cff }, { id: 'orange', name: 'Закат', col: 0xff8a3c }, { id: 'red', name: 'Томат', col: 0xe8452f }, { id: 'lime', name: 'Лайм', col: 0xb8e04a },
+  { id: 'white', name: 'Жемчуг', col: 0xf4efe6 }, { id: 'black', name: 'Ночь', col: 0x322c38 },
+];
+export const RIMS = [
+  { id: 'stock', name: 'Заводские', col: null }, { id: 'gold', name: 'Золото', col: 0xf2c14e }, { id: 'white', name: 'Белые', col: 0xf6f1e8 }, { id: 'black', name: 'Графит', col: 0x2a2630 },
+  { id: 'mint', name: 'Мятные', col: 0x62eeae },
+];
+// какого цвета машина с завода — для образца «заводской» в гараже
+export const stockLook = (id) => { const c = CARS[id]; return { body: c.paint == null ? c.body : c.paint, rim: c.rim == null ? 0xcfd6da : c.rim }; };
+// как выглядит машина: выбранные игроком краска и диски, а у «заводского» — краска её версии
+export function lookOf(id, paint = 'stock', rim = 'stock') {
+  const c = CARS[id], p = PAINTS.find(q => q.id === paint), r = RIMS.find(q => q.id === rim);
+  return { body: p && p.col != null ? p.col : (c.paint == null ? null : c.paint), rim: r && r.col != null ? r.col : (c.rim == null ? null : c.rim) };
+}
 
 export const SPEC = {
   sedan: { L0: -2.25, L1: 2.3, W: 1.78, ax0: -1.32, ax1: 1.36, wr: 0.33, belt: 0.9, roof: 1.39, cab: [-1.5, -0.98, 0.32, 0.98], hoodF: 0.8, trunkY: 0.9, wc: 1.56 },

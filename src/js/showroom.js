@@ -4,7 +4,7 @@ import { Batch, shade } from './geom.js';
 import { makeMain, makeDepth, canvasTex, U } from './gfx.js';
 import { CARS, CAR_ORDER, carSolid } from './vehicles.js';
 import { PROTO, GN, GL } from './props.js';
-import { taxiModel, carMat } from './models.js';
+import { taxiModel, carMat, paintUniforms, setPaint } from './models.js';
 
 const PI = Math.PI;
 function sunsetTex() {
@@ -47,7 +47,7 @@ export class Showroom {
     this.cam = new THREE.PerspectiveCamera(30, 1, 0.5, 120);
     this.cars = {};
     // машины из кода — запас на случай, если модели из Tripo не загрузились
-    for (const id of CAR_ORDER) { const c = CARS[id], s = carSolid(c.kind, { body: c.body, roof: c.roof }, { taxi: true }), S = s.S; this.cars[id] = { geo: s.b.build(), mat: this.mat, matBack: this.matBack, wheels: s.wheels, wr: S.wr, W: S.W, hood: { y: S.hoodF + 0.05, z0: (S.cab ? S.cab[3] : 0.9) + 0.12, z1: S.L1 - 0.14 } }; }
+    for (const id of CAR_ORDER) { const c = CARS[id], s = carSolid(c.kind, { body: c.body, roof: c.roof }, { taxi: true }), S = s.S; this.cars[id] = { geo: s.b.build(), col: c.body, mat: this.mat, matBack: this.matBack, wheels: s.wheels, wr: S.wr, W: S.W, hood: { y: S.hoodF + 0.05, z0: (S.cab ? S.cab[3] : 0.9) + 0.12, z1: S.L1 - 0.14 } }; }
     this.neon = neonPalmTex(false); this.neonGlow = neonPalmTex(true);
     this.buildShop(); this.buildGarage();
   }
@@ -171,15 +171,26 @@ export class Showroom {
       const tm = taxiModel(id), c = this.cars[id];
       if (!tm || c.model === tm.id) continue;
       const me = tm.meta;
-      this.cars[id] = { model: tm.id, geo: tm.geo, mat: tm.mat, matBack: carMat(tm.tex, { side: THREE.BackSide }), wheels: me.wheels, wr: me.wr, W: me.W, hood: { y: me.hood.y + 0.05, z0: me.hood.z0 + 0.1, z1: me.hood.z1 } };
+      const pu = paintUniforms(me); // краска и диски: у каждой машины салона свои (версии одного кузова красятся по-разному)
+      this.cars[id] = { model: tm.id, geo: tm.geo, paintU: pu, mat: carMat(tm.tex, {}, null, -1, null, null, pu), matBack: carMat(tm.tex, { side: THREE.BackSide }, null, -1, null, null, pu), wheels: me.wheels, wr: me.wr, W: me.W, hood: { y: me.hood.y + 0.05, z0: me.hood.z0 + 0.1, z1: me.hood.z1 } };
       if (this.extras && this.extras[id]) { this.extras[id].geometry = tm.geo; this.extras[id].material = tm.mat; }
+      if (this.lookOf) { const L = this.lookOf(id); setPaint(pu, L.body, L.rim); }
       ch = true;
     }
     if (ch && this.carId) this.setCar(this.carId);
     return ch;
   }
+  // краска и диски показанной машины: цвета или null; без цветов — как сохранено (lookOf задаёт main.js)
+  setLook(id, body, rim) {
+    const c = this.cars[id]; if (!c) return; if (body === undefined && this.lookOf) { const L = this.lookOf(id); body = L.body; rim = L.rim; }
+    if (c.paintU) { setPaint(c.paintU, body, rim); return; }
+    // машина из кода (модели не пришли): цвет запечён в вершинах — кузов собираем заново
+    const q = CARS[id], col = body == null ? q.body : body; if (c.col === col) return;
+    c.geo.dispose(); c.geo = carSolid(q.kind, { body: col, roof: q.roof }, { taxi: true }).b.build(); c.col = col;
+    if (this.carId === id) for (const m of [this.shopCar.children[0], this.garCar.children.find(ch => ch !== this.hl), this.mcar]) if (m && m.isMesh) m.geometry = c.geo;
+  }
   setCar(id) {
-    this.carId = id; const c = this.cars[id];
+    this.carId = id; const c = this.cars[id]; this.setLook(id);
     for (const g of [this.shopCar, this.garCar]) { for (const ch of [...g.children]) if (ch !== this.hl) g.remove(ch); const m = new THREE.Mesh(c.geo, c.mat); m.castShadow = true; m.receiveShadow = true; g.add(m); }
     this.shopCar.position.y = 0.38;
     if (this.extras) { this.extras.palma.visible = id !== 'palma'; this.extras.marina.visible = id === 'palma'; this.extras.costa.visible = id !== 'costa'; }
@@ -189,7 +200,7 @@ export class Showroom {
   }
   setPart(key) {
     this.part = key; const hl = this.hl; for (const ch of [...hl.children]) { hl.remove(ch); ch.geometry.dispose(); }
-    const c = this.cars[this.carId]; if (!c || key === 'repair') return; // у ремонта кузова подсвечивать нечего
+    const c = this.cars[this.carId]; if (!c || key === 'repair' || key === 'look') return; // у ремонта и покраски подсвечивать нечего: машину видно целиком
     // деталь подсвечивается мятным контуром и мягким ореолом
     const add = (g, glow, x, y, z, rx = 0, ry = 0) => { for (const [geo, mat] of [[g, this.hlMat], [glow, this.hlGlow]]) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); hl.add(m); } };
     if (key === 'tires' || key === 'brakes') { const r = key === 'tires' ? c.wr + 0.07 : c.wr * 0.56; for (const w of c.wheels) add(new THREE.TorusGeometry(r, 0.04, 8, 28), new THREE.TorusGeometry(r, 0.1, 8, 28), w[0] + Math.sign(w[0]) * 0.14, w[1], w[2], 0, PI / 2); }

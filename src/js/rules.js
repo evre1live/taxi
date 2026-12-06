@@ -7,6 +7,13 @@ export const fuelUse = (meters, thr, tank, range) => meters * (1 + 0.4 * Math.ma
 // k — скидка уровня водителя (career.js): 0,9 — бензин на 10 % дешевле
 export const fuelCost = (liters, k = 1) => Math.max(1, Math.round(liters * FUEL.price * k));
 // сколько литров зальют: до полного бака, но не больше, чем хватает денег
+// Зарядка: цена киловатт-часа, скорость (кВт·ч в секунду). Километр на батарее выходит дешевле, чем на бензине, но заряжаться дольше
+export const CHARGE = { price: 0.22, rate: 3.4 };
+export const chargeCost = (kwh, k = 1) => Math.max(1, Math.round(kwh * CHARGE.price * k));
+// Покраска и диски в гараже: платишь за новый цвет, заводской вид возвращают бесплатно
+export const LOOK = { paint: 40, rims: 30 };
+export const lookCost = (p0, r0, p1, r1) => (p1 !== p0 && p1 !== 'stock' ? LOOK.paint : 0) + (r1 !== r0 && r1 !== 'stock' ? LOOK.rims : 0);
+export const chargeFill = (have, cap, money, k = 1) => Math.max(0, Math.min(cap - have, Math.floor(money / (CHARGE.price * k))));
 export const fuelFill = (have, tank, money, k = 1) => Math.max(0, Math.min(tank - have, Math.floor(money / (FUEL.price * k))));
 
 // нарушения: сумма штрафа и как оно называется в квитанции

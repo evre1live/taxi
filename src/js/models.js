@@ -42,11 +42,12 @@ export function parseMesh(buf) {
 // keep: −1 — кузов; 0, 1 — двери; 2 — багажник; 10…13 — колёса.
 // sig — огни машины: { uSig: (тормоз, левый поворотник, правый, 0), uLamp: (z задних огней, z передних, выше этой высоты огни не в счёт) };
 // dent — вмятины: { uDentP[4]: (место, радиус), uDentD[4]: смещение } — только у машины игрока
-export function carMat(map, opts = {}, cut = null, keep = -1, sig = null, dent = null) {
+// paint — перекраска кузова и дисков (paintUniforms): своя у каждой машины игрока, у потока её нет
+export function carMat(map, opts = {}, cut = null, keep = -1, sig = null, dent = null, paint = null) {
   const m = new THREE.MeshLambertMaterial({ map, ...opts });
   m.shadowSide = THREE.DoubleSide;
-  const own = { ...(cut ? { ...cut, uKeep: { value: keep } } : {}), ...(sig || { uSig: SIG0.uSig, uLamp: SIG0.uLamp }), ...(dent || {}) };
-  m.defines = {}; if (cut) m.defines.CAR_CUT = ''; if (dent) m.defines.CAR_DENT = '';
+  const own = { ...(cut ? { ...cut, uKeep: { value: keep } } : {}), ...(sig || { uSig: SIG0.uSig, uLamp: SIG0.uLamp }), ...(dent || {}), ...(paint || {}) };
+  m.defines = {}; if (cut) m.defines.CAR_CUT = ''; if (dent) m.defines.CAR_DENT = ''; if (paint) m.defines.CAR_PAINT = '';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr; sh.uniforms.uTime = U.uTime;
     Object.assign(sh.uniforms, own);
@@ -68,6 +69,12 @@ varying float vDent;
 uniform vec3 uBoxMin[3]; uniform vec3 uBoxMax[3]; uniform vec3 uBoxOn; uniform vec4 uWheel[4]; uniform float uWheelHW; uniform float uKeep;
 bool inBox(vec3 a, vec3 b) { return all(greaterThanEqual(vLoc, a)) && all(lessThanEqual(vLoc, b)); }
 bool inWheel(vec4 w) { return abs(vLoc.x - w.x) < uWheelHW && distance(vLoc.yz, w.yz) < w.w; }
+#endif
+#ifdef CAR_PAINT
+uniform vec3 uPaintFrom; uniform vec3 uPaintTo; uniform vec2 uPaintK; uniform vec4 uRim; uniform vec4 uPWheel[4];
+vec3 pRgb2hsv(vec3 c) { vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1.0e-10)), d / (q.x + 1.0e-10), q.x); }
+vec3 pHsv2rgb(vec3 c) { vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0); vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www); return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y); }
+bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) < w.w; }
 #endif`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 #ifdef CAR_CUT
@@ -75,6 +82,22 @@ bool inWheel(vec4 w) { return abs(vLoc.x - w.x) < uWheelHW && distance(vLoc.yz, 
     if (uKeep < -0.5) { if (wh || (uBoxOn.x > 0.5 && inBox(uBoxMin[0], uBoxMax[0])) || (uBoxOn.y > 0.5 && inBox(uBoxMin[1], uBoxMax[1])) || (uBoxOn.z > 0.5 && inBox(uBoxMin[2], uBoxMax[2]))) discard; }
     else if (uKeep < 2.5) { if (wh || !(uKeep < 0.5 ? inBox(uBoxMin[0], uBoxMax[0]) : uKeep < 1.5 ? inBox(uBoxMin[1], uBoxMax[1]) : inBox(uBoxMin[2], uBoxMax[2]))) discard; }
     else if (!(uKeep < 10.5 ? inWheel(uWheel[0]) : uKeep < 11.5 ? inWheel(uWheel[1]) : uKeep < 12.5 ? inWheel(uWheel[2]) : inWheel(uWheel[3]))) discard; }
+#endif`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef CAR_PAINT
+  // перекраска: пиксели цвета заводской краски (по тону) получают новый цвет, блики и тени остаются.
+  // Огни (альфа текстуры) и всё, что выше крыши (табличка такси), не трогаем. Диски — светлый металл внутри колёс
+  if (diffuseColor.a > 0.97 && (uPaintK.x > 0.0 || uRim.a > 0.0)) {
+    vec3 sc = pow(max(diffuseColor.rgb, 0.0), vec3(1.0 / 2.2)), hsv = pRgb2hsv(sc);
+    bool wh = pWheel(uPWheel[0]) || pWheel(uPWheel[1]) || pWheel(uPWheel[2]) || pWheel(uPWheel[3]);
+    if (wh) { if (uRim.a > 0.0) { float k = clamp((hsv.z - 0.4) / 0.2, 0.0, 1.0) * clamp((0.4 - hsv.y) / 0.15, 0.0, 1.0) * uRim.a; sc = mix(sc, uRim.rgb * (0.3 + 0.85 * hsv.z), k); } }
+    else if (uPaintK.x > 0.0 && vLoc.y < uPaintK.y) {
+      float dh = abs(hsv.x - uPaintFrom.x); dh = min(dh, 1.0 - dh) * 360.0;
+      float k = clamp((42.0 - dh) / 14.0, 0.0, 1.0) * clamp((hsv.y - 0.1) / 0.14, 0.0, 1.0) * uPaintK.x;
+      sc = mix(sc, pHsv2rgb(vec3(uPaintTo.x, min(1.0, hsv.y / uPaintFrom.y * uPaintTo.y), min(1.0, hsv.z / uPaintFrom.z * uPaintTo.z))), k);
+    }
+    diffuseColor.rgb = pow(sc, vec3(2.2));
+  }
 #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0), hk = 1.0 + (uHdr - 1.0) * uNight;
@@ -88,7 +111,7 @@ bool inWheel(vec4 w) { return abs(vLoc.x - w.x) < uWheelHW && distance(vLoc.yz, 
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.47, 0.47) + 0.03, vDent * 0.85);
 #endif`);
   };
-  m.customProgramCacheKey = () => 'carTex' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '');
+  m.customProgramCacheKey = () => 'carTex' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '') + (paint ? 'paint' : '');
   return m;
 }
 // материал здания или предмета из Tripo: цвет из текстуры; в альфа-канале — маска огней (неон, лампочки, окна): вечером светятся
@@ -168,6 +191,23 @@ export function lampGlow(L0, L1, W, sig, size = 0.95) {
   return mesh;
 }
 export function dentUniforms() { const V = (n, f) => Array.from({ length: n }, f); return { uDentP: { value: V(4, () => new THREE.Vector4()) }, uDentD: { value: V(4, () => new THREE.Vector3()) } }; }
+// Заводская краска такси в текстуре модели [тон 0…360, насыщенность, яркость] — по ней шейдер узнаёт кузов
+// Четвёртое число — 1, если табличка такси на крыше того же цвета, что кузов: тогда всё, что выше стёкол, не красим
+export const TAXI_PAINT = { 'taxi-palma': [37.8, 0.765, 0.851, 1], 'taxi-marina': [171.2, 0.565, 0.686, 0], 'taxi-costa': [6.8, 0.521, 0.91, 0] };
+const hsvOf = (color) => { const r = (color >> 16 & 255) / 255, g = (color >> 8 & 255) / 255, b = (color & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d > 1e-6) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, mx > 0 ? d / mx : 0, mx]; };
+// перекраска кузова и дисков для carMat: me — описание модели (колёса, высота стёкол); красить — setPaint
+export function paintUniforms(me) {
+  const w = me.wheels || [], from = TAXI_PAINT[me.id] || [0, 1, 1];
+  return { uPaintFrom: { value: new THREE.Vector3(from[0] / 360, from[1], from[2]) }, uPaintTo: { value: new THREE.Vector3(0, 0, 1) },
+    uPaintK: { value: new THREE.Vector2(0, from[3] && me.glass ? me.glass.y[1] + 0.07 : 99) }, // y — выше этой высоты краску не трогаем: там табличка такси
+    uRim: { value: new THREE.Vector4(1, 1, 1, 0) }, uPWheel: { value: [0, 1, 2, 3].map(i => (w[i] ? new THREE.Vector4(w[i][0], w[i][1], w[i][2], (me.wr || 0.36) + 0.01) : new THREE.Vector4(0, -99, 0, 0))) } };
+}
+// body, rim — цвета 0xRRGGBB или null (заводской вид)
+export function setPaint(u, body, rim) {
+  if (!u) return;
+  if (body == null) u.uPaintK.value.x = 0; else { const h = hsvOf(body); u.uPaintTo.value.set(h[0] / 360, h[1], h[2]); u.uPaintK.value.x = 1; }
+  if (rim == null) u.uRim.value.w = 0; else u.uRim.value.set(Math.pow((rim >> 16 & 255) / 255, 1), Math.pow((rim >> 8 & 255) / 255, 1), (rim & 255) / 255, 1);
+}
 // данные о частях машины для carMat: ящики дверей и багажника, цилиндры колёс
 export function cutUniforms() {
   const V = (n, f) => Array.from({ length: n }, f);

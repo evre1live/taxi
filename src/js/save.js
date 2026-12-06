@@ -1,5 +1,5 @@
 // Сохранение: деньги, машины, улучшения, настройки. Хранится в браузере игрока.
-import { CAR_ORDER, CARS } from './vehicles.js';
+import { CAR_ORDER, CARS, PAINTS, RIMS } from './vehicles.js';
 
 const KEY = 'taksi-save-v1';
 export const UPG = {
@@ -13,8 +13,8 @@ export const UPG_ORDER = ['tires', 'brakes', 'engine', 'susp'];
 function fresh() {
   const up = {}; for (const c of CAR_ORDER) up[c] = { tires: 0, brakes: 0, engine: 0, susp: 0 };
   // топливо и вмятины — у каждой машины свои
-  const fuel = {}, dents = {}; for (const c of CAR_ORDER) { fuel[c] = CARS[c].tank; dents[c] = []; }
-  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, dents, xp: 0, daily: null, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0, bonus: 0 }, set: { zoom: 1, arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
+  const fuel = {}, dents = {}, bat = {}, paint = {}, rims = {}; for (const c of CAR_ORDER) { fuel[c] = CARS[c].tank; bat[c] = CARS[c].bat || 0; dents[c] = []; paint[c] = 'stock'; rims[c] = 'stock'; }
+  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, bat, paint, rims, dents, xp: 0, daily: null, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0, bonus: 0 }, set: { zoom: 1, arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
 }
 export const S = fresh();
 export function load() {
@@ -30,6 +30,8 @@ export function load() {
     for (const c of CAR_ORDER) { // в старых сохранениях бака и вмятин нет: бак полный, кузов целый
       const fu = d.fuel && d.fuel[c], dn = d.dents && d.dents[c];
       S.fuel[c] = Number.isFinite(fu) ? Math.max(0, Math.min(CARS[c].tank, fu)) : CARS[c].tank;
+      const bt = d.bat && d.bat[c]; S.bat[c] = Number.isFinite(bt) ? Math.max(0, Math.min(CARS[c].bat || 0, bt)) : (CARS[c].bat || 0); // батарея: у новых машин и в старых сохранениях — полная
+      S.paint[c] = d.paint && PAINTS.some(q => q.id === d.paint[c]) ? d.paint[c] : 'stock'; S.rims[c] = d.rims && RIMS.some(q => q.id === d.rims[c]) ? d.rims[c] : 'stock';
       S.dents[c] = Array.isArray(dn) ? dn.filter(q => q && [q.x, q.z, q.nx, q.nz, q.depth].every(Number.isFinite)).slice(0, 4).map(q => ({ x: q.x, z: q.z, nx: q.nx, nz: q.nz, depth: Math.max(0.05, Math.min(0.38, q.depth)) })) : [];
     }
     for (const k of ['fines', 'tickets', 'escapes', 'bonus']) if (!Number.isFinite(S.stats[k])) S.stats[k] = 0;

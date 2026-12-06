@@ -209,6 +209,9 @@ addPoi('villa', 'Вилла «Лайм»', stopV(1, 78, 'W'), { weight: 0.7, sho
 // заправки: по одной на остров
 addPoi('gas', 'Заправка «Океан»', stopH(2, 112, 'N'), { func: 'fuel', short: 'Заправка', svc: true, model: 'gas' });
 addPoi('gas2', 'Заправка «Пляж»', stopH(1, 316, 'N'), { func: 'fuel', short: 'Заправка', svc: true, model: 'gas' });
+// зарядные станции для электромобилей и гибридов: одна у автосалона, одна на восточном острове (строятся из кода, см. chargeStation)
+addPoi('charge', 'Зарядка «Автосалон»', stopH(1, -112, 'N'), { func: 'charge', short: 'Зарядка', svc: true, model: null });
+addPoi('charge2', 'Зарядка «Неон»', stopH(3, 325, 'N'), { func: 'charge', short: 'Зарядка', svc: true, model: null });
 export const rides = pois.filter(p => !p.svc); // адреса, между которыми ездят пассажиры
 
 // ---------- маршруты ----------

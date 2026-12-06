@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Batch, shade } from './geom.js';
 import { C } from './config.js';
 import { CARS, SPEC, buildCar } from './vehicles.js';
-import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, carSeats } from './models.js';
+import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, carSeats, paintUniforms, setPaint } from './models.js';
 import { queryColliders, surfaceR, nodes, CURB } from './map.js';
 import { makeMain, TEX, addKeepA } from './gfx.js';
 import { DMG } from './rules.js';
@@ -63,11 +63,13 @@ export class PlayerCar {
     this._col = [];
     this.dents = []; this.damage = 0; this.sigU = null; this.dentU = null; this.blinkL = 0; this.blinkR = 0; this.steerT = 0; this.inThr = 0; this.inHand = false; this.hit = null;
   }
+  // краска кузова и диски: цвета 0xRRGGBB или null (как в модели)
+  setLook(body, rim) { this.look = { body: body == null ? null : body, rim: rim == null ? null : rim }; setPaint(this.paintU, this.look.body, this.look.rim); }
   // dents — сохранённые вмятины этой машины (после перезагрузки страницы кузов остаётся битым, пока не починят)
   setModel(id, up, dents) {
     if (up) this.up = up;
     const M = carMaterials();
-    this.id = id; const spec = this.spec = CARS[id]; this.cutU = null; this.doorZ = -0.55; this.sigU = null; this.dentU = null; this.dents = []; this.damage = 0;
+    this.id = id; const spec = this.spec = CARS[id]; this.cutU = null; this.paintU = null; if (!this.look) this.look = { body: null, rim: null }; this.doorZ = -0.55; this.sigU = null; this.dentU = null; this.dents = []; this.damage = 0;
     for (const c of [...this.bodyG.children]) { this.bodyG.remove(c); if (c.geometry && !c.userData.shared) c.geometry.dispose(); if (c.userData.own && c.material) c.material.dispose(); }
     for (const c of [...this.group.children]) if (c !== this.bodyG) { this.group.remove(c); if (c.geometry && c.userData.own) c.geometry.dispose(); }
     const tm = taxiModel(id);
@@ -80,10 +82,11 @@ export class PlayerCar {
       const me = tm.meta, pr = me.parts, hw = me.W / 2;
       const cut = this.cutU = pr ? cutUniforms() : null;
       const sig = this.sigU = sigUniforms(me), dent = this.dentU = dentUniforms(); // огни и вмятины — свои у этой машины
+      const paint = this.paintU = paintUniforms(me); setPaint(paint, this.look.body, this.look.rim); // краска и диски
       // части делятся между всеми показами модели: геометрия считается один раз
       const PG = tm.partGeo || (tm.partGeo = {});
-      const part = (keep, inside) => { const g = inside ? (PG[keep] || (PG[keep] = subGeo(tm.geo, inside))) : tm.geo; const m = new THREE.Mesh(g, carMat(tm.tex, {}, cut, keep, sig, dent)); m.renderOrder = DYN; m.userData.shared = true; return m; }; // тень даёт кузов целиком
-      const body = pr ? part(-1) : new THREE.Mesh(tm.geo, carMat(tm.tex, {}, null, -1, sig, dent)); body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN; body.userData.shared = true;
+      const part = (keep, inside) => { const g = inside ? (PG[keep] || (PG[keep] = subGeo(tm.geo, inside))) : tm.geo; const m = new THREE.Mesh(g, carMat(tm.tex, {}, cut, keep, sig, dent, paint)); m.renderOrder = DYN; m.userData.shared = true; return m; }; // тень даёт кузов целиком
+      const body = pr ? part(-1) : new THREE.Mesh(tm.geo, carMat(tm.tex, {}, null, -1, sig, dent, paint)); body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN; body.userData.shared = true;
       const xr = new THREE.Mesh(tm.geo, M.xrayMat); xr.renderOrder = DYN - 1; xr.userData.shared = true;
       this.bodyG.add(body, xr, lampGlow(me.L0, me.L1, me.W, sig));
       // стёкла — оболочка кабины; стекло открытой двери не рисуется
@@ -114,7 +117,8 @@ export class PlayerCar {
         this.doorZ = (d.z[0] + d.z[1]) / 2;
       }
     } else {
-      const car = buildCar(spec.kind, { body: spec.body, roof: spec.roof }, { taxi: true });
+      const paintCol = this.look.body == null ? spec.body : this.look.body; // машина из кода: краска — цветом самого кузова
+      const car = buildCar(spec.kind, { body: paintCol, roof: spec.roof }, { taxi: true });
       S = this.S = car.S;
       // тёмные проёмы под дверями и багажником
       const hw = S.W / 2;
@@ -126,8 +130,8 @@ export class PlayerCar {
       this.bodyG.add(body, xr);
       // двери (0 — левая по ходу, 1 — правая)
       this.doors = [];
-      for (const side of [1, -1]) { const d = doorBatch(S, spec.body, side); const m = new THREE.Mesh(d.b.build(), M.sharedMat); m.castShadow = true; m.renderOrder = DYN; m.position.set(d.pivot[0], d.pivot[1], d.pivot[2]); m.userData.side = side; this.bodyG.add(m); this.doors.push(m); }
-      const L = lidBatch(S, spec.kind === 'sedan' ? spec.body : spec.body, spec.kind); this.lid = new THREE.Mesh(L.b.build(), M.sharedMat); this.lid.position.set(L.pivot[0], L.pivot[1], L.pivot[2]); this.lid.userData.open = L.open; this.lid.castShadow = true; this.lid.renderOrder = DYN; this.bodyG.add(this.lid);
+      for (const side of [1, -1]) { const d = doorBatch(S, paintCol, side); const m = new THREE.Mesh(d.b.build(), M.sharedMat); m.castShadow = true; m.renderOrder = DYN; m.position.set(d.pivot[0], d.pivot[1], d.pivot[2]); m.userData.side = side; this.bodyG.add(m); this.doors.push(m); }
+      const L = lidBatch(S, paintCol, spec.kind); this.lid = new THREE.Mesh(L.b.build(), M.sharedMat); this.lid.position.set(L.pivot[0], L.pivot[1], L.pivot[2]); this.lid.userData.open = L.open; this.lid.castShadow = true; this.lid.renderOrder = DYN; this.bodyG.add(this.lid);
       // колёса
       const wg = car.wheel.build();
       this.wheels = car.wheels.map((w, i) => { const piv = new THREE.Group(); piv.position.set(w[0], w[1], w[2]); const m = new THREE.Mesh(wg, M.sharedMat); m.castShadow = true; m.renderOrder = DYN; piv.add(m); this.group.add(piv); piv.userData.front = i < 2; return piv; });
