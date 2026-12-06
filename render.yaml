@@ -1,9 +1,9 @@
 # Сайт игры на Render: статические файлы, сервер не нужен.
 services:
   - type: web
-    name: taxi
+    name: taksi-palma
     runtime: static
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     staticPublishPath: public
     pullRequestPreviewsEnabled: false
     headers:
