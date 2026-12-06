@@ -1,0 +1,58 @@
+# Временное действие: скачать записи голосов из ElevenLabs в эту ветку и расшифровать их для сверки с текстом.
+# В main этого файла нет; после переноса ветка опустошается.
+name: zvuki-fetch
+on:
+  push:
+    branches: [zvuki-fetch]
+    paths: ['art/audio/fetch.json']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать записи ElevenLabs
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, urllib.request
+          os.makedirs('art/audio/in', exist_ok=True)
+          rep = []
+          for f in json.load(open('art/audio/fetch.json', encoding='utf8')):
+              try:
+                  req = urllib.request.Request(f['url'], headers={'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) taxi-audio-fetch'})
+                  data = urllib.request.urlopen(req, timeout=180).read()
+                  open(os.path.join('art/audio/in', f['file']), 'wb').write(data)
+                  rep.append({'file': f['file'], 'bytes': len(data), 'md5': hashlib.md5(data).hexdigest()})
+              except Exception as e:
+                  rep.append({'file': f['file'], 'error': repr(e)[:300]})
+              print(rep[-1])
+          json.dump(rep, open('art/audio/in/report.json', 'w'), indent=1, ensure_ascii=False)
+          PY
+      - name: Расшифровать записи (сверка слов)
+        continue-on-error: true
+        run: |
+          pip install -q faster-whisper
+          python3 - <<'PY'
+          import json, os
+          from faster_whisper import WhisperModel
+          m = WhisperModel('medium', device='cpu', compute_type='int8')
+          rep = json.load(open('art/audio/in/report.json', encoding='utf8'))
+          for r in rep:
+              if 'error' in r: continue
+              try:
+                  segs, info = m.transcribe(os.path.join('art/audio/in', r['file']), language='ru', beam_size=5, vad_filter=False)
+                  r['heard'] = ' '.join(s.text.strip() for s in segs); r['sec'] = round(info.duration, 2)
+              except Exception as e:
+                  r['heard_error'] = repr(e)[:200]
+              print(r['file'], r.get('sec'), r.get('heard'))
+          json.dump(rep, open('art/audio/in/report.json', 'w'), indent=1, ensure_ascii=False)
+          PY
+      - name: Положить файлы в ветку
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f art/audio/in
+          git commit -q -m "Записи ElevenLabs: голоса пассажиров"
+          git push -q
