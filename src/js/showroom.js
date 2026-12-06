@@ -214,7 +214,7 @@ export class Showroom {
     cam.updateProjectionMatrix();
     const n = U.uNight.value; U.uNight.value = this.mode === 'shop' ? 0.35 : 1;
     e.viewport = null; e.renderer.setScissorTest(false); e.renderer.setViewport(0, 0, w, h); e.renderer.shadowMap.needsUpdate = true;
-    e.renderer.render(this.mode === 'shop' ? this.shop : this.gar, cam);
+    e.render(this.mode === 'shop' ? this.shop : this.gar, cam);
     U.uNight.value = n;
   }
   // миниатюры машин для карточек магазина

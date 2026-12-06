@@ -3,21 +3,23 @@ import * as THREE from 'three';
 import { Batch, shade } from './geom.js';
 import { C } from './config.js';
 import { CARS, SPEC, buildCar } from './vehicles.js';
-import { taxiModel, carMat, cutUniforms } from './models.js';
+import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow } from './models.js';
 import { queryColliders, surfaceR, nodes, CURB } from './map.js';
 import { makeMain, TEX } from './gfx.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const DYN = 2; // порядок отрисовки подвижных объектов
-let sharedMat = null, xrayMat = null, beamMat = null;
+let sharedMat = null, xrayMat = null, beamMat = null, blobMat = null;
 export function carMaterials() {
   if (!sharedMat) {
     sharedMat = makeMain();
     xrayMat = new THREE.MeshBasicMaterial({ color: 0x62eeae, opacity: 0.4, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthFunc: THREE.GreaterDepth, depthWrite: false, toneMapped: false,
       stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
     beamMat = new THREE.MeshBasicMaterial({ map: TEX.beam, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: 0x000000 });
+    // мягкая тень под днищем: машина «стоит» на дороге и вечером, когда тень от солнца слабая
+    blobMat = new THREE.MeshBasicMaterial({ map: TEX.glow, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
   }
-  return { sharedMat, xrayMat, beamMat };
+  return { sharedMat, xrayMat, beamMat, blobMat };
 }
 // треугольники модели рядом с частью (дверью, колесом): часть рисуется ими, а точную границу режет шейдер
 function subGeo(geo, inside) {
@@ -58,12 +60,13 @@ export class PlayerCar {
     this.id = null; this.spec = null; this.up = { tires: 0, brakes: 0, engine: 0, susp: 0 };
     this.events = [];
     this._col = [];
+    this.dents = []; this.damage = 0; this.sigU = null; this.dentU = null; this.blinkL = 0; this.blinkR = 0; this.steerT = 0; this.inThr = 0; this.inHand = false; this.hit = null;
   }
   setModel(id, up) {
     if (up) this.up = up;
     const M = carMaterials();
-    this.id = id; const spec = this.spec = CARS[id]; this.cutU = null; this.doorZ = -0.55;
-    for (const c of [...this.bodyG.children]) { this.bodyG.remove(c); if (c.geometry && !c.userData.shared) c.geometry.dispose(); }
+    this.id = id; const spec = this.spec = CARS[id]; this.cutU = null; this.doorZ = -0.55; this.sigU = null; this.dentU = null; this.dents = []; this.damage = 0;
+    for (const c of [...this.bodyG.children]) { this.bodyG.remove(c); if (c.geometry && !c.userData.shared) c.geometry.dispose(); if (c.userData.own && c.material) c.material.dispose(); }
     for (const c of [...this.group.children]) if (c !== this.bodyG) { this.group.remove(c); if (c.geometry && c.userData.own) c.geometry.dispose(); }
     const tm = taxiModel(id);
     this.model = tm ? tm.id : null;
@@ -73,12 +76,13 @@ export class PlayerCar {
       S = this.S = SPEC[spec.kind];
       const me = tm.meta, pr = me.parts, hw = me.W / 2;
       const cut = this.cutU = pr ? cutUniforms() : null;
+      const sig = this.sigU = sigUniforms(me), dent = this.dentU = dentUniforms(); // огни и вмятины — свои у этой машины
       // части делятся между всеми показами модели: геометрия считается один раз
       const PG = tm.partGeo || (tm.partGeo = {});
-      const part = (keep, inside) => { const g = inside ? (PG[keep] || (PG[keep] = subGeo(tm.geo, inside))) : tm.geo; const m = new THREE.Mesh(g, carMat(tm.tex, {}, cut, keep)); m.renderOrder = DYN; m.userData.shared = true; return m; }; // тень даёт кузов целиком
-      const body = pr ? part(-1) : new THREE.Mesh(tm.geo, tm.mat); body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN; body.userData.shared = true;
+      const part = (keep, inside) => { const g = inside ? (PG[keep] || (PG[keep] = subGeo(tm.geo, inside))) : tm.geo; const m = new THREE.Mesh(g, carMat(tm.tex, {}, cut, keep, sig, dent)); m.renderOrder = DYN; m.userData.shared = true; return m; }; // тень даёт кузов целиком
+      const body = pr ? part(-1) : new THREE.Mesh(tm.geo, carMat(tm.tex, {}, null, -1, sig, dent)); body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN; body.userData.shared = true;
       const xr = new THREE.Mesh(tm.geo, M.xrayMat); xr.renderOrder = DYN - 1; xr.userData.shared = true;
-      this.bodyG.add(body, xr);
+      this.bodyG.add(body, xr, lampGlow(me.L0, me.L1, me.W, sig));
       this.doors = []; this.lid = null; this.wheels = [];
       if (pr) {
         // двери: 0 — левая по ходу (+X), 1 — правая; петля у передней кромки, у минивэна дверь сдвижная
@@ -127,6 +131,8 @@ export class PlayerCar {
     const bg = new THREE.PlaneGeometry(6.5, 9); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, S.L1 + 4.2);
     this.beam = new THREE.Mesh(bg, M.beamMat); this.beam.renderOrder = 8; this.group.add(this.beam);
     this.len = S.L1 - S.L0; this.wid = S.W;
+    const sg = new THREE.PlaneGeometry(S.W + 1.5, this.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0, (S.L0 + S.L1) / 2);
+    this.blob = new THREE.Mesh(sg, M.blobMat); this.blob.renderOrder = 1; this.blob.userData.own = true; this.group.add(this.blob);
     this.recalc();
   }
   recalc() {
@@ -151,7 +157,7 @@ export class PlayerCar {
       } else { st = clamp(-d * 2.0, -1, 1); thr = inp.abs.mag * clamp(1.25 - Math.abs(d) * 0.5, 0.4, 1); if (Math.abs(d) > 2.25) thr = -1; }
     }
     const sub = Math.max(1, Math.ceil(dt / 0.009)), h = dt / sub;
-    this.impact = 0;
+    this.impact = 0; this.hit = null; this.inThr = thr; this.inHand = !!inp.hand && !this.locked;
     for (let k = 0; k < sub; k++) {
       fx = Math.sin(this.a); fz = Math.cos(this.a);
       const lx = fz, lz = -fx; // влево
@@ -196,6 +202,18 @@ export class PlayerCar {
     for (let i = 0; i < 2; i++) this.doorOpen[i] += (this.doorTarget[i] - this.doorOpen[i]) * Math.min(1, dt * 9);
     this.lidOpen += (this.lidTarget - this.lidOpen) * Math.min(1, dt * 8);
     this.wheelSpin += this.vf * dt / this.S.wr;
+    if (this.hit && this.impact > 3.3) this.dent(this.hit, this.impact);
+    // стоп-сигналы: тормоз на ходу, ручник или стоим; поворотники: руль держат в сторону дольше трети секунды; посадка и высадка — аварийка
+    if (this.sigU) {
+      const vf = this.vf, st = this.steer; // steer > 0 — влево
+      this.steerT = Math.abs(st) > 0.14 && Math.abs(vf) > 1.2 ? this.steerT + dt * Math.sign(st) * (Math.sign(st) === Math.sign(this.steerT) || this.steerT === 0 ? 1 : 4) : this.steerT * Math.exp(-dt * 3.5);
+      this.steerT = clamp(this.steerT, -1.2, 1.2);
+      const haz = this.locked ? 1 : 0;
+      this.blinkL = haz || this.steerT > 0.33 ? 1 : 0; this.blinkR = haz || this.steerT < -0.33 ? 1 : 0;
+      const brake = (thr < -0.1 && vf > 0.4) || (thr > 0.1 && vf < -0.4) || this.inHand || (Math.abs(vf) < 0.35 && Math.abs(thr) < 0.05) ? 1 : 0;
+      const s = this.sigU.uSig.value; s.x += (brake - s.x) * Math.min(1, dt * 18); s.y = this.blinkL; s.z = this.blinkR;
+    }
+    this.blob.position.y = (this.onWalk ? CURB : 0) + 0.035;
     this.sync(dt);
   }
   collide(dyn) {
@@ -211,7 +229,7 @@ export class PlayerCar {
         if (vn < 0) {
           this.vx -= 1.25 * vn * nx; this.vz -= 1.25 * vn * nz;
           const tx = -nz, tz = nx, vt = this.vx * tx + this.vz * tz; this.vx -= tx * vt * 0.06; this.vz -= tz * vt * 0.06;
-          if (-vn > this.impact) { this.impact = -vn; this.impactTag = tag; }
+          if (-vn > this.impact) { this.impact = -vn; this.impactTag = tag; this.hit = { x: cx - nx * R, z: cz - nz * R, nx, nz }; }
           // разворот от препятствия
           const cr = (fx * nz - fz * nx) * o;
           this.a += clamp(cr * vn * 0.012, -0.05, 0.05);
@@ -238,6 +256,28 @@ export class PlayerCar {
       }
     }
   }
+  // вмятина от удара: место на кузове и глубина — по силе; рядом со старой — старая углубляется
+  dent(hit, v) {
+    if (!this.dentU) return;
+    const fx = Math.sin(this.a), fz = Math.cos(this.a), dx = hit.x - this.x, dz = hit.z - this.z, S = this.S, hw = S.W / 2;
+    const lx = clamp(dx * fz - dz * fx, -hw, hw), lz = clamp(dx * fx + dz * fz, S.L0, S.L1), nxl = hit.nx * fz - hit.nz * fx, nzl = hit.nx * fx + hit.nz * fz;
+    const depth = clamp((v - 2.6) * 0.055, 0.07, 0.3);
+    let d = null; for (const o of this.dents) if (Math.hypot(o.x - lx, o.z - lz) < 0.7) { d = o; break; }
+    if (d) { d.depth = Math.min(0.38, d.depth + depth * 0.6); d.nx = (d.nx + nxl) / 2; d.nz = (d.nz + nzl) / 2; }
+    else { d = { x: lx, z: lz, nx: nxl, nz: nzl, depth }; if (this.dents.length < 4) this.dents.push(d); else { let m = 0; for (let i = 1; i < 4; i++) if (this.dents[i].depth < this.dents[m].depth) m = i; this.dents[m] = d; } }
+    this.applyDents();
+  }
+  applyDents() {
+    if (!this.dentU) return;
+    let sum = 0;
+    for (let i = 0; i < 4; i++) {
+      const d = this.dents[i], P = this.dentU.uDentP.value[i], D = this.dentU.uDentD.value[i];
+      if (!d) { P.set(0, 0, 0, 0); D.set(0, 0, 0); continue; }
+      const l = Math.hypot(d.nx, d.nz) || 1; P.set(d.x, 0.62, d.z, 0.55 + d.depth * 2.4); D.set(d.nx / l * d.depth, -d.depth * 0.12, d.nz / l * d.depth); sum += d.depth;
+    }
+    this.damage = Math.min(1, sum / 0.85);
+  }
+  repair() { const had = this.dents.length > 0; this.dents = []; this.applyDents(); return had; }
   rescue() {
     let best = null, bd = 1e9;
     for (const n of nodes) { const d = Math.hypot(n.x - this.x, n.z - this.z); if (d < bd) { bd = d; best = n; } }

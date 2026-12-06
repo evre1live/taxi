@@ -47,14 +47,14 @@ export function makeWater(quality = 'high') {
     uWake: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
   };
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight;
+    sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr;
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(position,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vWP; uniform float uTime; uniform float uNight; uniform sampler2D uMask; uniform vec4 uB; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uDeep; uniform vec4 uWake[4];
+varying vec3 vWP; uniform float uTime; uniform float uNight; uniform float uHdr; uniform sampler2D uMask; uniform vec4 uB; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uDeep; uniform vec4 uWake[4];
 vec2 wh2(vec2 p){ p = vec2(dot(p,vec2(127.1,311.7)), dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
 float wh1(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
 float voro(vec2 x, float t){ vec2 n=floor(x), f=fract(x); float md=8.0; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(float(i),float(j)); vec2 o=wh2(n+g); o=0.5+0.42*sin(t+6.2831*o); vec2 r=g+o-f; md=min(md,dot(r,r)); } return md; }
@@ -89,7 +89,9 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix
   float foam = smoothstep(0.33, 0.43, mk.r + wob);
   float foam2 = smoothstep(0.16, 0.2, mk.r + wob*1.6) * (1.0 - smoothstep(0.2, 0.26, mk.r + wob*1.6));
   wc = mix(wc, vec3(0.93, 1.0, 0.97), clamp(foam*0.85 + foam2*0.45, 0.0, 1.0));
-  diffuseColor.rgb = wc;`);
+  diffuseColor.rgb = wc;`)
+      // с обработкой кадра искры заката на воде ярче белого и сами дают лёгкое сияние
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.5, 0.65), uNight) * spark * (uHdr - 1.0) * 1.1;');
   };
   mat.customProgramCacheKey = () => 'water' + quality;
   const mesh = new THREE.Mesh(geo, mat);

@@ -21,7 +21,7 @@ await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 9
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
 ok('модели такси загружены', await ev(`return ['taxi-palma', 'taxi-marina', 'taxi-costa'].every(k => d.model(k) && d.model(k).geo.index.count > 9000)`));
 ok('машина игрока — модель из Tripo', await ev(`return d.car.model`) === 'taxi-palma');
-ok('поток — из моделей, кузова перекрашены', await ev(`return d.traffic.protos.length >= 10 && d.traffic.protos.every(p => p.model) && new Set(d.traffic.protos.map(p => p.mat.map.uuid)).size === d.traffic.protos.length`));
+ok('поток — из моделей, кузова перекрашены', await ev(`return d.traffic.protos.length >= 10 && d.traffic.protos.every(p => p.model) && new Set(d.traffic.protos.map(p => p.tex.uuid)).size === d.traffic.protos.length`));
 ok('в магазине миниатюры трёх машин', await ev(`return ['palma', 'marina', 'costa'].every(k => (d.ui.thumbs[k] || '').length > 2000)`));
 await ev(`d.car.doorTarget = [1, 0]; d.car.lidTarget = 1; d.sim(0.7);`);
 ok('дверь и багажник модели открываются', await ev(`const c = d.car; return c.doors[0].visible && !c.doors[1].visible && c.lid.visible && c.cutU.uBoxOn.value.x === 1 && c.cutU.uBoxOn.value.z === 1 && Math.abs(c.doors[0].rotation.y) > 0.8`));
@@ -50,6 +50,24 @@ ok('S тормозит', v2 < 2, v2.toFixed(1) + ' м/с');
 const a0 = await ev(`let best = null, bd = -1; for (const p of d.pois) { const st = p.stop; let m = 1e9; for (const c of d.traffic.cars) m = Math.min(m, Math.hypot(c.x - st.x, c.z - st.z)); if (m > bd) { bd = m; best = st; } } d.car.place(best.x + Math.cos(best.ang) * 2.2, best.z - Math.sin(best.ang) * 2.2, best.ang); return best.ang`);
 await page.keyboard.down('KeyW'); await page.keyboard.down('KeyD'); await ev(`d.sim(1.0)`); const a1 = await ev(`return d.car.a`); await page.keyboard.up('KeyW'); await page.keyboard.up('KeyD');
 ok('D поворачивает вправо', a1 < a0 - 0.3, 'курс ' + a0.toFixed(2) + ' → ' + a1.toFixed(2)); void p0;
+
+// 2а. свет и «кино»: обработка кадра, тени в углах, отражения огней
+ok('обработка кадра работает на высокой графике', await ev(`const e = d.engine; d.S.set.quality = 'high'; d.H.setting('quality', 'high'); return e.post.ok && e.post.on && d.U.uHdr.value > 1`));
+await frames(page, 2);
+ok('свечение считается: буферы созданы', await ev(`const p = d.engine.post; return !!p.rt && p.chain.length >= 3 && p.rt.width > 100`), await ev(`const p = d.engine.post; return p.rt ? p.rt.width + '×' + p.rt.height + ', ступеней ' + p.chain.length : 'нет'`));
+ok('на низкой графике кадр идёт прямо на экран', await ev(`d.S.set.quality = 'low'; d.H.setting('quality', 'low'); const off = !d.engine.post.on && d.U.uHdr.value === 1; d.S.set.quality = 'auto'; d.H.setting('quality', 'auto'); return off`));
+ok('тени в углах запечены', await ev(`return !!d.G.ao && d.U.uAoK.value === 1 && d.G.ao.w > 500`), await ev(`return d.G.ao ? d.G.ao.w + '×' + d.G.ao.h + ', точка ' + d.G.ao.texel.toFixed(2) + ' м' : 'нет'`));
+ok('отражения огней построены', await ev(`let n = 0; d.world.group.traverse(m => { if (m.name && m.name.startsWith('wet:')) n += m.geometry.attributes.position.count / 6; }); return n > 150`), await ev(`let n = 0; d.world.group.traverse(m => { if (m.name && m.name.startsWith('wet:')) n += m.geometry.attributes.position.count / 6; }); return n + ' полос'`));
+// 2б. мелочи езды: стоп-сигналы, поворотник, следы и дым, вмятина и искры
+await ev(`const c = d.car, T = d.traffic; window.__step = (n, inp) => { for (let i = 0; i < n; i++) { c.update(1 / 60, inp, T.dyn); if (c.impact > 2.2 && c.hit) d.dfx.sparks(c.hit.x, c.hit.z, c.hit.nx, c.hit.nz, Math.min(1, c.impact / 9)); d.dfx.update(1 / 60, c, d.engine, 0, true); } };
+  const st = d.pois.find(p => p.id === 'casino').stop; c.place(st.x + Math.cos(st.ang) * 2.4, st.z - Math.sin(st.ang) * 2.4, st.ang); c.repair(); window.__step(150, { thr: 1, steer: 0, hand: false, abs: null });`);
+ok('тормоз зажигает стоп-сигналы', await ev(`window.__step(12, { thr: -1, steer: 0, hand: false, abs: null }); return d.car.sigU.uSig.value.x > 0.9`));
+ok('поворот руля включает поворотник своей стороны', await ev(`window.__step(40, { thr: 0.4, steer: 1, hand: false, abs: null }); return d.car.blinkR === 1 && d.car.blinkL === 0 && d.car.sigU.uSig.value.z === 1`));
+const fx0 = await ev(`return JSON.stringify(d.dfx.count)`);
+ok('занос с ручником оставляет следы и дым', await ev(`const a = d.dfx.count.marks, b = d.dfx.count.puffs; window.__step(40, { thr: 0.3, steer: 1, hand: true, abs: null }); return d.dfx.count.marks > a + 10 && d.dfx.count.puffs > b + 5`), fx0 + ' → ' + await ev(`return JSON.stringify(d.dfx.count)`));
+ok('удар о стену: вмятина и искры', await ev(`const c = d.car; c.place(-30, c.z, c.a); let hit = false; const s0 = d.dfx.count.sparks; for (let k = 0; k < 400 && !hit; k++) { window.__step(3, { thr: 1, steer: 0, hand: false, abs: null }); hit = c.dents.length > 0; } return hit && d.dfx.count.sparks > s0 && c.damage > 0 && c.dentU.uDentP.value[0].w > 0.3`), await ev(`const c = d.car; return 'вмятин ' + c.dents.length + ', урон ' + c.damage.toFixed(2)`));
+ok('гараж выправляет вмятины', await ev(`const c = d.car; const had = c.repair(); return had && c.dents.length === 0 && c.dentU.uDentP.value[0].w === 0 && c.damage === 0`));
+ok('у машин потока свои стоп-сигналы и поворотники', await ev(`d.orders.next = 999; d.sim(25); const T = d.traffic.cars; return T.every(c => c.sig) && T.some(c => c.sig.x > 0.5 || c.sig.y || c.sig.z)`));
 
 // 3. заказ: карточка, кнопка «Принять», маршрут
 await ev(`d.tp('laundry'); d.order('pier', 'rio');`); await frames(page, 2);

@@ -1,7 +1,7 @@
 // Улицы: пальмы в лунках, фонари, скамейки, ограждения набережных.
-import { nodes, edges, armOffsets, surface, SW, PW, CURB, pois, MAIN, EAST, BRIDGES, addCircle, addRect, VX, HZ, corners } from './map.js';
-import { C } from './config.js';
-import { rng, shade } from './geom.js';
+import { nodes, edges, armOffsets, surface, SW, PW, CURB, pois, MAIN, EAST, BRIDGES, addCircle, addRect, VX, HZ, corners, WATER_Y } from './map.js';
+import { C, CAM, CF, CR } from './config.js';
+import { rng, shade, WET } from './geom.js';
 import { PROTO, halo, pool, GL } from './props.js';
 
 export const lamps = []; // позиции ламп (для мини-эффектов)
@@ -125,3 +125,23 @@ export function buildShores(world, gaps) {
   }
 }
 void GL; void BRIDGES; void VX; void HZ; void corners;
+
+// Отражения огней в вечернем асфальте и в воде. Камера смотрит всегда под одним углом, поэтому отражение огня
+// лежит на земле в одном и том же месте: от подножия огня в сторону зрителя на высоту огня, делённую на тангенс наклона камеры.
+export function buildWet(world) {
+  const k = 1 / Math.tan(CAM.pitch);
+  for (const L of WET) {
+    let h = Math.min(L.y, 18), y = 0.03, long = 2.0, dim = 1;
+    if (h < 0.6) continue;
+    let d = k * h, cx = L.x - CF.x * d, cz = L.z - CF.z * d, s = surface(cx, cz);
+    if (s === 'water') { // под огнём в этом месте вода: отражение уходит на её гладь, оно длиннее и слабее
+      d = k * (h - WATER_Y); cx = L.x - CF.x * d; cz = L.z - CF.z * d; if (surface(cx, cz) !== 'water') continue;
+      y = WATER_Y + 0.04; long = 2.2; dim = 0.8;
+    } else if (s === 'block') continue;      // попало внутрь квартала — под домом его не видно
+    else if (s !== 'road') { y = CURB + 0.03; dim = 0.4; } // плитка тротуара отражает слабее асфальта
+    const len = Math.min(11, Math.max(3, d * long)), wid = L.w * 1.5, ax = CF.x * len / 2, az = CF.z * len / 2, bx = CR.x * wid / 2, bz = CR.z * wid / 2;
+    dim *= 1 / (1 + Math.max(0, h - 5) / 7); // высокие огни отражаются слабее и не длиннее одиннадцати метров
+    const c = L.col, col = ((c >> 16 & 255) * dim << 16) | ((c >> 8 & 255) * dim << 8) | ((c & 255) * dim | 0);
+    world.at(cx, cz).wet.quad([cx - ax - bx, y, cz - az - bz], [cx - ax + bx, y, cz - az + bz], [cx + ax + bx, y, cz + az + bz], [cx + ax - bx, y, cz + az - bz], [0, 0], [1, 0], [1, 1], [0, 1], col);
+  }
+}

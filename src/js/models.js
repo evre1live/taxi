@@ -39,23 +39,32 @@ export function parseMesh(buf) {
 // cut — общие для машины данные о дверях, багажнике и колёсах: кузов рисуется без них, а каждая часть — отдельно
 // (та же сетка, лишние точки отбрасывает шейдер), поэтому двери открываются, а колёса крутятся без резки модели.
 // keep: −1 — кузов; 0, 1 — двери; 2 — багажник; 10…13 — колёса.
-export function carMat(map, opts = {}, cut = null, keep = -1) {
+// sig — огни машины: { uSig: (тормоз, левый поворотник, правый, 0), uLamp: (z задних огней, z передних, выше этой высоты огни не в счёт) };
+// dent — вмятины: { uDentP[4]: (место, радиус), uDentD[4]: смещение } — только у машины игрока
+export function carMat(map, opts = {}, cut = null, keep = -1, sig = null, dent = null) {
   const m = new THREE.MeshLambertMaterial({ map, ...opts });
   m.shadowSide = THREE.DoubleSide;
-  const own = cut ? { ...cut, uKeep: { value: keep } } : null;
-  if (cut) m.defines = { CAR_CUT: '' };
+  const own = { ...(cut ? { ...cut, uKeep: { value: keep } } : {}), ...(sig || { uSig: SIG0.uSig, uLamp: SIG0.uLamp }), ...(dent || {}) };
+  m.defines = {}; if (cut) m.defines.CAR_CUT = ''; if (dent) m.defines.CAR_DENT = '';
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = U.uNight;
-    if (own) Object.assign(sh.uniforms, own);
+    sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr; sh.uniforms.uTime = U.uTime;
+    Object.assign(sh.uniforms, own);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n#ifdef CAR_CUT\nvarying vec3 vLoc;\n#endif')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CAR_CUT\n vLoc = position;\n#endif');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLoc;\n#ifdef CAR_DENT\nuniform vec4 uDentP[4]; uniform vec3 uDentD[4]; varying float vDent;\n#endif')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+ vLoc = position;
+#ifdef CAR_DENT
+ { float dk = 0.0; for (int i = 0; i < 4; i++) { float r = uDentP[i].w; if (r > 0.0) { float k = 1.0 - smoothstep(0.0, r, distance(position, uDentP[i].xyz)); k *= k; transformed += uDentD[i] * k; dk += k * length(uDentD[i]) * 7.0; } } vDent = min(dk, 1.0); }
+#endif`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uNight;
+uniform float uNight; uniform float uHdr; uniform float uTime; uniform vec4 uSig; uniform vec3 uLamp;
+varying vec3 vLoc;
+#ifdef CAR_DENT
+varying float vDent;
+#endif
 #ifdef CAR_CUT
 uniform vec3 uBoxMin[3]; uniform vec3 uBoxMax[3]; uniform vec3 uBoxOn; uniform vec4 uWheel[4]; uniform float uWheelHW; uniform float uKeep;
-varying vec3 vLoc;
 bool inBox(vec3 a, vec3 b) { return all(greaterThanEqual(vLoc, a)) && all(lessThanEqual(vLoc, b)); }
 bool inWheel(vec4 w) { return abs(vLoc.x - w.x) < uWheelHW && distance(vLoc.yz, w.yz) < w.w; }
 #endif`)
@@ -66,11 +75,43 @@ bool inWheel(vec4 w) { return abs(vLoc.x - w.x) < uWheelHW && distance(vLoc.yz, 
     else if (uKeep < 2.5) { if (wh || !(uKeep < 0.5 ? inBox(uBoxMin[0], uBoxMax[0]) : uKeep < 1.5 ? inBox(uBoxMin[1], uBoxMax[1]) : inBox(uBoxMin[2], uBoxMax[2]))) discard; }
     else if (!(uKeep < 10.5 ? inWheel(uWheel[0]) : uKeep < 11.5 ? inWheel(uWheel[1]) : uKeep < 12.5 ? inWheel(uWheel[2]) : inWheel(uWheel[3]))) discard; }
 #endif`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0); totalEmissiveRadiance += diffuseColor.rgb * gk * (0.15 + 1.25 * uNight); }');
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0), hk = 1.0 + (uHdr - 1.0) * uNight;
+    totalEmissiveRadiance += diffuseColor.rgb * gk * (0.15 + 1.25 * uNight) * hk;
+    // стоп-сигналы и поворотники: огни ниже таблички, сзади и спереди
+    float low = step(vLoc.y, uLamp.z), rear = step(vLoc.z, uLamp.x) * low, front = step(uLamp.y, vLoc.z) * low, glare = 1.0 + (uHdr - 1.0) * 0.55;
+    totalEmissiveRadiance += diffuseColor.rgb * gk * rear * uSig.x * 1.5 * glare;
+    float bl = (vLoc.x > 0.0 ? uSig.y : uSig.z) * gk * (rear + front) * step(0.5, fract(uTime * 1.45));
+    totalEmissiveRadiance += vec3(1.0, 0.5, 0.06) * bl * 1.3 * glare; }
+#ifdef CAR_DENT
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.47, 0.47) + 0.03, vDent * 0.85);
+#endif`);
   };
-  m.customProgramCacheKey = () => 'carTex' + (opts.side || 0) + (cut ? 'cut' : '');
+  m.customProgramCacheKey = () => 'carTex' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '');
   return m;
 }
+const SIG0 = { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.Vector3(-9, 9, 1.2) } };
+// огни одной машины: свои значения у каждой
+export function sigUniforms(meta) { return { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.Vector3(meta.L0 + 0.75, meta.L1 - 0.75, 1.18) } }; }
+// вспышки огней над фонарями: стоп-сигналы (красные, сзади) и поворотники (янтарные, по углам) — чтобы читались сверху и днём
+const GLOW_VS = `attribute float aK; uniform vec4 uSig; uniform float uTime; uniform float uHdr; uniform float uNight; varying vec3 vCol; varying vec2 vUv;
+void main(){ float rear = step(aK, 1.5), left = 1.0 - mod(aK, 2.0), blink = (left > 0.5 ? uSig.y : uSig.z) * step(0.5, fract(uTime * 1.45));
+  vCol = (vec3(1.0, 0.1, 0.07) * rear * uSig.x * 0.85 + vec3(1.0, 0.5, 0.06) * blink) * (0.75 + 0.25 * uNight) * (1.0 + (uHdr - 1.0) * 0.45);
+  vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const GLOW_FS = `varying vec3 vCol; varying vec2 vUv; void main(){ float a = smoothstep(0.5, 0.0, length(vUv - 0.5)); a *= a; if (max(vCol.r, vCol.g) * a < 0.004) discard; gl_FragColor = vec4(vCol * a, 1.0);
+#include <colorspace_fragment>
+}`;
+export function lampGlow(L0, L1, W, sig, size = 0.95) {
+  const g = new THREE.BufferGeometry(), P = [], UV = [], K = [], I = [], hx = W / 2 - 0.2, s = size / 2;
+  [[hx, 0.74, L0 + 0.02], [-hx, 0.74, L0 + 0.02], [hx, 0.7, L1 - 0.04], [-hx, 0.7, L1 - 0.04]].forEach(([x, y, z], k) => {
+    const o = k * 4; P.push(x - s, y, z - s, x + s, y, z - s, x + s, y, z + s, x - s, y, z + s); UV.push(0, 0, 1, 0, 1, 1, 0, 1); K.push(k, k, k, k); I.push(o, o + 2, o + 1, o, o + 3, o + 2);
+  });
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I);
+  const m = new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { uSig: sig.uSig, uTime: U.uTime, uHdr: U.uHdr, uNight: U.uNight }, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 9; mesh.userData.own = true;
+  return mesh;
+}
+export function dentUniforms() { const V = (n, f) => Array.from({ length: n }, f); return { uDentP: { value: V(4, () => new THREE.Vector4()) }, uDentD: { value: V(4, () => new THREE.Vector3()) } }; }
 // данные о частях машины для carMat: ящики дверей и багажника, цилиндры колёс
 export function cutUniforms() {
   const V = (n, f) => Array.from({ length: n }, f);

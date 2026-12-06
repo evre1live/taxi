@@ -1,12 +1,14 @@
 // ТАКСИ — Пальма-Бэй. Сборка мира, игровой цикл, состояния.
 import * as THREE from 'three';
+import { bakeAO } from './ao.js';
+import { WET } from './geom.js';
 import { Engine } from './engine.js';
 import { World } from './world.js';
-import { Atlas, makeTextures, glowTexture, TEX, U } from './gfx.js';
+import { Atlas, makeTextures, glowTexture, streakTexture, TEX, U } from './gfx.js';
 import { buildGround } from './ground.js';
 import { makeWater } from './water.js';
 import { makeProtos } from './props.js';
-import { buildStreets, buildShores } from './street.js';
+import { buildStreets, buildShores, buildWet } from './street.js';
 import { buildCity } from './city.js';
 import { makeArt, laundromat, fishMarket, rioTheatre, buildPier, buildBridges } from './landmarks.js';
 import { buildPlan } from './landmarks2.js';
@@ -21,6 +23,7 @@ import { Orders, fmtKm } from './orders.js';
 import { UI } from './ui.js';
 import { Minimap } from './minimap.js';
 import { RouteFx, Boats } from './fx.js';
+import { DriveFx } from './drivefx.js';
 import { Sound } from './audio.js';
 import { Showroom } from './showroom.js';
 import { Input } from './input.js';
@@ -52,7 +55,7 @@ async function boot() {
     resume: () => setState('play'), menu: () => setState('menu'),
     settings: () => { G.ret = G.state === 'pause' ? 'pause' : 'menu'; setState('settings'); },
     shop: () => { sound.start(); G.ret = G.state === 'play' ? 'play' : 'menu'; ui.shopSel = S.car; show.show('shop', S.car); setState('shop'); },
-    garage: () => { sound.start(); G.ret = G.state === 'play' ? 'play' : 'menu'; show.show('garage', S.car); setState('garage'); },
+    garage: () => { sound.start(); G.ret = G.state === 'play' ? 'play' : 'menu'; const fixed = car.repair(); show.show('garage', S.car); setState('garage'); if (fixed) ui.toast('Вмятины выправили', 2.2); },
     back: () => setState(G.ret || 'menu'),
     apply: () => { save(); setState(G.ret || 'menu'); },
     shopShow: (id) => show.setCar(id), garageShow: (k) => show.setPart(k),
@@ -75,7 +78,7 @@ async function boot() {
   const firstModels = loadModels([TAXI_MODEL[S.car], ...TRAFFIC_MODELS].filter(Boolean));
   ui.loading(0.04, 'Смешиваем краски…'); await frame();
   try { const T = 'РЫНОК Неон Taxi RIO 123'; await Promise.race([Promise.all([document.fonts.load('700 40px Oswald', T), document.fonts.load('600 40px Oswald', T), document.fonts.load('400 40px Pacifico', T), document.fonts.load("700 20px 'Fira Sans'", T), document.fonts.load("800 20px 'Fira Sans'", T)]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* шрифты не обязательны */ }
-  makeTextures(); TEX.glow = glowTexture(); makeProtos();
+  makeTextures(); TEX.glow = glowTexture(); TEX.streak = streakTexture(); makeProtos(); WET.on = true; // с этого места огни города записываются для отражений
   const atlas = new Atlas(2048), world = new World(atlas);
   ui.loading(0.12, 'Кладём асфальт…'); await frame();
   buildGround(world);
@@ -89,7 +92,9 @@ async function boot() {
   buildStreets(world);
   buildShores(world, { MN: pier.gaps, ME: [[28, 48], [-45.2, -30.8]], EW: [[28, 48], [-45.2, -30.8]], ...shore });
   ui.loading(0.72, 'Включаем неон…'); await frame();
+  buildWet(world);
   world.finalize();
+  try { G.ao = bakeAO(engine.renderer, world.group, engine.post.ok); } catch (e) { console.warn('Тени в углах не запеклись — игра идёт без них.', e && e.message); }
   engine.scene.add(world.group);
   const water = makeWater(); engine.scene.add(water);
   ui.loading(0.82, 'Выпускаем прохожих…'); await frame();
@@ -99,6 +104,7 @@ async function boot() {
   const car = new PlayerCar(engine.scene); car.setModel(S.car, S.up[S.car]);
   const traffic = new Traffic(engine.scene, 17);
   peds.carNear = (x, z) => traffic.near(x, z, 11) || (car.speed > 1.5 && Math.hypot(car.x - x, car.z - z) < 12);
+  const dfx = new DriveFx(engine.scene);
   const fx = new RouteFx(engine.scene), boats = new Boats(engine.scene, water), mini = new Minimap(ui.el('minimap'));
   ui.loading(0.92, 'Готовим автосалон…'); await frame();
   const show = new Showroom(engine); show.setCar(S.car);
@@ -123,9 +129,10 @@ async function boot() {
 
   function applyQuality() {
     let q = S.set.quality; if (q === 'auto') q = G.autoQ || (coarse ? 'mid' : 'high');
-    if (engine.quality !== q) engine.setQuality(q);
+    if (engine.quality !== q) { engine.setQuality(q); if (G.nightInit) { world.setNight(engine.night); car.setNight(engine.night); } } // яркость огней зависит от того, включена ли обработка кадра
   }
   applyQuality();
+  engine.onPostLost = () => { if (G.nightInit) { world.setNight(engine.night); car.setNight(engine.night); } console.warn('Обработка кадра выключена: видеокарта не поддерживает нужные буферы.'); };
   function setState(st) {
     G.state = st; engine.shadowDirty = true;
     sound.setScene(st === 'play' || st === 'help' || st === 'pause' || (st === 'settings' && G.ret === 'pause') ? 'drive' : 'menu');
@@ -154,7 +161,7 @@ async function boot() {
       if (G.auto) { if (orders.state === 'offer') orders.accept(); car.update(dt, pilot.input(dt), traffic.dyn); }
       else car.update(dt, input.poll(), traffic.dyn);
       orders.update(dt);
-      if (car.impact > 2.2) { const k = clamp(car.impact / 9, 0.15, 1); sound.play('crash', k); G.shake = Math.max(G.shake, k * 0.5); if (car.impact > 3.2) orders.crash(car.impact); }
+      if (car.impact > 2.2) { const k = clamp(car.impact / 9, 0.15, 1); sound.play('crash', k); G.shake = Math.max(G.shake, k * 0.5); if (car.hit) dfx.sparks(car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, k); if (car.impact > 3.2) orders.crash(car.impact); }
       for (const e of car.events) { if (e.t === 'curb') sound.play('curb', clamp(e.v / 10, 0.3, 1)); else if (e.t === 'rescue') { sound.play('splash'); ui.toast('Машину вытащили на дорогу'); } } car.events.length = 0;
       for (const e of traffic.events) { const d = Math.hypot(e.x - car.x, e.z - car.z); if (d < 45) sound.play('honk', clamp(1 - d / 50, 0.1, 1), panOf(e.x, e.z)); } traffic.events.length = 0;
     } else if (st === 'menu' || st === 'help') { car.update(dt, { thr: 0, steer: 0, hand: true, abs: null }, traffic.dyn); traffic.events.length = 0; car.events.length = 0; }
@@ -185,6 +192,7 @@ async function boot() {
     if (st === 'settings') { const r = ui.previewRect(); engine.viewport = r; engine.updateFrustum(); G.zoom = S.set.zoom; G.cam.x = car.x; G.cam.z = car.z; }
     const shx = G.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * G.shake * 0.5 : 0;
     engine.look(G.cam.x + shx, G.cam.z + shx * 0.6, G.zoom);
+    dfx.update(st === 'play' ? dt * n : 0, car, engine, ng, st === 'play');
     fx.update(dt * n, st === 'play' ? orders.route : null, S.set.arrows && (orders.state === 'toPickup' || orders.state === 'ride'), G.time);
     if (st === 'settings') { engine.renderer.setScissorTest(false); engine.renderer.setViewport(0, 0, engine.width, engine.height); engine.renderer.setClearColor(0x34142c, 1); engine.renderer.clear(); engine.renderer.setClearColor(0x157f78, 1); }
     engine.render();
@@ -241,7 +249,7 @@ async function boot() {
   const dbgOrder = (from, to, n = 1, lug = false) => { const f = poiById(from), t = poiById(to), len = poiDistance(f, t); if (orders.state !== 'free') orders.cancel(); orders.offer = { from: f, to: t, len, n, lug, fare: Math.round((5 + 12.5 * len * 0.0025) * (1 + 0.2 * (n - 1))), par: len / 9.2 + 12 }; orders.set('offer'); };
   const dbgTp = (id, back = 0) => { const st = poiById(id).stop; const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1; let a = st.ang; car.place(st.x - Math.sin(a) * back, st.z - Math.cos(a) * back, a); G.cam.x = car.x; G.cam.z = car.z; void ax; void az; };
   const dbgRide = (from, to, n = 1, lug = false) => { dbgOrder(from, to, n, lug); orders.accept(); for (const p of orders.pax) { p.inCar = true; p.vis = false; p.dirty = true; } orders.set('ride'); orders.routeT = 0; };
-  window.__dbg = { model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; } };
+  window.__dbg = { U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; } };
   ui.loading(1, 'Поехали!'); await frame();
   setState('menu');
   requestAnimationFrame(loop);

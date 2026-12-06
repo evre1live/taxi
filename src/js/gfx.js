@@ -2,10 +2,32 @@
 import * as THREE from 'three';
 import { rng } from './geom.js';
 
-export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 } };
+// uHdr — во сколько раз вечерние огни ярче белого, когда включена обработка кадра (без неё 1: ярче белого экран не покажет)
+export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 }, uHdr: { value: 1 },
+  uAo: { value: null }, uAoB: { value: new THREE.Vector4(0, 0, 1, 1) }, uAoK: { value: 0 } }; // карта затенения углов (ao.js): высоты города, размытые узко и широко
+
+// затенение углов: земля темнеет у стен и под навесами, стены — у земли и в узких улицах
+function aoPatch(sh) {
+  sh.uniforms.uAo = U.uAo; sh.uniforms.uAoB = U.uAoB; sh.uniforms.uAoK = U.uAoK;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vAoP;\nvarying float vAoN;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec4 aoW = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n aoW = instanceMatrix * aoW;\n#endif\n vAoP = (modelMatrix * aoW).xyz; vAoN = normalize(mat3(modelMatrix) * objectNormal).y; }');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+uniform sampler2D uAo; uniform vec4 uAoB; uniform float uAoK; varying vec3 vAoP; varying float vAoN;
+float aoAt() {
+  vec2 hh = texture2D(uAo, (vAoP.xz - uAoB.xy) * uAoB.zw).rg * 25.5;
+  float y = vAoP.y;
+  float occN = clamp((hh.x - y - 0.12) / 2.0, 0.0, 1.0), occW = clamp((hh.y - y - 0.3) / 4.0, 0.0, 1.0);
+  float aoH = occN * 0.5 + occW * 0.25;
+  float aoV = exp(-max(y - 0.1, 0.0) / 0.6) * 0.3 + occW * 0.22;
+  return min(mix(aoV, aoH, smoothstep(0.35, 0.8, vAoN)), 0.55) * uAoK;
+}`)
+    .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 1.0 - aoAt();');
+}
 
 function patchCommon(sh, sway) {
-  sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uWind = U.uWind;
+  sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uWind = U.uWind; sh.uniforms.uHdr = U.uHdr;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec2 aFx;\nuniform float uTime;\nuniform float uWind;\nvarying float vGlow;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (sway ? 'if(aFx.y>0.0){ vec4 wp0 = modelMatrix * vec4(position,1.0); float ph = uTime*1.7 + wp0.x*0.23 + wp0.z*0.19; transformed.x += (sin(ph)+0.35*sin(ph*2.3+1.0))*aFx.y*0.42*uWind; transformed.z += cos(ph*0.83)*aFx.y*0.30*uWind; transformed.y += sin(ph*1.31)*aFx.y*0.10*uWind; }\n' : ''));
@@ -19,15 +41,17 @@ export function makeMain(opts = {}) {
     patchCommon(sh, true);
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));\n vGlow = aFx.x;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying float vGlow;')
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uHdr;\nvarying float vGlow;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (vGlow > 0.02) {
+    float hk = 1.0 + (uHdr - 1.0) * uNight;
     if (vGlow < 0.26) { // окна: днём стекло, вечером тёплый свет
       vec3 wcol = vGlow < 0.075 ? vec3(1.0,0.78,0.42) : vGlow < 0.125 ? vec3(1.0,0.60,0.30) : vGlow < 0.175 ? vec3(1.0,0.64,0.62) : vGlow < 0.225 ? vec3(0.50,0.72,1.0) : vec3(1.0,0.86,0.55);
-      totalEmissiveRadiance += wcol * uNight * 0.95; diffuseColor.rgb *= (1.0 - 0.85*uNight);
-    } else if (vGlow < 0.51) { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.25)*4.0) * (0.3 + uNight) * 1.1; }
-    else { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.5)*2.0) * (0.5+0.8*uNight); }
+      totalEmissiveRadiance += wcol * uNight * 0.95 * hk; diffuseColor.rgb *= (1.0 - 0.85*uNight);
+    } else if (vGlow < 0.51) { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.25)*4.0) * (0.3 + uNight) * 1.1 * hk; }
+    else { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.5)*2.0) * (0.5+0.8*uNight) * hk; }
   }`);
+    aoPatch(sh);
   };
   m.customProgramCacheKey = () => 'main' + (opts.side || 0) + (opts.transparent ? 't' : '');
   return m;
@@ -44,6 +68,7 @@ export function makeTex(map, opts = {}) {
   m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));');
+    if (!opts.transparent) aoPatch(sh);
   };
   m.customProgramCacheKey = () => 'tex' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0);
   return m;
@@ -221,7 +246,7 @@ export class Atlas {
     };
     const core = this.add(w, h, g => drawT(g, false));
     const glow = this.add(w * 0.5, h * 0.5, g => { g.scale(0.5, 0.5); drawT(g, true); });
-    return { core, glow, asp: w / h };
+    return { core, glow, asp: w / h, color };
   }
   // неоновый рисунок по контуру: draw(g) рисует path в координатах w×h
   neonShape(w, h, color, path, tube = 9) {
@@ -245,6 +270,23 @@ export function rr(g, x, y, w, h, r) {
   g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
 }
 
+// полоса отражения огня в мокром асфальте: длинное мягкое пятно, неровное, как блик на шероховатой дороге
+export function streakTexture() {
+  const R = rng(5);
+  return canvasTex(64, 256, (g, w, h) => {
+    const im = g.createImageData(w, h), d = im.data, rowN = Array.from({ length: h }, () => R());
+    for (let y = 0; y < h; y++) {
+      const v = (y + 0.5) / h * 2 - 1, row = 0.86 + 0.14 * (rowN[y] + rowN[Math.max(0, y - 1)] + rowN[Math.min(h - 1, y + 1)] + rowN[Math.max(0, y - 2)] + rowN[Math.min(h - 1, y + 2)]) / 5; // вдоль полосы: ярче всего в середине
+      const along = Math.exp(-v * v * 3.2) * (1 - Math.pow(Math.abs(v), 6));
+      for (let x = 0; x < w; x++) {
+        const u = (x + 0.5) / w * 2 - 1, across = Math.exp(-u * u * 4.5) * (1 - Math.pow(Math.abs(u), 6));
+        const a = Math.max(0, along * across * row * (0.86 + 0.14 * R()));
+        const i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(a * 255);
+      }
+    }
+    g.putImageData(im, 0, 0);
+  }, false);
+}
 // радиальное пятно света (для ореолов и пятен на земле)
 export function glowTexture() {
   return canvasTex(128, 128, (g, w) => {

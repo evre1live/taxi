@@ -27,6 +27,10 @@ export function rng(seed) {
 
 const _m = new THREE.Matrix4();
 
+// огни, которые вечером отражаются в асфальте и в воде (полосы строит street.js); on — запись включена (город, а не заготовки)
+export const WET = []; WET.on = false;
+export function wetLight(x, y, z, w, col) { if (WET.on) WET.push({ x, y, z, w, col }); }
+
 export class Batch {
   constructor() {
     this.pos = []; this.nor = []; this.col = []; this.fx = [];
@@ -98,6 +102,14 @@ export class Batch {
     if (f & 8) this.qn([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0, col, g, s);
     if (f & 16) this.qn([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1, col, g, s);
     if (f & 32) this.qn([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0, 0, -1, col, g, s);
+    // неоновая трубка: вдоль неё через каждые два с половиной метра — огонь для отражения на земле
+    if (WET.on && g >= 0.9 && sy < 0.6 && Math.max(sx, sz) >= 1.5) {
+      const L = Math.max(sx, sz), n = Math.max(1, Math.round(L / 2.5)), e = this.m ? this.m.elements : null, dc = ((col >> 16 & 255) * 0.5 << 16) | ((col >> 8 & 255) * 0.5 << 8) | ((col & 255) * 0.5 | 0);
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n - 0.5, lx = cx + (sx >= sz ? t * sx : 0), ly = y0 + sy / 2, lz = cz + (sx >= sz ? 0 : t * sz);
+        if (e) wetLight(e[0] * lx + e[4] * ly + e[8] * lz + e[12], e[1] * lx + e[5] * ly + e[9] * lz + e[13], e[2] * lx + e[6] * ly + e[10] * lz + e[14], 1.7, dc); else wetLight(lx, ly, lz, 1.7, dc);
+      }
+    }
     return this;
   }
   // коробка по двум углам

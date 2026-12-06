@@ -1,6 +1,10 @@
 // Рендерер, изометрическая камера, свет и тени.
 import * as THREE from 'three';
 import { CAM, CF, CR } from './config.js';
+import { Post } from './post.js';
+import { U } from './gfx.js';
+
+const HDR = 2.8; // во сколько раз вечерние огни ярче белого при включённой обработке кадра
 
 const PI = Math.PI;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -34,6 +38,7 @@ export class Engine {
     this.scene.add(this.sun, this.sun.target, this.fill, this.hemi);
     this.sunDir = new THREE.Vector3();
     this.night = 0;
+    this.post = new Post(r);
     this.setNight(0);
     this.setQuality('high');
   }
@@ -47,6 +52,9 @@ export class Engine {
     if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     this.sun.shadow.radius = weak ? 1.2 : 2.2;
     this.shadowSkip = q === 'low'; this.renderer.shadowMap.autoUpdate = !this.shadowSkip; this.renderer.shadowMap.needsUpdate = true;
+    // обработка кадра (свечение, цвет) — на средней и высокой графике; на слабой кадр идёт прямо на экран, как раньше
+    this.post.on = this.post.ok && !weak && !this.noPost; this.post.samples = q === 'high' ? 4 : 2; if (!this.post.on) this.post.dispose();
+    U.uHdr.value = this.post.on ? HDR : 1;
     this.resize();
   }
   resize() {
@@ -117,6 +125,10 @@ export class Engine {
   }
   render(scene = this.scene, camera = this.camera) {
     const r = this.renderer, vp = this.viewport;
+    if (this.post.on) {
+      if (this.post.render(scene, camera, vp, this.width, this.height, this.pixelRatio, U.uNight.value, U.uTime.value) !== false) return;
+      U.uHdr.value = 1; if (this.onPostLost) this.onPostLost(); // видеокарта не справилась с буферами — дальше рисуем прямо на экран
+    }
     if (vp) {
       r.setScissorTest(true);
       const y = this.height - vp.y - vp.h;

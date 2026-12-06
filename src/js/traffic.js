@@ -4,7 +4,7 @@ import { nodes, edges, armOffsets, boxHalf, SW, turnPath } from './map.js';
 import { rng, Batch } from './geom.js';
 import { carSolid, TRAFFIC_LOOKS } from './vehicles.js';
 import { carMaterials, DYN } from './car.js';
-import { model, carMat, repaint } from './models.js';
+import { model, carMat, repaint, sigUniforms, lampGlow } from './models.js';
 import { C } from './config.js';
 
 // модели из Tripo и цвета, в которые их красим; порядок — как машины выходят на улицы
@@ -21,8 +21,8 @@ export class Traffic {
     const M = carMaterials();
     // если модели из Tripo загрузились — поток из них (кузов перекрашивается), иначе прежние машины из кода
     this.protos = [];
-    for (const [id, col] of LOOKS) { const m = model(id); if (m) this.protos.push({ model: id, geo: m.geo, mat: carMat(repaint(m.tex, m.meta.paint, col)), len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1 }); }
-    if (this.protos.length < 6) this.protos = TRAFFIC_LOOKS.map(([k, col]) => { const c = carSolid(k, col); return { geo: c.b.build(), mat: M.sharedMat, len: c.S.L1 - c.S.L0, wid: c.S.W, L1: c.S.L1 }; });
+    for (const [id, col] of LOOKS) { const m = model(id); if (m) this.protos.push({ model: id, geo: m.geo, tex: repaint(m.tex, m.meta.paint, col), meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0 }); }
+    if (this.protos.length < 6) this.protos = TRAFFIC_LOOKS.map(([k, col]) => { const c = carSolid(k, col); return { geo: c.b.build(), mat: M.sharedMat, len: c.S.L1 - c.S.L0, wid: c.S.W, L1: c.S.L1, L0: c.S.L0 }; });
     // в кабриолете из Tripo пусто — сажаем двоих, как в прежней машине из кода
     const pb = new Batch();
     for (const [sx, hair, shirt, skin] of [[0.38, 0x4a3024, 0xfff6ea, 0xc98a6a], [-0.38, 0x2a1c1c, 0xff5a8a, 0xe0a888]]) {
@@ -41,11 +41,14 @@ export class Traffic {
       const lane = e.lanes === 2 ? (R() < 0.5 ? 0 : 1) : 0;
       if (this.cars.some(c => c.e === e && c.from === from && c.lane === lane && Math.abs(c.s - s) < 9)) continue;
       const pi = this.cars.length % this.protos.length, P = this.protos[pi];
-      const mesh = new THREE.Mesh(P.geo, P.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = DYN; scene.add(mesh);
+      // у каждой машины свой материал (текстура и программа общие): так у неё свои стоп-сигналы и поворотники
+      const sig = P.tex ? sigUniforms(P.meta) : null;
+      const mesh = new THREE.Mesh(P.geo, P.tex ? carMat(P.tex, {}, null, -1, sig) : P.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = DYN; scene.add(mesh);
+      { const sg = new THREE.PlaneGeometry(P.wid + 1.5, P.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0.035, (P.L0 + P.L1) / 2); const blob = new THREE.Mesh(sg, M.blobMat); blob.renderOrder = 1; mesh.add(blob); if (sig) mesh.add(lampGlow(P.L0, P.L1, P.wid, sig, 0.85)); }
       if (P.model === 'traffic-conv') { const pp = new THREE.Mesh(peopleGeo, M.sharedMat); pp.renderOrder = DYN; mesh.add(pp); }
       const bg = new THREE.PlaneGeometry(5.5, 8); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, P.L1 + 3.8);
       const beam = new THREE.Mesh(bg, M.beamMat); beam.renderOrder = 8; mesh.add(beam);
-      const c = { mesh, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: R.range(0.86, 1.1), honk: 0 };
+      const c = { mesh, sig: sig ? sig.uSig.value : null, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: R.range(0.86, 1.1), honk: 0 };
       this.cars.push(c); this.place(c);
       c.a = Math.atan2(c.fx, c.fz); mesh.rotation.y = c.a;
     }
@@ -62,7 +65,7 @@ export class Traffic {
     for (const c of this.cars) {
       const e = c.e, T = nodes[c.to];
       if (c.bumped > 0) { c.bumped -= dt; c.v = 0; }
-      let vT = (e.type === 'ave' ? 10.5 : 8.6) * c.k;
+      let vT = (e.type === 'ave' ? 10.5 : 8.6) * c.k, turnSide = 0; // turnSide: 1 — готовится повернуть влево, −1 — вправо
       const sStop = e.len - armOffsets(T, e).stop - c.len / 2 - 0.5, sOut = e.len - boxHalf(T, e.dx, e.dz) - SW * 0.5;
       if (c.st === 'edge') {
         // выбрать следующее ребро заранее
@@ -78,8 +81,8 @@ export class Traffic {
           else if (first && L && L.st === 'edge' && L.hold === T && (c.idle || 0) > 12 && (L.idle || 0) > 8) { L.hold = null; T.lock = c; c.hold = T; } // хозяин застрял — забираем
         }
         if (c.hold !== T) { const d = sStop - c.s; vT = Math.min(vT, d > 0 ? Math.sqrt(2 * 3.6 * d) : 0); }
-        if (!straight) { const d = sOut - c.s; vT = Math.min(vT, Math.sqrt(4.6 * 4.6 + 2 * 3 * Math.max(0, d))); }
-      } else vT = Math.min(vT, c.turn.straight ? 8 : 4.6);
+        if (!straight) { const d = sOut - c.s; vT = Math.min(vT, Math.sqrt(4.6 * 4.6 + 2 * 3 * Math.max(0, d))); if (d < 26) turnSide = Math.sign((nd.x - T.x) * c.fz - (nd.z - T.z) * c.fx) || 0; c.turnSide = turnSide; }
+      } else { vT = Math.min(vT, c.turn.straight ? 8 : 4.6); if (!c.turn.straight) turnSide = c.turnSide || 0; }
       // препятствия впереди: другие машины, игрок, пешеходы
       let gap = 99;
       const chk = (ox, oz, ol) => { const rx = ox - c.x, rz = oz - c.z, ah = rx * c.fx + rz * c.fz, sd = Math.abs(rx * c.fz - rz * c.fx); if (ah > 0.5 && ah < 18 && sd < 1.75) gap = Math.min(gap, ah - (c.len + ol) / 2); };
@@ -89,7 +92,9 @@ export class Traffic {
       if (peds && c.v > 0.2 && peds.crossingNear(c.x + c.fx * (c.len / 2 + 3), c.z + c.fz * (c.len / 2 + 3), 3.4)) gap = Math.min(gap, 0.5);
       if (gap < 30) vT = Math.min(vT, gap > 1.6 ? Math.sqrt(2 * 3.4 * (gap - 1.6)) : 0);
       if (c.bumped > 0) vT = 0;
+      const v0 = c.v;
       c.v += Math.max(-7 * dt, Math.min(2.6 * dt, vT - c.v)); if (c.v < 0) c.v = 0;
+      if (c.sig) { const br = c.v < v0 - 0.35 * dt || c.v < 0.25 ? 1 : 0; c.sig.x += (br - c.sig.x) * Math.min(1, dt * 14); c.sig.y = turnSide > 0 ? 1 : 0; c.sig.z = turnSide < 0 ? 1 : 0; }
       // сигналит, если игрок долго мешает
       if (blockedByPlayer && c.v < 0.3) { c.wait += dt; if (c.wait > 3.5 && c.honk <= 0) { this.events.push({ t: 'honk', x: c.x, z: c.z }); c.honk = 5 + R() * 4; } } else c.wait = Math.max(0, c.wait - dt * 2);
       c.honk -= dt; c.idle = c.v < 0.05 ? (c.idle || 0) + dt : 0;

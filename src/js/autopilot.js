@@ -1,7 +1,7 @@
 // Автопилот для проверок: ведёт машину по маршруту заказа, объезжает заторы задним ходом.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export class Autopilot {
-  constructor(car, orders, traffic) { this.car = car; this.orders = orders; this.traffic = traffic; this.rev = 0; this.revSt = 0; this.stuck = 0; this.wait = 0; this.out = { thr: 0, steer: 0, hand: false, abs: null }; }
+  constructor(car, orders, traffic) { this.car = car; this.orders = orders; this.traffic = traffic; this.rev = 0; this.revSt = 0; this.stuck = 0; this.wait = 0; this.tries = 0; this.bias = 0; this.biasT = 0; this.out = { thr: 0, steer: 0, hand: false, abs: null }; }
   input(dt) {
     const car = this.car, o = this.out; o.thr = 0; o.steer = 0; o.hand = false; o.abs = null;
     const r = this.orders.route;
@@ -12,8 +12,10 @@ export class Autopilot {
     let e = Math.atan2(tx - car.x, tz - car.z) - car.a; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
     // кружим на месте и не приближаемся — сдаём назад
     if (this.ord !== this.orders.order || this.st !== this.orders.state) { this.ord = this.orders.order; this.st = this.orders.state; this.bestLen = 1e9; this.noProg = 0; }
-    if (r.len < this.bestLen - 2) { this.bestLen = r.len; this.noProg = 0; } else { this.noProg += dt; if (this.noProg > 9) { this.noProg = 0; this.bestLen = 1e9; this.rev = 1.7; this.revSt = e > 0 ? 1 : -1; } }
+    if (r.len < this.bestLen - 2) { this.bestLen = r.len; this.noProg = 0; if (this.biasT <= 0) this.tries = 0; } else { this.noProg += dt; if (this.noProg > 9) { this.noProg = 0; this.bestLen = 1e9; this.rev = 1.7; this.revSt = e > 0 ? 1 : -1; } }
     if (this.rev > 0) { this.rev -= dt; o.thr = -0.8; o.steer = this.revSt; return o; }
+    // после отъезда назад какое-то время правим в сторону: иначе снова упрёмся в тот же столб
+    if (this.biasT > 0) { this.biasT -= dt; e += this.bias; }
     const ae = Math.abs(e);
     let vmax = Math.min(10.5, 10.5 - Math.min(7.5, ae * 8), Math.max(1.4, Math.sqrt(2 * 3.0 * Math.max(0, r.len - 2.0))));
     if (ae > 1.7) vmax = 3;
@@ -25,7 +27,7 @@ export class Autopilot {
     if (block) { o.thr = car.vf > 0.5 ? -1 : 0; this.wait += dt; if (this.wait > 7) { this.wait = 0; this.rev = 1.2; this.revSt = 0.6; } return o; }
     this.wait = 0;
     o.thr = car.vf < vmax ? 1 : car.vf > vmax + 0.8 ? -1 : 0;
-    if (o.thr > 0 && car.speed < 0.3) { this.stuck += dt; if (this.stuck > 0.9) { this.stuck = 0; this.rev = 1.3; this.revSt = e > 0 ? 1 : -1; } } else this.stuck = 0;
+    if (o.thr > 0 && car.speed < 0.3) { this.stuck += dt; if (this.stuck > 0.9) { this.stuck = 0; const n = this.tries++, side = (e > 0 ? 1 : -1) * (n % 2 ? -1 : 1); this.rev = Math.min(3, 1.3 + 0.4 * n); this.revSt = side; this.bias = -side * Math.min(0.9, 0.45 + 0.15 * n); this.biasT = this.rev + 1.6; } } else this.stuck = 0;
     return o;
   }
 }

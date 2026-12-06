@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { C } from './config.js';
 import { CURB, WATER_Y, CANAL, BRIDGES, Z0, addRect, addCircle, poiById, BW } from './map.js';
-import { rng, shade, mixc, roundRect } from './geom.js';
+import { rng, shade, mixc, roundRect, wetLight } from './geom.js';
 import { building, frameS, frameE, glass, win, door, awning, signQuad, flatRoof, roofStuff, porthole, FF } from './buildings.js';
 import { PROTO, GW, GN, GL, billboard, halo, pool, bougainvillea, crate, lifebuoy, BR, BU } from './props.js';
 import { lampAt, chainPosts } from './street.js';
@@ -14,6 +14,7 @@ export function neonOn(ch, M, def, u, v, h, n = 0.2) {
   for (const [tb, r, dn] of [[ch.nglow, def.glow, -0.03], [ch.neon, def.core, 0]]) {
     tb.setM(M); tb.sprite([u - w / 2, v, n + dn], [u + w / 2, v, n + dn], [u + w / 2, v + h, n + dn], [u - w / 2, v + h, n + dn], r); tb.setM(null);
   }
+  { const e = M.elements, y = v + h / 2; wetLight(e[0] * u + e[4] * y + e[8] * n + e[12], e[1] * u + e[5] * y + e[9] * n + e[13], e[2] * u + e[6] * y + e[10] * n + e[14], Math.min(4, w * 0.5), neonHex(def)); }
   return w;
 }
 export const ART = {};
@@ -24,7 +25,10 @@ export function neonBB(ch, def, x, y, z, h, back = true) {
     tb.sprite([bx - r[0] * w + u[0] * y0, y + u[1] * y0, bz - r[2] * w + u[2] * y0], [bx + r[0] * w + u[0] * y0, y + u[1] * y0, bz + r[2] * w + u[2] * y0], [bx + r[0] * w + u[0] * y1, y + u[1] * y1, bz + r[2] * w + u[2] * y1], [bx - r[0] * w + u[0] * y1, y + u[1] * y1, bz - r[2] * w + u[2] * y1], ART.panel);
   }
   billboard(ch.nglow, def.glow, x, y, z, h); billboard(ch.neon, def.core, x, y, z, h);
+  wetLight(x, y + h * 0.5, z, Math.min(4, h * def.asp * 0.4), neonHex(def));
 }
+// цвет отражения вывески: её собственный цвет, приглушённый
+function neonHex(def) { const c = parseInt(String(def.color || '#ff5fa2').slice(1), 16) || 0xff5fa2; return ((c >> 16 & 255) * 0.6 << 16) | ((c >> 8 & 255) * 0.6 << 8) | ((c & 255) * 0.6 | 0); }
 export function letters(atlas, text, o = {}) { return atlas.board(text, { px: 84, ls: 4, fg: '#fff3dc', stroke: '#4a2238', sw: 9, padX: 14, padY: 6, ...o }); }
 function stripes3(b, uc, Wd, top, cA, cB, n = 0.04) { for (let i = 0; i < 3; i++) b.box(uc, top - 0.3 - i * 0.3, n, Wd, 0.2, 0.06, i === 1 ? cB : cA, { f: FF }); }
 // стойка с канатом (красная дорожка)

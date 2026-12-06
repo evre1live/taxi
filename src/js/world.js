@@ -14,6 +14,7 @@ export class World {
     this.nightMats = [];
     this.stats = { tris: 0, meshes: 0 };
     this.statics = [];   // неподвижные люди (сидят, стоят, лежат)
+    this.wetK = 0.42;     // сила отражений огней в асфальте (вечером; в дождь будет больше)
     this.boats = [];
   }
   person(x, z, a, o = {}) { this.statics.push({ x, z, a, y: o.y, pose: o.pose || 'stand', ...o }); }
@@ -22,7 +23,7 @@ export class World {
     const k = this.key(x, z);
     let c = this.chunks.get(k);
     if (!c) {
-      c = { k, main: new Batch(), road: new TBatch(), tile: new TBatch(), pave: new TBatch(), grain: new TBatch(), grass: new TBatch(), roof: new TBatch(), wood: new TBatch(), sign: new TBatch(), decal: new TBatch(), neon: new TBatch(), nglow: new TBatch(), halo: new TBatch() };
+      c = { k, main: new Batch(), road: new TBatch(), tile: new TBatch(), pave: new TBatch(), grain: new TBatch(), grass: new TBatch(), roof: new TBatch(), wood: new TBatch(), sign: new TBatch(), decal: new TBatch(), neon: new TBatch(), nglow: new TBatch(), halo: new TBatch(), wet: new TBatch() };
       this.chunks.set(k, c);
     }
     return c;
@@ -37,6 +38,8 @@ export class World {
       neon: new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, vertexColors: true }),
       nglow: new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true }),
       halo: new THREE.MeshBasicMaterial({ map: TEX.glow, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true }),
+      // отражения огней в вечернем асфальте и в воде
+      wet: new THREE.MeshBasicMaterial({ map: TEX.streak, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true, color: 0x000000 }),
     };
     return this.mats;
   }
@@ -45,7 +48,7 @@ export class World {
     const M = this.mats || this.makeMaterials();
     const cfg = {
       main: { cast: true, recv: true, depth: true }, road: { recv: true }, tile: { recv: true }, pave: { recv: true }, grain: { recv: true }, grass: { recv: true }, wood: { recv: true, cast: true },
-      roof: { cast: true, recv: true }, sign: { recv: true }, decal: { recv: true, order: 2 }, neon: { order: 5 }, nglow: { order: 6 }, halo: { order: 7 },
+      roof: { cast: true, recv: true }, sign: { recv: true }, decal: { recv: true, order: 2 }, wet: { order: 3 }, neon: { order: 5 }, nglow: { order: 6 }, halo: { order: 7 },
     };
     for (const c of this.chunks.values()) {
       for (const name of Object.keys(cfg)) {
@@ -67,9 +70,11 @@ export class World {
   setNight(n) {
     if (!this.mats) return;
     const M = this.mats;
-    M.neon.color.setScalar(0.82 + 0.18 * n);
-    M.nglow.color.setScalar(0.12 + 0.5 * n);
-    M.halo.color.setScalar(Math.max(0, n * 1.1 - 0.1));
+    const hdr = U.uHdr.value, hk = 1 + (hdr - 1) * n, real = hdr > 1; // с обработкой кадра неон ярче белого и светится сам, рисованные ореолы приглушаются
+    M.neon.color.setScalar((0.82 + 0.18 * n) * hk);
+    M.nglow.color.setScalar((0.12 + 0.5 * n) * (real ? 0.5 : 1));
+    M.halo.color.setScalar(Math.max(0, n * 1.1 - 0.1) * (real ? 0.8 : 1));
+    M.wet.color.setScalar(Math.max(0, n - 0.3) / 0.7 * this.wetK * (real ? 1 : 0.38)); // без обработки кадра сложение цветов грубее — отражения слабее
     U.uNight.value = n;
   }
 }

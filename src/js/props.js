@@ -1,5 +1,5 @@
 // Мелкие объекты города: пальмы, фонари, горшки, зонты, скамейки и прочее.
-import { Batch, mixc, shade, rng } from './geom.js';
+import { Batch, mixc, shade, rng, wetLight } from './geom.js';
 import { C, CAM, CR } from './config.js';
 import { CURB } from './map.js';
 
@@ -13,6 +13,7 @@ export const BR = [CR.x, 0, CR.z], BU = [-sy * sp, cp, -cy * sp];
 // ореол (смотрит в камеру)
 export function halo(tb, x, y, z, size, col) {
   const s = size / 2, r = BR, u = BU;
+  wetLight(x, y, z, Math.max(0.9, Math.min(3, size * 0.4)), col);
   tb.quad([x - r[0] * s - u[0] * s, y - u[1] * s, z - r[2] * s - u[2] * s], [x + r[0] * s - u[0] * s, y - u[1] * s, z + r[2] * s - u[2] * s],
     [x + r[0] * s + u[0] * s, y + u[1] * s, z + r[2] * s + u[2] * s], [x - r[0] * s + u[0] * s, y + u[1] * s, z - r[2] * s + u[2] * s], [0, 0], [1, 0], [1, 1], [0, 1], col);
 }
