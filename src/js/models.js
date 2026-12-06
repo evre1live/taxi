@@ -105,6 +105,47 @@ export function propMat(map, opts = {}) {
   return m;
 }
 const SIG0 = { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.Vector3(-9, 9, 1.2) } };
+// Места в салоне модели: подушки сидений измерены по самой модели (tools/cars.py, seats3d). → [{x, z, cy, k}] — 0 водитель (левый руль),
+// 1 рядом с ним, 2 и 3 — сзади справа и слева, 4 и 5 — третий ряд; cy — высота подушки, k — во сколько раз уменьшить человека,
+// чтобы голова была под потолком (у людей пропорции игрушечные, у машин — настоящие)
+export function carSeats(meta) {
+  const rows = meta.seats3d, g = meta.glass; if (!rows || !rows.length || !g) return null;
+  const sx = 0.37 * meta.W / 1.78, out = [], n = meta.kind === 'van' && meta.group === 'taxi' ? 3 : Math.min(2, rows.length);
+  for (let r = 0; r < n; r++) { const [z, cy] = rows[r], k = Math.min(0.8, Math.max(0.55, (g.y[1] - cy - 0.1) / 1.03)); out.push({ x: sx, z, cy, k }, { x: -sx, z, cy, k }); }
+  if (out.length > 3) { const t = out[2]; out[2] = out[3]; out[3] = t; } // сзади сначала правое место — оно ближе к тротуару
+  return out;
+}
+// Стёкла машины. У моделей Tripo окна — пустые проёмы, а салон настоящий; стеклом служит оболочка кабины (tools/cars.py), утопленная
+// внутрь: за стойками и крышей её не видно, в проёмах она темнит салон и отражает небо. cut — те же данные о дверях, что у кузова:
+// пока дверь открыта, стекла в её проёме нет.
+export function glassMat(cut = null) {
+  const m = new THREE.MeshLambertMaterial({ color: 0x0a2a30, transparent: true, depthWrite: false });
+  m.defines = {}; if (cut) m.defines.CAR_CUT = '';
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = U.uNight; if (cut) Object.assign(sh.uniforms, cut);
+    // оболочка идёт по прямой от пояса к крыше, а стойки чуть утоплены — стекло отодвигается от камеры на 7 см вдоль взгляда
+    // (у прямоугольной камеры место на экране от этого не меняется): стойки и рамки дверей остаются поверх стекла
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLoc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vLoc = position;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.z -= 0.07; gl_Position = projectionMatrix * mvPosition;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uNight; varying vec3 vLoc;
+#ifdef CAR_CUT
+uniform vec3 uBoxMin[3]; uniform vec3 uBoxMax[3]; uniform vec3 uBoxOn;
+#endif`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+#ifdef CAR_CUT
+  if ((uBoxOn.x > 0.5 && all(greaterThanEqual(vLoc, uBoxMin[0] - 0.05)) && all(lessThanEqual(vLoc, uBoxMax[0] + 0.05))) || (uBoxOn.y > 0.5 && all(greaterThanEqual(vLoc, uBoxMin[1] - 0.05)) && all(lessThanEqual(vLoc, uBoxMax[1] + 0.05)))) discard;
+#endif`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { // под скользящим углом в стекле отражается небо; вечером стекло темнее
+    float fr = pow(1.0 - abs(normal.z), 1.5), sk = 1.0 - 0.82 * uNight;
+    totalEmissiveRadiance += vec3(0.46, 0.66, 0.72) * (0.1 + fr * 0.6) * sk;
+    diffuseColor.a = clamp(0.4 + 0.45 * fr + 0.12 * uNight, 0.0, 0.92); }`);
+  };
+  m.customProgramCacheKey = () => 'carGlass' + (cut ? 'cut' : '');
+  return m;
+}
 // огни одной машины: свои значения у каждой
 export function sigUniforms(meta) { return { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.Vector3(meta.L0 + 0.75, meta.L1 - 0.75, 1.18) } }; }
 // вспышки огней над фонарями: стоп-сигналы (красные, сзади) и поворотники (янтарные, по углам) — чтобы читались сверху и днём
@@ -140,8 +181,10 @@ export function loadModel(id) {
   if (!cache.has(id)) cache.set(id, (async () => {
     try {
       const prop = MODELS[id].kind === 'prop';
-      const [buf, tex] = await Promise.all([fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }).then(unpack), loadTex(BASE + id + (prop && TEXQ.small && MODELS[id].webpS ? '.s.webp' : '.webp'))]);
+      let glass = null;
+      const [buf, tex] = await Promise.all([fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }).then(j => { glass = j.glass || null; return unpack(j); }), loadTex(BASE + id + (prop && TEXQ.small && MODELS[id].webpS ? '.s.webp' : '.webp'))]);
       const m = { id, meta: MODELS[id], geo: parseMesh(buf), tex };
+      if (glass) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(glass.p, 3)); g.setIndex(glass.i); g.computeVertexNormals(); m.glassGeo = g; }
       m.mat = prop ? propMat(tex) : carMat(tex);
       done.set(id, m);
       return m;

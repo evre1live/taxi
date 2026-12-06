@@ -106,6 +106,8 @@ async function boot() {
   await Promise.race([firstModels, new Promise(r => setTimeout(r, 9000))]); // медленная сеть — едем на машинах из кода
   const car = new PlayerCar(engine.scene); car.setModel(S.car, S.up[S.car]);
   const traffic = new Traffic(engine.scene, 17);
+  // люди в машинах: таксист за рулём своей машины и водители потока
+  car.driver = people.addRider(car, 0, { seed: 31337, top: 0xfff6ea, bottom: 0x3a4a6a, hair: 0x2a1c1c, skin: 0xd09a74 }); traffic.addRiders(people);
   peds.carNear = (x, z) => traffic.near(x, z, 11) || (car.speed > 1.5 && Math.hypot(car.x - x, car.z - z) < 12);
   const dfx = new DriveFx(engine.scene);
   const fx = new RouteFx(engine.scene), boats = new Boats(engine.scene, water), mini = new Minimap(ui.el('minimap'));

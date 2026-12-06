@@ -148,6 +148,14 @@ await ev(`d.S.set.quality = 'min'; d.H.setting('quality', 'min');`); await frame
 ok('на самой слабой графике люди — фигурки из частей', await ev(`const P = d.people; return P.m.torso.visible && P.types[0].mesh.count === 0 && P.shown === 0`));
 await ev(`d.S.set.quality = 'high'; d.H.setting('quality', 'high');`); await frames(page, 3);
 ok('на высокой графике модели возвращаются', await ev(`const P = d.people; return !P.m.torso.visible && P.types[0].mesh.count > 0`));
+// 7в. стёкла и люди в машинах: таксист за рулём, водители в потоке, пассажиры после посадки сидят в салоне
+ok('у такси стёкла и места в салоне', await ev(`const c = d.car, g = c.bodyG.children.find(m => m.material && m.material.customProgramCacheKey && String(m.material.customProgramCacheKey()).startsWith('carGlass')); return !!g && g.material.transparent && !g.material.depthWrite && c.seats.length >= 4 && c.seat(0).x > 0.2 && c.seat(0).k > 0.5 && c.seat(0).k <= 0.8`));
+ok('таксист за рулём, в потоке — водители', await ev(`const P = d.people; return P.riders.includes(d.car.driver) && d.car.driver.i === 0 && d.traffic.cars.filter(c => c.riders && c.riders.length && c.seats).length >= 12 && d.traffic.cars.filter(c => c.conv).every(c => c.riders.length === 2 && !c.boxPeople.visible)`));
+const shown0 = await ev(`d.tp('rio'); d.sim(0.2); return 0`); await frames(page, 3);
+const shownA = await ev(`return d.people.shown`);
+await ev(`d.ride('rio', 'market', 2, false); d.sim(0.2);`); await frames(page, 3);
+ok('пассажиры после посадки сидят в салоне', await ev(`const o = d.orders; return o.state === 'ride' && o.pax.length === 2 && o.pax.every(p => p.inCar && !p.vis && p.ride && p.ride.host === d.car && d.car.seat(p.ride.i)) && o.pax[0].ride.i === 2 && o.pax[1].ride.i === 3`) && (await ev(`return d.people.shown`)) >= shownA + 2, 'в кадре было ' + shownA + ', стало ' + await ev(`return d.people.shown`));
+await ev(`d.orders.cancel(); d.sim(0.2);`); await frames(page, 2); void shown0;
 // 8. сохранение переживает перезагрузку
 // сторож тишины: плеер «играет», но звука нет — игра сама уходит на музыку из кода
 await ev(`const s = d.sound; s.mprobe.getFloatTimeDomainData = (b) => b.fill(0); s.scene = null; s.setScene('menu');`);
@@ -200,6 +208,7 @@ ok('без моделей: игра запускается на машинах �
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 30000 }).catch(() => {});
 ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 17 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
 ok('без моделей: люди — фигурки из частей', await ev(`const P = d.people; return !P.folk && P.types.length === 0 && P.m.torso.visible`));
+ok('без моделей: в машинах никого, игра идёт', await ev(`return d.car.seats === null && d.car.seat(0) === null && d.traffic.cars.every(c => !c.seats)`));
 await page.click('#m-play'); await frames(page, 2); await page.click('[data-a="helpok"]'); await frames(page, 2);
 await page.keyboard.down('KeyW'); await ev(`d.sim(1.5)`); await page.keyboard.up('KeyW');
 await frames(page, 2);

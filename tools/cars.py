@@ -152,6 +152,113 @@ def raster(pos_map, hit, uv3, p3):
     hit[y0:y1 + 1, x0:x1 + 1][inside] = True
 
 
+def glass_band(P, N, UV, IDX, img, hoodY, H, L0, L1, opts):
+    """Где у машины стёкла: полоса по высоте и по длине, в которой тёмные точки текстуры — это окна (стекло в текстуре
+    тёмное, кузов и стойки — в цвет краски). Низ полосы — чуть выше капота, верх — где на бортах кончается тёмное (крыша).
+    → {y: [низ, верх], z: [зад, перёд], lum: порог яркости}. Поправки в art/models.json: "glass": {"y": […], "z": […], "lum": 0.3, "up": 0.03}."""
+    T = 256
+    rgb = np.asarray(img.convert('RGB').resize((T, T), Image.LANCZOS)).astype(np.float32) / 255
+    lum = 0.3 * rgb[:, :, 0] + 0.59 * rgb[:, :, 1] + 0.11 * rgb[:, :, 2]
+    pm = np.zeros((T, T, 3), np.float32); nm = np.zeros((T, T, 3), np.float32); hit = np.zeros((T, T), bool)
+    fn = np.cross(P[IDX[:, 1]] - P[IDX[:, 0]], P[IDX[:, 2]] - P[IDX[:, 0]]); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+    for i, tri in enumerate(IDX):
+        if P[tri, 1].max() < hoodY - 0.25: continue
+        h0 = hit.copy(); raster(pm, hit, UV[tri] % 1.0 * T, P[tri]); nm[hit & ~h0] = fn[i]
+    lim = float(opts.get('lum', 0.3))
+    side = hit & (nm[:, :, 1] < 0.86) & (nm[:, :, 1] > -0.3)   # борта, лобовое и заднее стекло; крыша и днище не в счёт
+    dark = side & (lum < lim)
+    y0 = hoodY + float(opts.get('up', 0.03))
+    ys = np.arange(y0, H, 0.02); y1 = y0
+    miss = 0
+    for y in ys:
+        q = side & (pm[:, :, 1] >= y) & (pm[:, :, 1] < y + 0.02)
+        if q.sum() > 12 and dark[q].mean() > 0.12: y1 = float(y + 0.02); miss = 0
+        else:
+            miss += 1
+            if miss > 4: break
+    if 'y' in opts: y0, y1 = opts['y']
+    if y1 - y0 < 0.15: return None
+    g = dark & (pm[:, :, 1] >= y0 + 0.04) & (pm[:, :, 1] <= y1)
+    if g.sum() < 30: return None
+    z0, z1 = float(np.percentile(pm[g][:, 2], 0.5) - 0.03), float(np.percentile(pm[g][:, 2], 99.5) + 0.03)
+    if 'z' in opts: z0, z1 = opts['z']
+    return {'y': [round(y0, 3), round(y1, 3)], 'z': [round(z0, 3), round(z1, 3)], 'lum': lim}
+
+
+def glass_shell(P, gb, W, opts):
+    """Стёкла: у моделей Tripo окна — проёмы, стекла в них нет. Стеклом служит выпуклая оболочка кабины выше пояса, утопленная
+    на пару сантиметров: там, где кузов (стойки, крыша), её не видно за ним, а в проёмах она и есть стекло.
+    → (точки n×3, треугольники m×3) или None."""
+    from scipy.spatial import ConvexHull
+    y0, y1 = gb['y']; z0, z1 = gb['z']
+    q = (P[:, 1] >= y0) & (P[:, 1] <= y1 + float(opts.get('top', 0.03))) & (np.abs(P[:, 0]) <= W / 2 + 0.005) & (P[:, 2] >= z0 - 0.02) & (P[:, 2] <= z1 + 0.02)
+    pts = P[q]
+    if len(pts) < 20: return None
+    pts = np.unique(np.round(pts / 0.03) * 0.03, axis=0)   # грубая сетка: оболочка из сотни граней, а не из тысяч
+    pts[:, 0] = np.clip(pts[:, 0], -W / 2, W / 2); pts[:, 1] = np.clip(pts[:, 1], y0, None)
+    pts = np.concatenate([pts, pts * [-1, 1, 1]])            # машина симметрична — и стёкла тоже
+    hull = ConvexHull(pts)
+    V = pts[hull.vertices]; remap = {v: i for i, v in enumerate(hull.vertices)}
+    tris = []; cen = V.mean(0); vn = np.zeros_like(V)
+    for simp, eq in zip(hull.simplices, hull.equations):
+        n = eq[:3]
+        a, b, c = [remap[i] for i in simp]
+        if np.dot(np.cross(V[b] - V[a], V[c] - V[a]), n) < 0: b, c = c, b
+        for k in (a, b, c): vn[k] += n
+        if n[1] < -0.5 or n[1] > 0.93: continue              # дно и потолок оболочки не нужны
+        tris.append([a, b, c])
+    # внутрь: каждая точка — по своей нормали, только по горизонтали
+    vn[:, 1] = 0; ln = np.linalg.norm(vn, axis=1, keepdims=True); vn = np.where(ln > 1e-6, vn / np.maximum(ln, 1e-6), 0)
+    V = V - vn * float(opts.get('inset', 0.022))
+    tris = np.array(tris); used = np.unique(tris); V = V[used]; tris = np.searchsorted(used, tris)
+    return V, tris
+
+
+def cabin_height(P, IDX, belt, L0, L1, W, step=0.025):
+    """Салон сверху: для каждой клетки (x, z) — высота самой верхней поверхности ниже пояса (сиденья, пол, панель)."""
+    nx, nz = int(W / step) + 1, int((L1 - L0) / step) + 1
+    hm = np.full((nz, nx), -1.0, np.float32)
+    x0 = -W / 2
+    tri = P[IDX]; keep = tri[:, :, 1].min(1) < belt
+    for a, b, c in tri[keep]:
+        e1, e2 = b - a, c - a
+        n = max(2, int(max(np.abs(e1[[0, 2]]).max(), np.abs(e2[[0, 2]]).max()) / (step * 0.6)) + 1)
+        u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n)); q = (u + v) <= 1.0
+        pts = a + u[q][:, None] * e1 + v[q][:, None] * e2
+        pts = pts[pts[:, 1] <= belt]
+        if not len(pts): continue
+        ix = np.clip(((pts[:, 0] - x0) / step).astype(int), 0, nx - 1); iz = np.clip(((pts[:, 2] - L0) / step).astype(int), 0, nz - 1)
+        np.maximum.at(hm, (iz, ix), pts[:, 1])
+    return hm, x0, step
+
+
+def seats_of(P, IDX, belt, roof, L0, L1, W, hood_z0, show=False):
+    """Сиденья в салоне модели: подушки — ровные площадки высотой между полом и поясом. → ряды [[z подушки, высота], …] от переднего,
+    x водителя (левый руль: +X) и место руля."""
+    hm, x0, st = cabin_height(P, IDX, belt, L0, L1, W)
+    rows = []
+    prof = {}
+    for sx in (0.36, -0.36):
+        ix = int((sx - x0) / st); col = hm[:, max(0, ix - 3): ix + 4]
+        h = np.where(col > 0, col, np.nan); h = np.nanmedian(h, axis=1)  # высота вдоль машины на этой полосе
+        prof[sx] = h
+    h = np.nanmean(np.stack([prof[0.36], prof[-0.36]]), 0)
+    zs = L0 + (np.arange(len(h)) + 0.5) * st
+    if show: print('   салон (высота вдоль машины, от носа к хвосту, шаг 5 см, дм):', ' '.join('--' if not np.isfinite(v) else '%02d' % int(round(v * 10)) for v in h[::-1][::2]))
+    # подушка: участок длиной от 25 см, где высота почти не меняется и лежит ниже пояса на 25–60 см
+    lo, hi = belt - 0.52, belt - 0.2
+    i = len(h) - 1; zmax = hood_z0 + 0.1
+    while i > 0:
+        if np.isfinite(h[i]) and lo < h[i] < hi and zs[i] < zmax:
+            j = i
+            while j > 0 and np.isfinite(h[j - 1]) and abs(h[j - 1] - h[i]) < 0.06: j -= 1
+            hh = float(np.nanmedian(h[j:i + 1]))
+            if (i - j) * st >= 0.25 and (not rows or abs(hh - rows[0][1]) < 0.13):
+                rows.append([round(float(zs[(i + j) // 2]), 3), round(hh, 3)]); i = j - int(0.35 / st); continue
+        i -= 1
+    return rows[:3], prof
+
+
 def paint_of(rgb):
     """Главный насыщенный цвет текстуры — краска кузова: [тон в градусах, насыщенность, яркость]."""
     a = rgb.reshape(-1, 3).astype(np.float32) / 255
@@ -259,7 +366,7 @@ def build(m, spec):
     buf += b'\0' * (-len(buf) % 4)
     buf += idx.astype('<u4' if wide else '<u2').tobytes()
     # сетка едет в JSON (двоичные данные в base64): такие файлы раздаёт любой хостинг, включая страницу-артефакт
-    json.dump({'format': 'TXC1', 'bytes': len(buf), 'data': base64.b64encode(bytes(buf)).decode('ascii')}, open(os.path.join(OUT, mid + '.mesh.json'), 'w'))
+    mesh_out = {'format': 'TXC1', 'bytes': len(buf), 'data': base64.b64encode(bytes(buf)).decode('ascii')}
     old = os.path.join(OUT, mid + '.bin')
     if os.path.exists(old): os.remove(old)
     tb = os.path.getsize(os.path.join(OUT, mid + '.webp'))
@@ -268,9 +375,23 @@ def build(m, spec):
             'L0': round(float(P[:, 2].min()), 3), 'L1': round(float(P[:, 2].max()), 3), 'W': round(Wm * fit, 3), 'H': round(H, 3),
             'wheels': wheels, 'wr': wr, 'hood': {'y': round(hoodY, 3), 'z0': round(zf, 3), 'z1': round(L1 - 0.14, 3)}}
     if m['group'] == 'traffic': meta['paint'] = paint_of(rgb); print('  краска:', meta['paint'])
+    glass3d = None
+    gb = glass_band(P, N, UV, IDX, img, hoodY, H, L0, L1, m.get('glass', {})) if m.get('glass', {}) is not False else None
+    if gb:
+        rows, _ = seats_of(P, IDX, gb['y'][0], gb['y'][1], L0, L1, Wm * fit, zf, show='--cabin' in sys.argv)
+        print('  сиденья (z, высота подушки):', rows)
+        if rows: meta['seats3d'] = rows
+        gs = glass_shell(P, gb, Wm * fit, m.get('glass', {}))
+        if gs:
+            gb['tris'] = int(len(gs[1])); glass3d = {'p': [round(float(v), 3) for v in gs[0].reshape(-1)], 'i': [int(v) for v in gs[1].reshape(-1)]}
+            print(f"  стёкла-оболочка: {len(gs[0])} точек, {len(gs[1])} треугольников")
+    if gb: meta['glass'] = gb; print('  стёкла:', gb)
+    else: print('  стёкла: не найдены')
     for k2 in ('car', 'name', 'seats', 'sign', 'parts'):
         if k2 in m: meta[k2] = m[k2]
     if rules: meta['glow'] = True
+    if glass3d: mesh_out['glass'] = glass3d
+    json.dump(mesh_out, open(os.path.join(OUT, mid + '.mesh.json'), 'w'))
     return meta
 
 

@@ -39,7 +39,7 @@ export class Orders {
     for (let i = 0; i < o.n; i++) {
       const k = i - (o.n - 1) / 2;
       const p = this.people.add({ x: o.from.wait.x + ax * k * 0.75 + st.nx * (i % 2) * 0.5, z: o.from.wait.z + az * k * 0.75 + st.nz * (i % 2) * 0.5, y: CURB, a: Math.atan2(-st.nx, -st.nz), seed: this.R.int(1, 1e9), bag: i === 0 && o.lug ? 'suitcase' : (this.R() < 0.2 ? 'tote' : null) });
-      if (p) { p.jobs = []; p.wave = 0; this.pax.push(p); }
+      if (p) { p.jobs = []; p.wave = 0; p.ride = { host: this.car, i: [2, 3, 1, 4, 5][this.pax.length] }; this.pax.push(p); } // в машине пассажиры сидят сзади, третий — рядом с водителем
     }
     this.routeT = 0; this.set('toPickup'); this.h.sfx && this.h.sfx('accept');
   }

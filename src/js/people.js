@@ -43,6 +43,7 @@ export class People {
   constructor(scene, max = 200) {
     this.max = max; this.list = []; this.free = [];
     this.scene = scene; this.types = []; this.folk = false; this.folkOk = true; this.folkShadow = true; this.shown = 0;
+    this.riders = []; this.clock = 0; // люди в машинах: водители и пассажиры
     for (let i = max - 1; i >= 0; i--) this.free.push(i);
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     const mk = (geo, n, cast) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = n; m.castShadow = !!cast; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 2; for (let i = 0; i < n; i++) m.setMatrixAt(i, ZERO); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, _c.set(0xffffff)); scene.add(m); return m; };
@@ -84,7 +85,7 @@ export class People {
   }
   // обновить матрицы: неподвижные — один раз, остальные — каждый кадр
   update(dt) {
-    const M = this.m; let any = false;
+    const M = this.m; let any = false; this.clock += dt;
     const folk = this.folk && this.folkOk;
     this.bodies(!folk);
     for (const p of this.list) {
@@ -153,13 +154,43 @@ export class People {
       const r2 = r * r;
       for (const p of this.list) {
         const dx = p.x - cx, dz = p.z - cz;
+        if (p.inCar && p.ride) { if (this.poseRider(p.ride.host, p.ride.i, p.look, p.idx, cx, cz, r2)) shown++; }
         if (!p.vis || !p.an || !p.an.cur || dx * dx + dz * dz > r2 || !this.poseFolk(p)) { if (p.accOn) { p.accOn = false; for (const k of ACC) M[k].setMatrixAt(p.idx, ZERO); acc = true; } continue; }
         shown++; if (p.look.hat || p.look.bag || p.look.glasses) { p.accOn = true; acc = true; }
       }
+      // люди в машинах: водители потока и своей машины
+      for (const rd of this.riders) if (rd.on && this.poseRider(rd.host, rd.i, rd.look, rd.ph, cx, cz, r2)) shown++;
     }
     for (const t of this.types) t.end();
     if (acc) for (const k of ACC) M[k].instanceMatrix.needsUpdate = true;
     this.shown = shown;
+  }
+  // ---------- люди в машинах ----------
+  // host — машина: host.seat(i) → {x, z, cy, k} (место в осях кузова) и host.seatObj() → её кузов (Object3D)
+  addRider(host, i, o = {}) { const R = rng((o.seed || 4242 + this.riders.length * 31) >>> 0), rd = { host, i, look: o.look || randomLook(R, { ...o, hat: null, bag: null, glasses: false }), on: true, ph: R() * 20 }; this.riders.push(rd); return rd; }
+  removeRider(rd) { const i = this.riders.indexOf(rd); if (i >= 0) this.riders.splice(i, 1); }
+  // человек сидит в салоне: клип «сидит», таз — на подушке сиденья; водитель (место 0) держит руль
+  poseRider(host, i, look, ph, cx, cz, r2) {
+    const S = host.seat(i), CL = clips.list; if (!S || !CL.sit || !this.types.length) return false;
+    const ob = host.seatObj(); ob.updateWorldMatrix(true, false);
+    const e = ob.matrixWorld.elements, dx = e[12] - cx, dz = e[14] - cz; if (dx * dx + dz * dz > r2) return false;
+    const T = this.types[(look.h * 1000 | 0) % this.types.length];
+    sampleClip(CL.sit, (this.clock + ph) * 0.6, _q1, _h1);
+    if (i === 0) {
+      // руки вперёд, к рулю; чуть покачиваются. Поворот вокруг оси «вправо-влево»: рука висит — 0, вперёд — −90°
+      const sw = Math.sin((this.clock + ph) * 1.7) * 0.05, up = -1.02, fore = -1.72;
+      for (const [A, E, Hn, sg] of [[KI.aL, KI.eL, KI.hL, 1], [KI.aR, KI.eR, KI.hR, -1]]) {
+        const a1 = up + sw * sg, a2 = fore - sw * sg;
+        _q1[A * 4] = Math.sin(a1 / 2); _q1[A * 4 + 1] = 0; _q1[A * 4 + 2] = 0; _q1[A * 4 + 3] = Math.cos(a1 / 2);
+        for (const J of [E, Hn]) { _q1[J * 4] = Math.sin(a2 / 2); _q1[J * 4 + 1] = 0; _q1[J * 4 + 2] = 0; _q1[J * 4 + 3] = Math.cos(a2 / 2); }
+      }
+    }
+    const sc = T.h * S.k;
+    // где окажется таз при этой позе (в осях человека) — и сдвиг, чтобы он лёг на подушку
+    const py = (T.rp[T.hips * 3 + 1] + _h1[1] * T.hipY) * sc, pz = (T.rp[T.hips * 3 + 2] + _h1[2] * T.hipY) * sc;
+    _m.compose(_p.set(S.x, S.cy + 0.1 * S.k - py, S.z - 0.06 - pz), _q.identity(), _s.set(sc, sc, sc)).premultiply(ob.matrixWorld);
+    _tint[0] = look.top; _tint[1] = look.bottom; _tint[2] = look.skin; _tint[3] = look.hair;
+    return T.put(_q1, _h1, _m, _tint) >= 0;
   }
   poseFolk(p) {
     const T = this.typeOf(p), a = p.an, L = p.look, CL = clips.list;

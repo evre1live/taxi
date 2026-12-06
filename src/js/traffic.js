@@ -4,7 +4,7 @@ import { nodes, edges, armOffsets, boxHalf, SW, turnPath } from './map.js';
 import { rng, Batch } from './geom.js';
 import { carSolid, TRAFFIC_LOOKS } from './vehicles.js';
 import { carMaterials, DYN } from './car.js';
-import { model, carMat, repaint, sigUniforms, lampGlow } from './models.js';
+import { model, carMat, repaint, sigUniforms, lampGlow, glassMat, carSeats } from './models.js';
 import { C } from './config.js';
 
 // модели из Tripo и цвета, в которые их красим; порядок — как машины выходят на улицы
@@ -16,12 +16,19 @@ const LOOKS = [
 const other = (e, n) => e.a === n ? e.b : e.a;
 
 export class Traffic {
+  // люди в машинах потока: водитель в каждой, у каждой третьей — ещё и пассажир; в кабриолете двое всегда.
+  // Пока люди — модели, фигурки из коробок в кабриолете не рисуются
+  addRiders(people) {
+    this.people = people;
+    this.cars.forEach((c, i) => { if (!c.seats) return; c.riders = [people.addRider(c, 0, { seed: 7001 + i * 13 })]; if (c.conv || i % 3 === 1) c.riders.push(people.addRider(c, 1, { seed: 9001 + i * 17 })); });
+  }
   constructor(scene, count = 16) {
     this.scene = scene; this.cars = []; this.dyn = []; this.R = rng(555); this.events = [];
     const M = carMaterials();
     // если модели из Tripo загрузились — поток из них (кузов перекрашивается), иначе прежние машины из кода
     this.protos = [];
-    for (const [id, col] of LOOKS) { const m = model(id); if (m) this.protos.push({ model: id, geo: m.geo, tex: repaint(m.tex, m.meta.paint, col), meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0 }); }
+    const GM = glassMat(); // стёкла у всего потока одни
+    for (const [id, col] of LOOKS) { const m = model(id); if (m) this.protos.push({ model: id, geo: m.geo, glass: m.glassGeo, tex: repaint(m.tex, m.meta.paint, col), meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0 }); }
     if (this.protos.length < 6) this.protos = TRAFFIC_LOOKS.map(([k, col]) => { const c = carSolid(k, col); return { geo: c.b.build(), mat: M.sharedMat, len: c.S.L1 - c.S.L0, wid: c.S.W, L1: c.S.L1, L0: c.S.L0 }; });
     // в кабриолете из Tripo пусто — сажаем двоих, как в прежней машине из кода
     const pb = new Batch();
@@ -45,10 +52,12 @@ export class Traffic {
       const sig = P.tex ? sigUniforms(P.meta) : null;
       const mesh = new THREE.Mesh(P.geo, P.tex ? carMat(P.tex, {}, null, -1, sig) : P.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = DYN; scene.add(mesh);
       { const sg = new THREE.PlaneGeometry(P.wid + 1.5, P.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0.035, (P.L0 + P.L1) / 2); const blob = new THREE.Mesh(sg, M.blobMat); blob.renderOrder = 1; mesh.add(blob); if (sig) mesh.add(lampGlow(P.L0, P.L1, P.wid, sig, 0.85)); }
-      if (P.model === 'traffic-conv') { const pp = new THREE.Mesh(peopleGeo, M.sharedMat); pp.renderOrder = DYN; mesh.add(pp); }
+      let boxPeople = null;
+      if (P.model === 'traffic-conv') { const pp = boxPeople = new THREE.Mesh(peopleGeo, M.sharedMat); pp.renderOrder = DYN; mesh.add(pp); }
+      if (P.glass) { const gl = new THREE.Mesh(P.glass, GM); gl.renderOrder = DYN; mesh.add(gl); }
       const bg = new THREE.PlaneGeometry(5.5, 8); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, P.L1 + 3.8);
       const beam = new THREE.Mesh(bg, M.beamMat); beam.renderOrder = 8; mesh.add(beam);
-      const c = { mesh, sig: sig ? sig.uSig.value : null, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: R.range(0.86, 1.1), honk: 0 };
+      const c = { mesh, sig: sig ? sig.uSig.value : null, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: R.range(0.86, 1.1), honk: 0, boxPeople, seats: P.meta ? carSeats(P.meta) : null, seat(i) { return this.seats ? this.seats[i] || null : null; }, seatObj() { return this.mesh; }, conv: P.model === 'traffic-conv' };
       this.cars.push(c); this.place(c);
       c.a = Math.atan2(c.fx, c.fz); mesh.rotation.y = c.a;
     }
@@ -60,6 +69,7 @@ export class Traffic {
     c.x = a.x + dx * c.s - dz * o; c.z = a.z + dz * c.s + dx * o; c.fx = dx; c.fz = dz;
   }
   update(dt, player, peds) {
+    if (this.people) { const folk = this.people.folk && this.people.folkOk; for (const c of this.cars) if (c.boxPeople) c.boxPeople.visible = !(folk && c.riders); }
     const R = this.R;
     this.dyn.length = 0;
     for (const c of this.cars) {

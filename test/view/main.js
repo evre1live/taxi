@@ -1,6 +1,6 @@
 // Просмотр моделей для проверок: шесть видов одной машины или одного здания на одном листе.
 import * as THREE from 'three';
-import { loadModel, repaint, carMat, MODELS } from '../../src/js/models.js';
+import { loadModel, repaint, carMat, MODELS, glassMat } from '../../src/js/models.js';
 import { U } from '../../src/js/gfx.js';
 import { loadFolk, loadClips, clips, sampleClip, blendPose, KEYS } from '../../src/js/folk.js';
 
@@ -90,6 +90,8 @@ window.viewModel = async (id, o = {}) => {
   if (o.paint) mat = carMat(repaint(m.tex, m.meta.paint, o.paint));
   if (o.double) { mat = mat.clone(); mat.side = THREE.DoubleSide; mat.onBeforeCompile = m.mat.onBeforeCompile; }
   const car = new THREE.Mesh(m.geo, mat); car.castShadow = true; car.receiveShadow = true; sc.add(car);
+  // стёкла — оболочка кабины; o.glass === 'mark' — залита зелёным и непрозрачна (видно, где она торчит из кузова)
+  if (o.glass && m.glassGeo) { const gm = new THREE.Mesh(m.glassGeo, o.glass === 'mark' ? new THREE.MeshBasicMaterial({ color: 0x00ff40 }) : glassMat()); gm.renderOrder = 3; car.add(gm); }
   const rings = new THREE.Group(); sc.add(rings);
   for (const w of m.meta.wheels) { const t = new THREE.Mesh(new THREE.TorusGeometry(m.meta.wr, 0.012, 6, 40), new THREE.MeshBasicMaterial({ color: 0x00ff88 })); t.rotation.y = PI / 2; t.position.set(w[0] + Math.sign(w[0]) * 0.16, w[1], w[2]); rings.add(t); }
   const hd = m.meta.hood, hb = new THREE.Mesh(new THREE.BoxGeometry(m.meta.W - 0.3, 0.01, hd.z1 - hd.z0), new THREE.MeshBasicMaterial({ color: 0x00ff88, wireframe: true })); hb.position.set(0, hd.y + 0.05, (hd.z0 + hd.z1) / 2); rings.add(hb);
@@ -127,6 +129,7 @@ window.viewModel = async (id, o = {}) => {
     [() => O(1.6, -20, 0.8, 0), 0, false],            // правый борт
   ];
   const list = o.views || [0, 1, 2, 3, 4, 5];
+  r.clippingPlanes = [...(o.cut ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), o.cut)] : []), ...(o.cutx != null ? [new THREE.Plane(new THREE.Vector3(-1, 0, 0), o.cutx)] : [])];
   list.forEach((vi, i) => {
     const [camF, rot, mark] = views[vi]; car.rotation.y = rot; rings.rotation.y = rot; grid.rotation.y = rot; grid.visible = vi === 5 || vi === 7 || vi === 2 || vi === 8; for (const [gi, g] of grid.children.entries()) g.visible = (vi === 5 && gi < 3) || (vi === 7 && gi >= 3 && gi < 6) || (vi === 2 && gi >= 6 && gi < 9) || (vi === 8 && gi >= 9); rings.visible = mark && !o.clean;
     const x = (i % cols) * W, y = (1 - Math.floor(i / cols)) * H;

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Batch, shade } from './geom.js';
 import { C } from './config.js';
 import { CARS, SPEC, buildCar } from './vehicles.js';
-import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow } from './models.js';
+import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, carSeats } from './models.js';
 import { queryColliders, surfaceR, nodes, CURB } from './map.js';
 import { makeMain, TEX } from './gfx.js';
 
@@ -70,6 +70,7 @@ export class PlayerCar {
     for (const c of [...this.group.children]) if (c !== this.bodyG) { this.group.remove(c); if (c.geometry && c.userData.own) c.geometry.dispose(); }
     const tm = taxiModel(id);
     this.model = tm ? tm.id : null;
+    this.seats = tm ? carSeats(tm.meta) : null; // места в салоне: водитель и пассажиры (люди-модели сидят внутри)
     let S;
     if (tm) {
       // модель из Tripo: кузов одним куском, размеры для физики — прежние
@@ -83,6 +84,8 @@ export class PlayerCar {
       const body = pr ? part(-1) : new THREE.Mesh(tm.geo, carMat(tm.tex, {}, null, -1, sig, dent)); body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN; body.userData.shared = true;
       const xr = new THREE.Mesh(tm.geo, M.xrayMat); xr.renderOrder = DYN - 1; xr.userData.shared = true;
       this.bodyG.add(body, xr, lampGlow(me.L0, me.L1, me.W, sig));
+      // стёкла — оболочка кабины; стекло открытой двери не рисуется
+      if (tm.glassGeo) { const gl = new THREE.Mesh(tm.glassGeo, glassMat(cut)); gl.renderOrder = DYN; gl.userData.shared = true; gl.userData.own = true; this.bodyG.add(gl); }
       this.doors = []; this.lid = null; this.wheels = [];
       if (pr) {
         // двери: 0 — левая по ходу (+X), 1 — правая; петля у передней кромки, у минивэна дверь сдвижная
@@ -300,6 +303,8 @@ export class PlayerCar {
   }
   setNight(n) { if (beamMat) beamMat.color.setScalar(Math.max(0, n * 0.55 - 0.05)); }
   // точка у двери со стороны side (1 — левая по ходу, −1 — правая)
+  seat(i) { return this.seats ? this.seats[i] || null : null; }
+  seatObj() { return this.bodyG; }
   doorPoint(side, out = {}) { const hw = this.wid / 2 + 0.75, fx = Math.sin(this.a), fz = Math.cos(this.a); const dz = this.doorZ; out.x = this.x + fz * side * hw + fx * dz; out.z = this.z - fx * side * hw + fz * dz; return out; }
   trunkPoint(out = {}) { const fx = Math.sin(this.a), fz = Math.cos(this.a), d = this.S.L0 - 0.7; out.x = this.x + fx * d; out.z = this.z + fz * d; return out; }
 }

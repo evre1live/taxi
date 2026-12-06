@@ -8,7 +8,7 @@ import { launch, root } from './lib.mjs';
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : null; };
 const o0 = {};
-const ids0 = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && ['--views', '--paint', '--tag', '--size', '--poses'].includes(args[i - 1])));
+const ids0 = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && ['--views', '--paint', '--tag', '--size', '--poses', '--cut', '--cutx'].includes(args[i - 1])));
 const man = JSON.parse(await readFile(join(root, 'assets/models/manifest.json'), 'utf8'));
 const ids = ids0.length ? ids0 : Object.keys(man.models);
 const js = (await build({ entryPoints: [join(root, 'test/view/main.js')], bundle: true, format: 'iife', write: false, logLevel: 'warning' })).outputFiles[0].text;
@@ -33,6 +33,8 @@ await mkdir(join(root, 'shots/models'), { recursive: true });
 const o = { ...o0, night: args.includes('--night'), double: args.includes('--double'), clean: args.includes('--clean'), grid: args.includes('--grid') };
 if (flag('views')) o.views = flag('views').split(',').map(Number);
 if (flag('paint')) o.paint = parseInt(flag('paint'), 16);
+if (flag('cut')) o.cut = +flag('cut'); if (flag('cutx')) o.cutx = +flag('cutx');
+if (args.includes('--glass')) o.glass = true; if (args.includes('--glassmark')) o.glass = 'mark';
 if (flag('poses')) o.poses = JSON.parse(flag('poses')); // люди: [[клип, секунда, поворот°, лежит], …]
 for (const id of ids) {
   const r = await page.evaluate(([id, o]) => window.viewModel(id, o), [id, o]);
