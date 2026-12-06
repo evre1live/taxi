@@ -1,12 +1,40 @@
-// Просмотр моделей машин для проверок: шесть видов одной машины на одном листе.
+// Просмотр моделей для проверок: шесть видов одной машины или одного здания на одном листе.
 import * as THREE from 'three';
 import { loadModel, repaint, carMat } from '../../src/js/models.js';
 import { U } from '../../src/js/gfx.js';
 
 const PI = Math.PI;
+// здание или предмет: как в игре (вход к нам и от нас), четыре стороны и сверху; клетка на земле — 1 м, красная ось — +X, синяя — +Z (вход)
+async function viewProp(m, o) {
+  const W = o.w || 640, H = o.h || 440, cols = 3;
+  const cv = document.getElementById('c'); cv.width = cols * W; cv.height = 2 * H;
+  const r = window.__r || (window.__r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }));
+  r.setSize(cols * W, 2 * H, false); r.outputColorSpace = THREE.SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.setScissorTest(true);
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(o.night ? 0x241c30 : 0xcfc6c4);
+  const k = o.night ? 0.3 : 1;
+  const hm = new THREE.HemisphereLight(0xffffff, 0xffffff, PI); hm.color.setRGB(0.62 * k, 0.5 * k, 0.56 * k); hm.groundColor.setRGB(0.5 * k, 0.4 * k, 0.38 * k); sc.add(hm);
+  const b = m.meta.box, ext = Math.max(b[2] - b[0], b[3] - b[1], m.meta.H);
+  const d = new THREE.DirectionalLight(0xffffff, PI); d.color.setRGB(0.62 * k, 0.55 * k, 0.45 * k); d.position.set(ext * 0.5, ext * 1.4, ext); d.castShadow = true; d.shadow.mapSize.set(2048, 2048);
+  const s = d.shadow.camera; s.left = -ext; s.right = ext; s.top = ext; s.bottom = -ext; s.near = 1; s.far = ext * 5; d.shadow.bias = -0.0006; d.shadow.normalBias = 0.05; sc.add(d);
+  const gr = new THREE.Mesh(new THREE.PlaneGeometry(ext * 6, ext * 6).rotateX(-PI / 2), new THREE.MeshLambertMaterial({ color: 0xb9aeb0 })); gr.position.y = 0.14; gr.receiveShadow = true; sc.add(gr);
+  const gh = new THREE.GridHelper(Math.ceil(ext) * 2, Math.ceil(ext) * 2, 0x806070, 0xa89aa0); gh.position.y = 0.15; sc.add(gh);
+  const ax = (x, z, col) => { const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.17, 0), new THREE.Vector3(x, 0.17, z)]); sc.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: col }))); };
+  ax(ext, 0, 0xff2020); ax(0, ext, 0x2040ff);
+  U.uNight.value = o.night ? 1 : 0;
+  const mesh = new THREE.Mesh(m.geo, m.mat); mesh.castShadow = true; mesh.receiveShadow = true; sc.add(mesh);
+  const orto = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, ext * 12);
+  const hh = ext * 0.72, ty = m.meta.H * 0.45;
+  const O = (px, py, pz, t = ty, h2 = hh) => { orto.left = -h2 * W / H; orto.right = h2 * W / H; orto.top = h2; orto.bottom = -h2; orto.position.set(px, py, pz); orto.up.set(0, 1, 0); if (Math.abs(px) < 1e-6 && Math.abs(pz) < 1e-6) orto.up.set(0, 0, -1); orto.lookAt(0, t, 0); orto.updateProjectionMatrix(); return orto; };
+  const yaw = 33 * PI / 180, pit = 50 * PI / 180, D = ext * 4, gd = [-Math.sin(yaw) * Math.cos(pit) * D, Math.sin(pit) * D, -Math.cos(yaw) * Math.cos(pit) * D];
+  // в игре камера смотрит вдоль +X/+Z: здание, чей вход смотрит на −Z (остановка южнее), видно фасадом. Поэтому «как в игре» — с поворотом на 180°
+  const views = [[() => O(...gd), PI], [() => O(...gd), PI / 2], [() => O(0, ty, D), 0], [() => O(D, ty, 0), 0], [() => O(0, ty, -D), 0], [() => O(0, D, 0, 0, hh * 0.8), 0]];
+  views.forEach(([camF, rot], i) => { mesh.rotation.y = rot; const x = (i % cols) * W, y = (1 - Math.floor(i / cols)) * H; r.setViewport(x, y, W, H); r.setScissor(x, y, W, H); r.render(sc, camF()); });
+  return 'ok';
+}
 window.viewModel = async (id, o = {}) => {
   const W = o.w || 640, H = o.h || 440, cols = 3;
   const m = await loadModel(id); if (!m) return 'нет модели ' + id;
+  if (m.meta.kind === 'prop') return viewProp(m, o);
   const cv = document.getElementById('c'); cv.width = cols * W; cv.height = 2 * H;
   const r = window.__r || (window.__r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }));
   r.setSize(cols * W, 2 * H, false); r.outputColorSpace = THREE.SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.setScissorTest(true);

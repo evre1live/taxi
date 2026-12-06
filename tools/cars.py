@@ -280,7 +280,7 @@ def main():
     mpath = os.path.join(OUT, 'manifest.json')
     man = json.load(open(mpath, encoding='utf8')) if os.path.exists(mpath) else {'models': {}}
     for m in spec['models']:
-        if want and m['id'] not in want: continue
+        if m['group'] not in ('taxi', 'traffic') or (want and m['id'] not in want): continue  # здания и предметы собирает tools/props.py
         if not os.path.exists(os.path.join(RAW, m['id'] + '.glb')):
             print(f"  {m['id']}: сырого файла нет — пропуск"); continue
         man['models'][m['id']] = build(m, spec)

@@ -10,6 +10,7 @@ export const TRAFFIC_MODELS = []; // модели для потока
 for (const m of Object.values(MODELS)) { if (m.car) TAXI_MODEL[m.car] = m.id; else if (m.group === 'traffic') TRAFFIC_MODELS.push(m.id); }
 const BASE = 'models/';
 const cache = new Map(), done = new Map();
+export const TEXQ = { small: false }; // телефонам — текстуры зданий вдвое меньше: меньше качать и хранить
 
 // двоичные данные сетки лежат в JSON строкой base64
 function unpack(j) { const s = atob(j.data), n = s.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = s.charCodeAt(i); return u.buffer; }
@@ -90,6 +91,19 @@ bool inWheel(vec4 w) { return abs(vLoc.x - w.x) < uWheelHW && distance(vLoc.yz, 
   m.customProgramCacheKey = () => 'carTex' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '');
   return m;
 }
+// материал здания или предмета из Tripo: цвет из текстуры; в альфа-канале — маска огней (неон, лампочки, окна): вечером светятся
+export function propMat(map, opts = {}) {
+  const m = new THREE.MeshLambertMaterial({ map, ...opts });
+  m.shadowSide = THREE.DoubleSide;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uHdr;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0); totalEmissiveRadiance += diffuseColor.rgb * gk * (0.25 + 1.15 * uNight) * (1.0 + (uHdr - 1.0) * uNight); }');
+  };
+  m.customProgramCacheKey = () => 'propTex';
+  return m;
+}
 const SIG0 = { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.Vector3(-9, 9, 1.2) } };
 // огни одной машины: свои значения у каждой
 export function sigUniforms(meta) { return { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.Vector3(meta.L0 + 0.75, meta.L1 - 0.75, 1.18) } }; }
@@ -125,12 +139,13 @@ export function loadModel(id) {
   if (!MODELS[id]) return Promise.resolve(null);
   if (!cache.has(id)) cache.set(id, (async () => {
     try {
-      const [buf, tex] = await Promise.all([fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }).then(unpack), loadTex(BASE + id + '.webp')]);
+      const prop = MODELS[id].kind === 'prop';
+      const [buf, tex] = await Promise.all([fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }).then(unpack), loadTex(BASE + id + (prop && TEXQ.small && MODELS[id].webpS ? '.s.webp' : '.webp'))]);
       const m = { id, meta: MODELS[id], geo: parseMesh(buf), tex };
-      m.mat = carMat(tex);
+      m.mat = prop ? propMat(tex) : carMat(tex);
       done.set(id, m);
       return m;
-    } catch (e) { console.warn('Модель ' + id + ' не загрузилась — рисуем машину из кода.', e && e.message); return null; }
+    } catch (e) { console.warn('Модель ' + id + ' не загрузилась — ' + (MODELS[id].kind === 'prop' ? 'на её месте остаётся простое здание.' : 'рисуем машину из кода.'), e && e.message); return null; }
   })());
   return cache.get(id);
 }

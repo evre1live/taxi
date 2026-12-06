@@ -116,6 +116,26 @@
       ],
       "concept": "3a8ceafd-f95f-41ae-bc55-d6a238f32827",
       "model": "a31e4bf1-07de-4d4c-9b21-26746b8a7e05"
+    },
+    "lm-rio": {
+      "concepts": [
+        {
+          "task": "8e587166-585c-4e73-bd5d-fa877529c7f4",
+          "file": "art/tripo/raw/lm-rio-concept1.png"
+        }
+      ],
+      "concept": "8e587166-585c-4e73-bd5d-fa877529c7f4",
+      "model": "f1a86da6-27f8-4300-b50e-ba7bb2a4fc19"
+    },
+    "lm-market": {
+      "concepts": [
+        {
+          "task": "792f9013-e613-436b-b209-1150487f60eb",
+          "file": "art/tripo/raw/lm-market-concept1.png"
+        }
+      ],
+      "concept": "792f9013-e613-436b-b209-1150487f60eb",
+      "model": "f3f74e91-c02d-4151-8896-cab98ccb0062"
     }
   },
   "ledger": [
@@ -300,6 +320,34 @@
       "type": "image_to_model",
       "task": "f70955f9-776b-4ef0-bf15-7fbd569f293f",
       "credits": 30
+    },
+    {
+      "at": "2026-12-06T11:28:49.512Z",
+      "label": "lm-rio образец",
+      "type": "generate_image",
+      "task": "8e587166-585c-4e73-bd5d-fa877529c7f4",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T11:28:57.826Z",
+      "label": "lm-market образец",
+      "type": "generate_image",
+      "task": "792f9013-e613-436b-b209-1150487f60eb",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T11:33:45.500Z",
+      "label": "lm-market модель",
+      "type": "image_to_model",
+      "task": "f3f74e91-c02d-4151-8896-cab98ccb0062",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T11:34:43.684Z",
+      "label": "lm-rio модель",
+      "type": "image_to_model",
+      "task": "f1a86da6-27f8-4300-b50e-ba7bb2a4fc19",
+      "credits": 40
     }
   ]
 }

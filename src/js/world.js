@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Batch, TBatch } from './geom.js';
 import { makeMain, makeDepth, makeTex, TEX, U } from './gfx.js';
+import { placeholder } from './sites.js';
 
 const CX = 37.5, CZ = 38;
 
@@ -16,6 +17,7 @@ export class World {
     this.statics = [];   // неподвижные люди (сидят, стоят, лежат)
     this.wetK = 0.42;     // сила отражений огней в асфальте (вечером; в дождь будет больше)
     this.boats = [];
+    this.sites = [];      // знаковые места моделями (см. sites.js)
   }
   person(x, z, a, o = {}) { this.statics.push({ x, z, a, y: o.y, pose: o.pose || 'stand', ...o }); }
   key(x, z) { return Math.floor((x + 150) / CX) + ',' + Math.floor((z + 114) / CZ); }
@@ -65,6 +67,7 @@ export class World {
       }
     }
     this.chunks.clear();
+    for (const S of this.sites) if (!S.mesh && !S.ph) { S.ph = placeholder(S, M.main, M.depth); this.group.add(S.ph); this.stats.meshes++; }
   }
   // яркость неона и ореолов по времени суток
   setNight(n) {

@@ -29,7 +29,8 @@ import { Showroom } from './showroom.js';
 import { Input } from './input.js';
 import { S, load, save, UPG } from './save.js';
 import { Autopilot } from './autopilot.js';
-import { loadModels, model, TAXI_MODEL, TRAFFIC_MODELS, MODELS } from './models.js';
+import { loadModels, loadModel, model, TAXI_MODEL, TRAFFIC_MODELS, MODELS, TEXQ } from './models.js';
+import { attachModel } from './sites.js';
 
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -74,6 +75,7 @@ async function boot() {
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !input.touch) { input.touch = true; ui.setTouch(true, S.set.touch); } }, true);
 
   const engine = new Engine(canvas);
+  TEXQ.small = coarse || ['mid', 'low', 'min'].includes(S.set.quality);
   // модели машин грузятся, пока строится город: своя машина и поток нужны к старту, остальные такси — позже
   const firstModels = loadModels([TAXI_MODEL[S.car], ...TRAFFIC_MODELS].filter(Boolean));
   ui.loading(0.04, 'Смешиваем краски…'); await frame();
@@ -111,11 +113,16 @@ async function boot() {
   show.useModels();
   try { ui.thumbs = show.thumbs(); } catch (e) { console.warn('миниатюры', e); }
   // остальные такси (и всё, что не успело к старту) подставляются, когда придут
-  loadModels(Object.keys(MODELS)).then(() => {
+  const lateCars = loadModels(Object.keys(MODELS).filter(id => MODELS[id].kind !== 'prop')).then(() => {
     if (TAXI_MODEL[S.car] && car.model !== TAXI_MODEL[S.car] && model(TAXI_MODEL[S.car])) car.setModel(S.car, S.up[S.car]);
     if (show.useModels()) { try { ui.thumbs = show.thumbs(); if (G.state === 'shop') ui.renderShop(); } catch (e) { console.warn('миниатюры', e); } }
-    G.modelsDone = true;
   });
+  // знаковые места: модели зданий встают на свои места по мере загрузки, ближние к машине — первыми (по две сразу);
+  // тени в углах после этого снимаются заново — у модели другие очертания, чем у заглушки
+  const reAO = () => { clearTimeout(G.aoT); G.aoT = setTimeout(() => { if (!G.ao) return; try { const old = G.ao; G.ao = bakeAO(engine.renderer, world.group, engine.post.ok); G.aoN = (G.aoN || 1) + 1; if (old.rt) old.rt.dispose(); } catch (e) { console.warn('Тени в углах не пересняты.', e && e.message); } }, 250); };
+  const siteQ = [...world.sites].sort((a, b) => Math.hypot(a.x - car.x, a.z - car.z) - Math.hypot(b.x - car.x, b.z - car.z));
+  const siteRun = async () => { for (let S; (S = siteQ.shift());) { if (attachModel(world, S, await loadModel(S.id))) reAO(); } };
+  Promise.all([lateCars, siteRun(), siteRun()]).then(() => { G.modelsDone = true; });
   const orders = new Orders(people, car, {
     onState: (st) => { if (st === 'offer') ui.showOffer(orders.offer, fmtKm(orders.offer.len)); else ui.hideOffer(); if (st === 'free') ui.hideDone(); fx.setZone(orders.target()); },
     onPay: (r) => { ui.showDone(r); ui.setMoney(S.money); },

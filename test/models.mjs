@@ -1,4 +1,4 @@
-// Листы с видами моделей машин: node test/models.mjs [id …] [--night] [--views 0,1,6] [--paint ff8fa0] → shots/models/<id>.png
+// Листы с видами моделей (машины и здания): node test/models.mjs [id …] [--night] [--views 0,1,6] [--paint ff8fa0] [--size 900x700] → shots/models/<id>.png
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
