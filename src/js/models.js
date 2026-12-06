@@ -2,7 +2,7 @@
 // Если файл не пришёл (нет сети, страница открыта с диска), игра рисует прежние машины из кода.
 import * as THREE from 'three';
 import MAN from '../../assets/models/manifest.json';
-import { U } from './gfx.js';
+import { U, addKeepA } from './gfx.js';
 
 export const MODELS = MAN.models;
 export const TAXI_MODEL = {};   // машина игрока → модель
@@ -163,6 +163,7 @@ export function lampGlow(L0, L1, W, sig, size = 0.95) {
   });
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I);
   const m = new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { uSig: sig.uSig, uTime: U.uTime, uHdr: U.uHdr, uNight: U.uNight }, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  addKeepA(m);
   const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 9; mesh.userData.own = true;
   return mesh;
 }

@@ -12,7 +12,7 @@ export const UPG_ORDER = ['tires', 'brakes', 'engine', 'susp'];
 
 function fresh() {
   const up = {}; for (const c of CAR_ORDER) up[c] = { tires: 0, brakes: 0, engine: 0, susp: 0 };
-  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, stats: { trips: 0, earned: 0, tips: 0, km: 0 }, set: { zoom: 1, arrows: true, mapRot: false, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
+  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, stats: { trips: 0, earned: 0, tips: 0, km: 0 }, set: { zoom: 1, arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
 }
 export const S = fresh();
 export function load() {

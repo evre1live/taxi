@@ -18,6 +18,7 @@ tools/mocap.mjs) записаны не в костях модели, а в по�
 Настройки в art/models.json:
     tint — что перекрашивается: {"top": правило, "bottom": правило, "skin": правило, "hair": правило}; правило — как у
            огней зданий: {"hue": [от, до], "sat": 0.3, "satMax": 1, "val": 0.2, "valMax": 1, "y": [от, до]} (y — доля роста);
+           "close": N — затянуть в маске дырки до 2·N точек (тёмные волосы); общие правила — в groupDefaults.person;
     tex  — сторона текстуры (512).
 Нужны numpy, scipy и Pillow.
 """
@@ -229,7 +230,12 @@ def build(m, spec, mask=False):
     for part in ('top', 'bottom', 'skin', 'hair'):
         mk = np.zeros((T2, T2), bool)
         rl = rules.get(part)
-        for r1 in (rl if isinstance(rl, list) else [rl] if rl else []): mk |= rule_mask(r1, hh, ss, vv, pm, hit)
+        for r1 in (rl if isinstance(rl, list) else [rl] if rl else []):
+            m1 = rule_mask(r1, hh, ss, vv, pm, hit)
+            if r1.get('close'):  # затянуть дырки (у тёмных волос самые чёрные точки не проходят порог яркости), глаза не трогая
+                m1 = ndimage.binary_closing(m1, iterations=int(r1['close']) * 2) & hit & ~ndimage.binary_dilation(eyes, iterations=3)
+                if 'y' in r1: m1 &= (pm[:, :, 1] >= r1['y'][0]) & (pm[:, :, 1] <= r1['y'][1])
+            mk |= m1
         for prev in masks.values(): mk &= ~prev
         masks[part] = mk
         if mk.any():
@@ -299,7 +305,8 @@ def main():
         if m.get('group') != 'person' or (args and m['id'] not in args): continue
         if not os.path.exists(os.path.join(RAW, m['id'] + '-rig1.glb')):
             print(f"  {m['id']}: нет модели со скелетом — пропуск"); continue
-        man['models'][m['id']] = build(m, spec, mask); n += 1
+        gd = spec.get('groupDefaults', {}).get('person', {})  # правила перекраски: общие, поверх — свои у модели (по частям)
+        man['models'][m['id']] = build({**gd, **m, 'tint': {**gd.get('tint', {}), **m.get('tint', {})}}, spec, mask); n += 1
     order = [m['id'] for m in spec['models']]
     man['models'] = {k: man['models'][k] for k in order if k in man['models']}
     json.dump(man, open(mpath, 'w', encoding='utf8'), ensure_ascii=False, indent=1)

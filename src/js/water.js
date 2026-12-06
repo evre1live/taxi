@@ -47,14 +47,14 @@ export function makeWater(quality = 'high') {
     uWake: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
   };
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr;
+    sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr; sh.uniforms.uRain = U.uRain;
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(position,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vWP; uniform float uTime; uniform float uNight; uniform float uHdr; uniform sampler2D uMask; uniform vec4 uB; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uDeep; uniform vec4 uWake[4];
+varying vec3 vWP; uniform float uTime; uniform float uNight; uniform float uHdr; uniform float uRain; uniform sampler2D uMask; uniform vec4 uB; uniform vec3 uShallow; uniform vec3 uMid; uniform vec3 uDeep; uniform vec4 uWake[4];
 vec2 wh2(vec2 p){ p = vec2(dot(p,vec2(127.1,311.7)), dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
 float wh1(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
 float voro(vec2 x, float t){ vec2 n=floor(x), f=fract(x); float md=8.0; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(float(i),float(j)); vec2 o=wh2(n+g); o=0.5+0.42*sin(t+6.2831*o); vec2 r=g+o-f; md=min(md,dot(r,r)); } return md; }
@@ -80,10 +80,25 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix
   vec2 sc = floor(sp), sf = fract(sp) - 0.5;
   float tw = wh1(sc + floor(uTime*2.2 + wh1(sc)*3.0));
   float sd = max(abs(sf.x), abs(sf.y)*1.6);
-  float spark = step(0.978 - gpatch*0.2, tw) * smoothstep(0.5, 0.12, sd) * (0.3 + gpatch);
+  float spark = step(0.978 - gpatch*0.2, tw) * smoothstep(0.5, 0.12, sd) * (0.3 + gpatch) * (1.0 - 0.85*uRain);
   wc += spark * mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.5, 0.65), uNight) * 0.55;
   // след от катеров
   for (int i=0;i<4;i++){ vec4 wk = uWake[i]; if (wk.w > 0.0){ vec2 d = p - wk.xy; float r = length(d); float ring = smoothstep(wk.z+0.9, wk.z, r) * smoothstep(wk.z-1.6, wk.z-0.3, r); wc = mix(wc, vec3(0.96,1.0,0.98), ring * wk.w); } }
+  // дождь: вода сереет, по ней расходятся кольца от капель (редкие, разного размера)
+  if (uRain > 0.01) {
+    wc = mix(wc, vec3(dot(wc, vec3(0.3, 0.59, 0.11))) * vec3(0.86, 0.95, 1.06), 0.4 * uRain);
+    vec2 rg = p * 0.62, rc = floor(rg); float rh = wh1(rc), rph = uTime * (0.6 + 0.4 * rh) + rh * 7.0, rt = fract(rph), rid = floor(rph);
+    vec2 ro = (wh2(rc + rid) - 0.5) * 0.4;
+    float ring = smoothstep(0.045, 0.0, abs(length(fract(rg) - 0.5 - ro) - rt * (0.2 + 0.2 * rh))) * (1.0 - rt) * (1.0 - rt) * step(wh1(rc + rid * 1.7 + 3.1), 0.5);
+    wc += ring * uRain * vec3(0.3, 0.36, 0.38) * (1.0 - 0.72*uNight);
+  }
+  // волны идут к берегу: рваные гребни пены на расстоянии до сорока метров, у самого берега они сливаются с прибоем; в дождь выше и чаще
+  { float sh0 = mk.g, band = smoothstep(0.05, 0.22, sh0) * (1.0 - smoothstep(0.34, 0.5, sh0));
+    float wv = sin(sh0 * 58.0 - uTime * (0.75 + 0.35*uRain) + vnoise(p * 0.06 + vec2(uTime * 0.015, 0.0)) * 7.0);
+    float lace = 0.3 + 0.7 * smoothstep(0.3, 0.72, vnoise(p * 0.5 + vec2(0.0, uTime * 0.1)));
+    float crest = smoothstep(0.925, 0.992, wv) * band * lace * (0.3 + 0.7 * smoothstep(0.32, 0.6, vnoise(p * 0.05 + 7.0)));
+    wc = mix(wc, vec3(0.93, 1.0, 0.97), crest * (0.44 + 0.3*uRain));
+    wc *= 1.0 - smoothstep(-0.2, 0.9, wv) * band * 0.05; }
   // пена у берега
   float wob = sin(uTime*1.25 + p.x*0.37 + p.y*0.31) * 0.035 + (c1 - 0.4) * 0.06;
   float foam = smoothstep(0.33, 0.43, mk.r + wob);

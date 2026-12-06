@@ -5,7 +5,7 @@ import { C } from './config.js';
 import { CARS, SPEC, buildCar } from './vehicles.js';
 import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, carSeats } from './models.js';
 import { queryColliders, surfaceR, nodes, CURB } from './map.js';
-import { makeMain, TEX } from './gfx.js';
+import { makeMain, TEX, addKeepA } from './gfx.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const DYN = 2; // порядок отрисовки подвижных объектов
@@ -15,7 +15,7 @@ export function carMaterials() {
     sharedMat = makeMain();
     xrayMat = new THREE.MeshBasicMaterial({ color: 0x62eeae, opacity: 0.4, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthFunc: THREE.GreaterDepth, depthWrite: false, toneMapped: false,
       stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
-    beamMat = new THREE.MeshBasicMaterial({ map: TEX.beam, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: 0x000000 });
+    beamMat = addKeepA(new THREE.MeshBasicMaterial({ map: TEX.beam, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: 0x000000 }));
     // мягкая тень под днищем: машина «стоит» на дороге и вечером, когда тень от солнца слабая
     blobMat = new THREE.MeshBasicMaterial({ map: TEX.glow, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
   }
@@ -179,7 +179,7 @@ export class PlayerCar {
       if (inp.hand && !this.locked) a -= Math.sign(vf) * Math.min(Math.abs(vf) / h, 9);
       if (this.locked) a = -Math.sign(vf) * Math.min(Math.abs(vf) / h, 14);
       vf += a * h;
-      const grip = P.grip * (inp.hand ? 0.28 : 1) * (off ? 0.85 : 1);
+      const grip = P.grip * (inp.hand ? 0.28 : 1) * (off ? 0.85 : 1) * (1 - 0.16 * (this.wet || 0)); // на мокрой дороге сцепление хуже
       vl *= Math.exp(-grip * h);
       const yaw = vf / P.wb * Math.tan(this.steer);
       this.a += yaw * h;

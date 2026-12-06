@@ -4,6 +4,7 @@ import { rng } from './geom.js';
 
 // uHdr — во сколько раз вечерние огни ярче белого, когда включена обработка кадра (без неё 1: ярче белого экран не покажет)
 export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 }, uHdr: { value: 1 },
+  uRain: { value: 0 }, uWet: { value: 0 }, uWetQ: { value: 1 }, // дождь: сила, намокание земли, подробно ли рисовать (лужи и рябь) — weather.js
   uAo: { value: null }, uAoB: { value: new THREE.Vector4(0, 0, 1, 1) }, uAoK: { value: 0 } }; // карта затенения углов (ao.js): высоты города, размытые узко и широко
 
 // затенение углов: земля темнеет у стен и под навесами, стены — у земли и в узких улицах
@@ -63,15 +64,54 @@ export function makeDepth() {
   return m;
 }
 // текстурный материал с подкраской по вершинам (sRGB)
+// wet: 1 — асфальт (в дождь темнеет, блестит, собираются лужи с рябью от капель), 2 — плитка (то же, слабее),
+// 3 — песок, плоские крыши, доски: только темнеют и чуть блестят, луж и зеркала нет
 export function makeTex(map, opts = {}) {
+  const wet = opts.wet || 0; opts = { ...opts }; delete opts.wet;
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, ...opts });
   m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));');
     if (!opts.transparent) aoPatch(sh);
+    if (wet && !opts.transparent) wetPatch(sh, wet);
   };
-  m.customProgramCacheKey = () => 'tex' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0);
+  m.customProgramCacheKey = () => 'tex' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '');
   return m;
+}
+// Прибавляющий слой (огни, блики), который не трогает альфу кадра: в ней лежит метка луж для отражений (post.js).
+export function addKeepA(m) { m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; return m; }
+// Мокрая земля. В дождь поверхность темнеет и блестит, в пятнах шума (они растут с намоканием) стоят лужи, по ним расходятся
+// кольца от капель. Место точки берётся из данных для затенения углов (vAoP — мир, vAoN — насколько поверхность горизонтальна).
+// uWetQ: 0 — только потемнение и ровный блеск; 1 — лужи отражают небо (рисуется здесь же); 2 — лужи помечаются в альфе кадра,
+// а отражения неба, домов, машин и огней добавляет сборка кадра (post.js); 3 — то же, плюс слабое зеркало на всей мокрой дороге.
+function wetPatch(sh, kind) {
+  sh.uniforms.uWet = U.uWet; sh.uniforms.uRain = U.uRain; sh.uniforms.uWetQ = U.uWetQ; sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight;
+  const k = kind === 1 ? 1 : kind === 2 ? 0.8 : 0.7, plain = kind === 3;
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+uniform float uWet; uniform float uRain; uniform float uWetQ; uniform float uTime; uniform float uNight;
+float wh1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+float wvn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh1(i), wh1(i + vec2(1, 0)), f.x), mix(wh1(i + vec2(0, 1)), wh1(i + vec2(1, 1)), f.x), f.y); }`)
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float wetM = 0.0;
+  if (uWet > 0.003) {
+    float w = uWet * step(0.9, vAoN) * ${k.toFixed(2)};
+    vec3 sky = mix(mix(vec3(0.40, 0.40, 0.43), vec3(0.29, 0.35, 0.44), uRain), vec3(0.035, 0.026, 0.07), uNight);
+    float pud = 0.0, rip = 0.0, film = 0.0;
+    if (uWetQ > 0.5 && ${plain ? 'false' : 'true'}) {
+      vec2 wp = vAoP.xz;
+      pud = smoothstep(0.545, 0.62, wvn(wp * 0.19) * 0.66 + wvn(wp * 0.53 + 9.0) * 0.34 + (uWet - 1.0) * 0.3);
+      film = 0.2 + 0.4 * wvn(wp * 2.3 + 4.0); // плёнка воды лежит неровно — зеркало на ней пятнами
+      vec2 g = wp * 1.7, c = floor(g); float h = wh1(c), ph = uTime * (0.8 + 0.5 * h) + h * 7.0, tt = fract(ph), id = floor(ph);
+      vec2 o = (vec2(wh1(c + id), wh1(c + id + 3.7)) - 0.5) * 0.3;
+      rip = smoothstep(0.035, 0.0, abs(length(fract(g) - 0.5 - o) - tt * 0.33)) * (1.0 - tt) * (1.0 - tt) * step(wh1(c + id * 1.3 + 5.1), 0.6) * uRain;
+    }
+    diffuseColor.rgb *= 1.0 - (0.30 + 0.24 * pud) * w;
+    totalEmissiveRadiance += sky * w * 0.09 * (1.0 - pud) + sky * rip * w * (0.22 + 0.9 * pud);
+    if (uWetQ > 1.5) wetM = w * max(pud, uWetQ > 2.5 ? film : 0.0); else totalEmissiveRadiance += sky * w * 0.5 * pud;
+    ${plain ? 'wetM = 0.0;' : ''}
+  }`)
+    .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  gl_FragColor.a = 1.0 - 0.8 * wetM;');
 }
 
 export function canvasTex(w, h, draw, repeat = true) {

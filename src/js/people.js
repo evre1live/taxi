@@ -9,7 +9,8 @@ const KI = Object.fromEntries(KEYS.map((k, i) => [k, i]));
 const WAVE = [KI.aR, KI.eR, KI.hR];
 const _q1 = new Float32Array(KEYS.length * 4), _q2 = new Float32Array(KEYS.length * 4), _q3 = new Float32Array(KEYS.length * 4), _h1 = new Float32Array(3), _h2 = new Float32Array(3), _h3 = new Float32Array(3);
 const _tint = [0, 0, 0, 0], _m2 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _q5 = new THREE.Quaternion(), _p2 = new THREE.Vector3();
-const ACC = ['hat', 'cap', 'bag', 'glasses'];
+const ACC = ['hat', 'cap', 'bag', 'glasses', 'umb'];
+const UMB = [0xff5a8a, 0x4fa8b8, 0xffc94a, 0xfff6ea, 0x3a4a6a, 0xe8503f, 0x8fd9bb, 0x9a6aa8];
 
 const SKIN = [0xf2c9a8, 0xe6b090, 0xd09a74, 0xb07a55, 0x8f5f42, 0x6e4630];
 const HAIR = [0x2a1c1c, 0x2a1c1c, 0x4a3024, 0x7a5030, 0xc9a050, 0xe8d090, 0xb8402a, 0xd9d2cc];
@@ -31,7 +32,18 @@ export function randomLook(R, o = {}) {
     bag: o.bag !== undefined ? o.bag : (R() < 0.16 ? 'tote' : R() < 0.06 ? 'backpack' : null), bagCol: o.bagCol !== undefined ? o.bagCol : R.pick([0x8fd9bb, 0xff8fa8, 0xd9a070, 0x4f6fa8, 0xfff6ea, 0x62f0b4]),
     sleeves: o.sleeves !== undefined ? o.sleeves : R() < 0.5, shoes: R.pick([0xfff6ea, 0x3a2a36, 0x8a5a40, 0xff8fa8]),
     h: o.h || R.range(0.93, 1.06),
+    apron: o.apron !== undefined && o.apron !== null, cop: !!o.cop, beach: !!o.beach, cast: o.cast || null,
+    ...(o.cop ? { top: 0x9fc4ee, bottom: 0x26304a, hat: null, bag: null, legs: 'pants' } : null),
   };
+}
+// Кто кем выглядит. Вид человека (модель из Tripo) выбирается по описанию: форма — полицейский, фартук — продавец,
+// пляж — в купальном, платье и юбка — женщины, брюки — чаще костюм, шорты — парень или турист.
+export const CAST = { guy: 'pd-guy', girl: 'pd-girl', lady: 'pd-lady', suit: 'pd-suit', tourist: 'pd-tourist', beachF: 'pd-beach-f', beachM: 'pd-beach-m', vendor: 'pd-vendor', cop: 'pd-cop' };
+export function castOf(L) {
+  if (L.cast) return L.cast;
+  const pick = (L.h * 131.7 + ((L.top >>> 0) & 255) * 0.0137) % 1, fem = L.hairLong || L.legs === 'skirt' || L.legs === 'dress';
+  return L.cast = L.cop ? 'cop' : L.apron ? 'vendor' : L.beach ? (fem || pick > 0.56 ? 'beachF' : 'beachM') : L.legs === 'dress' ? 'lady' : fem ? 'girl'
+    : L.legs === 'pants' ? (pick < 0.55 ? 'suit' : 'guy') : pick < 0.36 ? 'tourist' : 'guy';
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
@@ -59,6 +71,11 @@ export class People {
       head: mk(new THREE.SphereGeometry(0.135, 9, 7), max, true), hair: mk(hairG, max, false), hairBack: mk(hairBackG, max, false),
       hat: mk(hatG, max, false), cap: mk(capG, max, false), skirt: mk(skirtG, max, true), bag: mk(boxG(1, 1, 1, 0), max, true), glasses: mk(boxG(0.25, 0.05, 0.04, 0), max, false),
     };
+    // зонт: купол и трость; раскрывается у прохожих в дождь (только у людей-моделей)
+    { const dome = new THREE.ConeGeometry(0.66, 0.24, 10, 1, true); dome.translate(0, 0.86, 0); const stick = new THREE.CylinderGeometry(0.014, 0.014, 0.86, 5); stick.translate(0, 0.43, 0);
+      const tip = new THREE.CylinderGeometry(0.012, 0.012, 0.1, 4); tip.translate(0, 1.02, 0);
+      this.m.umb = mk(mergeGeo([dome, stick, tip]), max, true); this.m.umb.material = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); this.m.umb.visible = false; }
+    this.rain = 0;
     this.dirtyColors = true;
   }
   add(o = {}) {
@@ -73,12 +90,13 @@ export class People {
     const i = this.list.indexOf(p); if (i < 0) return;
     this.list.splice(i, 1); this.hide(p); this.free.push(p.idx);
   }
-  hide(p) { const M = this.m, i = p.idx; for (const k of ['torso', 'head', 'hair', 'hairBack', 'hat', 'cap', 'skirt', 'bag', 'glasses']) { M[k].setMatrixAt(i, ZERO); M[k].instanceMatrix.needsUpdate = true; } for (const k of ['legU', 'legL', 'armU', 'armL']) { M[k].setMatrixAt(i * 2, ZERO); M[k].setMatrixAt(i * 2 + 1, ZERO); M[k].instanceMatrix.needsUpdate = true; } }
+  hide(p) { const M = this.m, i = p.idx; for (const k of ['torso', 'head', 'hair', 'hairBack', 'hat', 'cap', 'skirt', 'bag', 'glasses', 'umb']) { M[k].setMatrixAt(i, ZERO); M[k].instanceMatrix.needsUpdate = true; } for (const k of ['legU', 'legL', 'armU', 'armL']) { M[k].setMatrixAt(i * 2, ZERO); M[k].setMatrixAt(i * 2 + 1, ZERO); M[k].instanceMatrix.needsUpdate = true; } }
   colors(p) {
     const M = this.m, i = p.idx, L = p.look;
     const set = (k, j, c) => M[k].setColorAt(j, _c.set(c));
     set('torso', i, L.top); set('head', i, L.skin); set('hair', i, L.hair); set('hairBack', i, L.hair); set('hat', i, L.hat === 'fedora' ? 0x5a4a3a : 0xf2dca8); set('cap', i, L.hatCol);
     set('skirt', i, L.bottom); set('bag', i, L.bagCol); set('glasses', i, 0x2a2230);
+    set('umb', i, UMB[(i * 7 + 3) % UMB.length]);
     const short = L.legs === 'shorts' || L.legs === 'skirt' || L.legs === 'dress';
     for (const j of [i * 2, i * 2 + 1]) { set('legU', j, L.legs === 'skirt' || L.legs === 'dress' ? L.skin : L.bottom); set('legL', j, short ? L.skin : L.bottom); set('armU', j, L.sleeves ? L.top : L.skin); set('armL', j, L.skin); }
     for (const k in M) if (M[k].instanceColor) M[k].instanceColor.needsUpdate = true;
@@ -110,13 +128,16 @@ export class People {
   // ---------- люди-модели ----------
   // types — загруженные виды людей (FolkType); зовётся, когда пришли модели и клипы
   setFolk(types) {
-    this.types = types.filter(Boolean);
+    this.types = types.filter(Boolean); this.byCast = {};
     for (const t of this.types) this.scene.add(t.mesh);
+    for (const k in CAST) this.byCast[k] = this.types.find(t => t.id === CAST[k]) || null;
     this.folk = this.types.length > 0 && clips.ready;
   }
   // части фигурок (кроме шляп, очков и сумок) не рисуются вовсе, пока люди — модели: это два десятка вызовов отрисовки
   bodies(on) { if (this.bodyOn === on) return; this.bodyOn = on; for (const k in this.m) if (!ACC.includes(k)) this.m[k].visible = on; }
-  typeOf(p) { return this.types[p.idx % this.types.length]; }
+  // вид человека по его описанию; если нужная модель не пришла — парень или любая, какая есть
+  typeFor(L) { return this.byCast[castOf(L)] || this.byCast.guy || this.types[0]; }
+  typeOf(p) { return this.typeFor(p.look); }
   // время движений одного человека: какой клип идёт, с какой скоростью, плавная смена
   animate(p, dt) {
     const L = clips.list, a = p.an || (p.an = { cur: null, t: 0, prev: null, pt: 0, w: 1, idle: (p.idx * 5) % IDLES.length, left: 2 + (p.idx % 7), wave: 0, wt: 0 });
@@ -150,13 +171,14 @@ export class People {
     const M = this.m, on = this.folk && this.folkOk;
     for (const t of this.types) { t.begin(); t.mesh.castShadow = this.folkShadow; }
     let acc = false, shown = 0;
+    const umb = on && this.rain > 0.2; if (M.umb.visible !== umb) { M.umb.visible = umb; for (const p of this.list) p.accOn = true; } this.umbOn = umb;
     if (on) {
-      const r2 = r * r;
+      const r2 = r * r, wetOut = this.rain > 0.3; // в дождь на пляже не загорают
       for (const p of this.list) {
         const dx = p.x - cx, dz = p.z - cz;
         if (p.inCar && p.ride) { if (this.poseRider(p.ride.host, p.ride.i, p.look, p.idx, cx, cz, r2)) shown++; }
-        if (!p.vis || !p.an || !p.an.cur || dx * dx + dz * dz > r2 || !this.poseFolk(p)) { if (p.accOn) { p.accOn = false; for (const k of ACC) M[k].setMatrixAt(p.idx, ZERO); acc = true; } continue; }
-        shown++; if (p.look.hat || p.look.bag || p.look.glasses) { p.accOn = true; acc = true; }
+        if (!p.vis || !p.an || !p.an.cur || dx * dx + dz * dz > r2 || (wetOut && p.pose === 'lie') || !this.poseFolk(p)) { if (p.accOn) { p.accOn = false; for (const k of ACC) M[k].setMatrixAt(p.idx, ZERO); acc = true; } continue; }
+        shown++; if (p.look.hat || p.look.bag || p.look.glasses || this.umbOn) { p.accOn = true; acc = true; }
       }
       // люди в машинах: водители потока и своей машины
       for (const rd of this.riders) if (rd.on && this.poseRider(rd.host, rd.i, rd.look, rd.ph, cx, cz, r2)) shown++;
@@ -174,7 +196,7 @@ export class People {
     const S = host.seat(i), CL = clips.list; if (!S || !CL.sit || !this.types.length) return false;
     const ob = host.seatObj(); ob.updateWorldMatrix(true, false);
     const e = ob.matrixWorld.elements, dx = e[12] - cx, dz = e[14] - cz; if (dx * dx + dz * dz > r2) return false;
-    const T = this.types[(look.h * 1000 | 0) % this.types.length];
+    const T = this.typeFor(look);
     sampleClip(CL.sit, (this.clock + ph) * 0.6, _q1, _h1);
     if (i === 0) {
       // руки вперёд, к рулю; чуть покачиваются. Поворот вокруг оси «вправо-влево»: рука висит — 0, вперёд — −90°
@@ -216,7 +238,7 @@ export class People {
     const row = T.put(q, hip, _m, _tint);
     if (row < 0) return false;
     // шляпа, очки, сумка — прежние детали, надетые на кости модели
-    if (L.hat || L.bag || L.glasses || p.accOn) {
+    if (L.hat || L.bag || L.glasses || p.accOn || this.umbOn) {
       const M = this.m, i = p.idx, H = T.head, hs = H.r * sc / 0.135;
       // точка модели, привязанная к кости, → место детали в мире; upright — деталь не наклоняется вместе с костью; dy — ниже или выше
       const on = (mesh, bone, x, y, z, sx, sy, sz, upright = false, dy = 0) => {
@@ -231,6 +253,9 @@ export class People {
       else if (L.bag === 'tote') { const b = T.kBoneHandL * 3; on(M.bag, T.kBoneHandL, T.rp[b], T.rp[b + 1], T.rp[b + 2], 0.1, 0.26, 0.3, true, -0.2); }
       else if (L.bag === 'backpack') { const b = T.kBoneSpine * 3; on(M.bag, T.kBoneSpine, T.rp[b], T.rp[b + 1] - 0.03, T.back - 0.07 / sc, 0.3, 0.38, 0.14); }
       else M.bag.setMatrixAt(i, ZERO);
+      // зонт в дождь — у трёх из пяти стоящих и идущих; держится над головой прямо, чуть вперёд
+      if (this.umbOn && !lie && p.pose !== 'sit' && (i * 3 + 1) % 5 < 3 && !(L.hat === 'straw')) { T.point(row, T.kBoneHead, H.c[0], H.c[1], H.c[2], _p2); _p2.applyMatrix4(_m); const us = 0.9 + ((i * 13) % 5) * 0.04; M.umb.setMatrixAt(i, _m2.compose(_p.set(_p2.x + Math.sin(p.a) * 0.12, _p2.y - 0.35 * us + H.r * sc * 0.4, _p2.z + Math.cos(p.a) * 0.12), _q, _s.set(us, us, us))); }
+      else M.umb.setMatrixAt(i, ZERO);
     }
     return true;
   }

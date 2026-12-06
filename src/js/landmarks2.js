@@ -82,6 +82,7 @@ function hallBlock(world, A) {
       lampAt(world, cx + s * 8.2, z1 - 1.2, -s, 0);
     }
     world.person(cx + 6.2, pz + 0.1, -Math.PI / 2, { pose: 'sit', hat: 'fedora' });
+    world.person(cx - 3.4, z1 - 2.2, 0.5, { cop: true, glasses: true }); world.person(cx + 3.9, z1 - 2.6, -0.4, { cop: true, skin: 0x8a5a40 }); // полицейские у входа на площадь
     // сад позади
     grassRect(world, x0 + 1, z0 + 1, x1 - 1, hz0 - 2, C.grass2);
     for (let i = 0; i < 7; i++) { const px = x0 + 4 + i * (x1 - x0 - 8) / 6, pz2 = z0 + 4 + (i % 2) * 6; world.at(px, pz2).main.stamp(PROTO.palms[i % 5], px, CURB, pz2, i * 2, 1.0); addCircle(px, pz2, 0.4, 'palm'); }
@@ -278,7 +279,7 @@ function casinoBlock(world, A) {
     const ch = world.at(sx, z1), b = ch.main;
     // красная дорожка под козырьком, охрана и гости
     flat(b, [sx - 1.7, z1 + 0.3], [sx + 1.7, z1 + 0.3], [sx + 1.7, z1 + 4.5], [sx - 1.7, z1 + 4.5], CURB + 0.014, 0xd3222c);
-    world.person(sx + 2.6, z1 + 2.4, -0.3, { top: 0x2a2230, bottom: 0x2a2230, glasses: true, skin: 0x8a5a40 }); world.person(sx - 2.8, z1 + 3.2, 0.4, { top: 0xff4f9a, bottom: 0xff4f9a, legs: 'dress' }); world.person(sx - 3.7, z1 + 3.5, 0.9, { top: 0xfff6ea, bottom: 0x2a2230, hat: 'fedora' });
+    world.person(sx + 2.6, z1 + 2.4, -0.3, { cast: 'suit', legs: 'pants', top: 0x2a2230, bottom: 0x2a2230, glasses: true, skin: 0x8a5a40 }); world.person(sx - 2.8, z1 + 3.2, 0.4, { top: 0xff4f9a, bottom: 0xff4f9a, legs: 'dress' }); world.person(sx - 3.7, z1 + 3.5, 0.9, { top: 0xfff6ea, bottom: 0x2a2230, hat: 'fedora' });
     pool(ch.halo, sx, z1 + 3.0, 15, 0x8a4a50);
     for (let i = 0; i < 3; i++) { const L = S.light(i); if (L) glowQuad(ch.halo, L[0], L[1], L[2], 5, i ? 0x3a2a10 : 0x4a1238); }
     // купол на западном зале
@@ -314,7 +315,7 @@ function clubBlock(world, A) {
     for (const [u0, M] of [[cz1 - hz1, frameE(hx1 - 2.4, cz1)], [hz0 - cz0, frameE(hx1 - 2.4, hz0 - 0.03)]]) { b.push(M); door(b, u0 / 2, 1.5, 2.5, { col: 0x1c2238, frame: cyan, glass: false }); b.pop(); }
     b.stamp(PROTO.ac, hx0 + 2.5, wN.H, cz0 + 2.2, 0);
     // вышибала и очередь
-    world.person(hx1 + 2.6, sz - 2.6, Math.PI / 2, { top: 0x2a2230, bottom: 0x2a2230, glasses: true, skin: 0x8a5a40, h: 1.08 });
+    world.person(hx1 + 2.6, sz - 2.6, Math.PI / 2, { cast: 'suit', legs: 'pants', top: 0x2a2230, bottom: 0x2a2230, glasses: true, skin: 0x8a5a40, h: 1.08 });
     const qc = [[0xff5fa2, 'dress'], [0x5fe0ff, 'pants'], [0xfff6ea, 'shorts'], [0xffd84a, 'skirt']];
     for (let i = 0; i < 4; i++) world.person(hx1 + 3.2, sz + 3.4 + i * 0.95, Math.PI + (i % 2 ? 0.4 : -0.3), { top: qc[i][0], bottom: i % 2 ? 0x2a2230 : qc[i][0], legs: qc[i][1] });
     pool(ch.halo, hx1 + 3.4, sz, 14, 0x6a2a7a);
@@ -499,7 +500,7 @@ function buildBeach(world, A) {
   // бар под соломенной крышей — модель из Tripo
   const barX = x0 + 9.2, barZ = P.stop.z - 10.5, barY = -0.02 - (barX - x0) * 0.012;
   const BS = placeModel(world, 'lm-beach', 0, barX, barZ + (MODELS['lm-beach'] ? MODELS['lm-beach'].wall[3] : 2.5), { y: barY });
-  if (BS) { const bc = world.at(barX, barZ); pool(bc.halo, barX, barZ, 11, 0x7a5a28, CURB + barY + 0.03); world.person(barX + 0.2, barZ - 0.2, 0.6, { y: CURB + barY, top: 0xfff6ea, bottom: 0x2a2230, hat: 'straw' }); world.person(barX + 3.5, barZ + 2.4, -2.2, { y: CURB + barY, legs: 'shorts', top: 0xff5a8a }); world.person(barX - 3.3, barZ + 2.9, -0.9, { y: CURB + barY, legs: 'shorts', top: 0x62f0b4, hat: 'cap', hatCol: 0xfff6ea }); }
+  if (BS) { const bc = world.at(barX, barZ); pool(bc.halo, barX, barZ, 11, 0x7a5a28, CURB + barY + 0.03); world.person(barX + 0.2, barZ - 0.2, 0.6, { y: CURB + barY, top: 0xfff6ea, bottom: 0x2a2230, hat: 'straw', apron: 0xfff6ea }); world.person(barX + 3.5, barZ + 2.4, -2.2, { beach: true, y: CURB + barY, legs: 'shorts', top: 0xff5a8a }); world.person(barX - 3.3, barZ + 2.9, -0.9, { beach: true, y: CURB + barY, legs: 'shorts', top: 0x62f0b4, hat: 'cap', hatCol: 0xfff6ea }); }
   for (let i = 0; i < 26; i++) {
     const ux = x0 + R.range(3.5, 14.5), uz = z0 + 6 + i * ((z1 - z0 - 12) / 25) + R.range(-1.5, 1.5);
     if (Math.abs(uz - P.stop.z) < 7 && ux < x0 + 8) continue;
@@ -510,8 +511,8 @@ function buildBeach(world, A) {
     b.stamp(PROTO.lounger[i % 3], ux + 1.2, y, uz + 0.8, Math.PI / 2 + R.range(-0.3, 0.3));
     if (i % 2) b.stamp(PROTO.lounger[(i + 1) % 3], ux + 1.3, y, uz - 0.9, Math.PI / 2 + R.range(-0.3, 0.3));
     else { const tc = R.pick([0xff5a8a, 0x4fa8b8, 0xffc94a, 0xfff6ea]); flat(b, [ux + 0.6, uz - 1.5], [ux + 2.5, uz - 1.4], [ux + 2.5, uz - 0.5], [ux + 0.6, uz - 0.6], y + 0.03, tc); flat(b, [ux + 1.2, uz - 1.47], [ux + 1.5, uz - 1.45], [ux + 1.5, uz - 0.55], [ux + 1.2, uz - 0.57], y + 0.035, 0xfffaf0); }
-    if (i % 3 === 0) world.person(ux + 1.2, uz + 0.8, Math.PI / 2, { pose: 'lie', y: y + 0.32, legs: 'shorts', top: R.pick([0xff5a8a, 0x4fa8b8, 0xfff6ea, 0xffc94a]) });
-    if (i % 4 === 1) world.person(ux + R.range(3, 6), uz + R.range(-2, 2), R() * 6.28, { y: y - 0.05, legs: 'shorts', hat: R() < 0.4 ? 'straw' : null });
+    if (i % 3 === 0) world.person(ux + 1.2, uz + 0.8, Math.PI / 2, { beach: true, pose: 'lie', y: y + 0.32, legs: 'shorts', top: R.pick([0xff5a8a, 0x4fa8b8, 0xfff6ea, 0xffc94a]) });
+    if (i % 4 === 1) world.person(ux + R.range(3, 6), uz + R.range(-2, 2), R() * 6.28, { beach: true, y: y - 0.05, legs: 'shorts', hat: R() < 0.4 ? 'straw' : null });
     if (i % 5 === 2) { b.ball(ux + 3.2, y + 0.3, uz + 1.6, 0.3, 0.3, 0.3, 0xfff6ea, { ws: 8, hs: 5, col2: 0xff5a8a }); }
   }
   // вышка спасателей
@@ -524,13 +525,13 @@ function buildBeach(world, A) {
     b.quad([lx + 1.8, y + 2.2, lz + 2.6], [lx + 1.8, y + 2.2, lz + 1.8], [lx + 4.6, y, lz + 1.8], [lx + 4.6, y, lz + 2.6], 0xfff6ea);
     b.cyl(lx - 1.4, y + 4.5, lz - 1.4, 0.03, 0.03, 1.6, 4, 0xe9e2d8); b.leaf([lx - 1.4, y + 6.1, lz - 1.4], [lx - 1.4, y + 5.5, lz - 1.4], [lx - 0.4, y + 5.8, lz - 1.3], 0xe8352f, 0xe8352f, 0xe8352f, 0, 0, 0.5);
     addRect(lx - 1.5, lz - 1.5, lx + 1.5, lz + 1.5, 'tower');
-    world.person(lx + 0.5, lz + 1.3, 1.2, { y: y + 2.36, top: 0xe8352f, legs: 'shorts', bottom: 0xe8352f, glasses: true });
+    world.person(lx + 0.5, lz + 1.3, 1.2, { beach: true, y: y + 2.36, top: 0xe8352f, legs: 'shorts', bottom: 0xe8352f, glasses: true });
   }
   // доски для сёрфа
   { const bx = x0 + 2.2, bz = P.stop.z - 12, b = world.at(bx, bz).main; [0xff5a8a, 0x62f0b4, 0xffd84a, 0x6fb8e0].forEach((c, i) => { b.at(bx, CURB - 0.05, bz + i * 0.7, 0.1 * i); b.push(new THREE.Matrix4().makeRotationZ(0.16)); b.ball(0, 1.05, 0, 0.07, 1.1, 0.28, c, { ws: 6, hs: 6 }); b.pop(); b.pop(); }); b.box(bx - 0.25, CURB - 0.05, bz + 1.05, 0.1, 1.0, 2.6, 0x9a6a48, {}); }
   // волейбол
   { const vx = x0 + 11, vz = z1 - 26, b = world.at(vx, vz).main, y = CURB - 0.15; b.cyl(vx, y, vz - 4.5, 0.06, 0.06, 2.5, 5, 0xfff6ea); b.cyl(vx, y, vz + 4.5, 0.06, 0.06, 2.5, 5, 0xfff6ea); b.quad([vx, y + 1.5, vz + 4.5], [vx, y + 1.5, vz - 4.5], [vx, y + 2.45, vz - 4.5], [vx, y + 2.45, vz + 4.5], 0xfff6ea); b.quad([vx, y + 1.5, vz - 4.5], [vx, y + 1.5, vz + 4.5], [vx, y + 2.45, vz + 4.5], [vx, y + 2.45, vz - 4.5], 0xfff6ea);
-    world.person(vx - 3, vz - 1, 1.5, { y, legs: 'shorts', top: 0xff5a8a }); world.person(vx + 3.2, vz + 1.5, -1.6, { y, legs: 'shorts', top: 0x62f0b4 }); world.person(vx + 2.5, vz - 2.5, -1.2, { y, legs: 'shorts', top: 0xffc94a }); }
+    world.person(vx - 3, vz - 1, 1.5, { beach: true, y, legs: 'shorts', top: 0xff5a8a }); world.person(vx + 3.2, vz + 1.5, -1.6, { beach: true, y, legs: 'shorts', top: 0x62f0b4 }); world.person(vx + 2.5, vz - 2.5, -1.2, { beach: true, y, legs: 'shorts', top: 0xffc94a }); }
   // выходы на пляж
   const gaps = [];
   for (const gz of [P.stop.z, P.stop.z + 62, P.stop.z + 124]) { if (gz > z1 - 4) continue; gaps.push([gz - 1.9, gz + 1.9]); for (const o of [-1.3, 0, 1.3]) { world.at(x0, gz + o).main.stamp(PROTO.bollard, x0 - 0.3, CURB, gz + o, 0); addCircle(x0 - 0.3, gz + o, 0.2, 'bollard'); } }

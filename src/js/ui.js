@@ -17,6 +17,7 @@ export const ICON = {
   ok: sv('0 0 46 40', '<path d="M5 21l12 12L41 6" fill="none" stroke="#3a1728" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'),
   cam: sv('0 0 58 52', '<rect x="3" y="14" width="36" height="28" rx="6" fill="#f8e8d2"/><path d="M41 24l14-8v24l-14-8z" fill="#f8e8d2"/><rect x="9" y="6" width="14" height="8" rx="3" fill="#f8e8d2"/><circle cx="21" cy="28" r="6" fill="#34142c"/>'),
   nav: sv('0 0 58 52', '<path d="M52 4L6 24l20 5 6 20z" fill="#f8e8d2"/>'),
+  rain: sv('0 0 58 52', '<path d="M16 30a10 10 0 0 1 2-20 13 13 0 0 1 25 3 9 9 0 0 1 1 17z" fill="#f8e8d2"/><path d="M19 36l-3 9M30 36l-3 9M41 36l-3 9" stroke="#f8e8d2" stroke-width="4" stroke-linecap="round"/>'),
   map: sv('0 0 58 52', '<path d="M4 14l14-6 16 6 0 32-16-6-14 6zM18 8v32M34 46l16-6V26" fill="none" stroke="#f8e8d2" stroke-width="4" stroke-linejoin="round"/><path d="M44 2c-5 0-8 4-8 8 0 6 8 13 8 13s8-7 8-13c0-4-3-8-8-8z" fill="#f8e8d2"/><circle cx="44" cy="10" r="3" fill="#34142c"/>'),
   gfx: sv('0 0 58 52', '<path d="M22 6l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM44 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f8e8d2"/>'),
   note: sv('0 0 58 52', '<path d="M20 40V10l28-6v30" fill="none" stroke="#f8e8d2" stroke-width="5" stroke-linejoin="round"/><ellipse cx="13" cy="41" rx="9" ry="7" fill="#f8e8d2"/><ellipse cx="41" cy="35" rx="9" ry="7" fill="#f8e8d2"/>'),
@@ -153,7 +154,7 @@ export class UI {
   showOffer(o, kmText) {
     this.el('done').classList.add('hide');
     this.el('of-route').textContent = `${o.from.short} → ${o.to.short}`;
-    this.el('of-meta').innerHTML = `<span><b>${kmText}</b></span><span>≈ <b>$${o.fare}</b></span><span><b>${o.n}</b> ${o.n === 1 ? 'пассажир' : o.n < 5 ? 'пассажира' : 'пассажиров'}${o.lug ? ' · багаж' : ''}</span>`;
+    this.el('of-meta').innerHTML = `<span><b>${kmText}</b></span><span>≈ <b>$${o.fare}</b>${o.rain ? `<i class="wetfare" title="Дождь: тариф +25%">${ICON.rain}</i>` : ''}</span><span><b>${o.n}</b> ${o.n === 1 ? 'пассажир' : o.n < 5 ? 'пассажира' : 'пассажиров'}${o.lug ? ' · багаж' : ''}</span>`;
     const c = this.el('offer'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL();
   }
   offerTime(k) { this.el('of-bar').style.transform = `scaleX(${Math.max(0, k)})`; }
@@ -206,6 +207,7 @@ export class UI {
       <div class="srow">${ICON.cam}<i class="bar"></i><span>Масштаб камеры</span><span class="val" id="v-zoom">${Math.round(st.zoom * 100)}%</span>${slider('zoom', (st.zoom - 0.7) / 0.8)}</div>
       <div class="srow">${ICON.nav}<i class="bar"></i><span>Стрелки маршрута</span><button class="tg ${st.arrows ? 'on' : ''}" data-tg="arrows" role="switch" aria-checked="${st.arrows}" aria-label="Стрелки маршрута"></button></div>
       <div class="srow">${ICON.map}<i class="bar"></i><span>Вращение мини-карты</span><button class="tg ${st.mapRot ? 'on' : ''}" data-tg="mapRot" role="switch" aria-checked="${st.mapRot}" aria-label="Вращение мини-карты"></button></div>
+      <div class="srow">${ICON.rain}<i class="bar"></i><span>Дождь</span><button class="tg ${st.rain !== false ? 'on' : ''}" data-tg="rain" role="switch" aria-checked="${st.rain !== false}" aria-label="Дождь"></button></div>
       <div class="srow">${ICON.gfx}<i class="bar"></i><span>Графика</span>${seg('quality', [['auto', 'Авто'], ['low', 'Низк.'], ['mid', 'Средн.'], ['high', 'Выс.']], st.quality)}</div>`;
     else if (this.tab === 'sound') body.innerHTML = `
       <div class="srow">${ICON.note}<i class="bar"></i><span>Музыка</span><span class="val" id="v-music">${Math.round(st.music * 100)}%</span>${slider('music', st.music)}</div>

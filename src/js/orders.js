@@ -26,8 +26,8 @@ export class Orders {
     const t = R(); let n = t < 0.52 ? 1 : t < 0.82 ? 2 : t < 0.93 ? 3 : R.int(4, 6);
     n = Math.min(n, seats);
     const lug = R() < (['pier', 'hotel', 'marina', 'villa', 'light'].includes(from.id) || ['pier', 'hotel'].includes(to.id) ? 0.65 : 0.14);
-    const fare = Math.round((5 + 12.5 * len * KM) * (1 + 0.2 * (n - 1)));
-    this.offer = { from, to, len, n, lug, fare, par: len / 9.2 + 12 };
+    const fare = Math.round((5 + 12.5 * len * KM) * (1 + 0.2 * (n - 1)) * (this.rain ? 1.25 : 1)); // в дождь такси нужнее — тариф на четверть выше
+    this.offer = { from, to, len, n, lug, fare, rain: !!this.rain, par: len / 9.2 + 12 };
     this.set('offer'); this.h.sfx && this.h.sfx('offer');
   }
   accept() {

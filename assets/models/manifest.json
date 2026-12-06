@@ -2028,6 +2028,140 @@
     "hair": "403029"
    },
    "name": "Парень в рубашке и шортах"
+  },
+  "pd-girl": {
+   "id": "pd-girl",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4878,
+   "verts": 3283,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.68,
+   "native": {
+    "top": "3dba32",
+    "bottom": "334bf2",
+    "skin": "d49377",
+    "hair": "271d1c"
+   },
+   "name": "Девушка в топе и юбке"
+  },
+  "pd-lady": {
+   "id": "pd-lady",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4732,
+   "verts": 3232,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.7,
+   "native": {
+    "top": "399a4b",
+    "skin": "dd9562",
+    "hair": "51362b"
+   },
+   "name": "Женщина в платье"
+  },
+  "pd-suit": {
+   "id": "pd-suit",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4954,
+   "verts": 3388,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.8,
+   "native": {
+    "top": "408e37",
+    "bottom": "203290",
+    "skin": "d2906c",
+    "hair": "3e271b"
+   },
+   "name": "Деловой в костюме"
+  },
+  "pd-tourist": {
+   "id": "pd-tourist",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4814,
+   "verts": 3298,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.72,
+   "native": {
+    "top": "629c22",
+    "bottom": "0c38f2",
+    "skin": "d28962",
+    "hair": "4e3025"
+   },
+   "name": "Турист"
+  },
+  "pd-beach-f": {
+   "id": "pd-beach-f",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4960,
+   "verts": 3645,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.68,
+   "native": {
+    "top": "33b533",
+    "bottom": "1a34dd",
+    "skin": "c89a7e",
+    "hair": "2d1b10"
+   },
+   "name": "Пляжница"
+  },
+  "pd-beach-m": {
+   "id": "pd-beach-m",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4794,
+   "verts": 3129,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.78,
+   "native": {
+    "bottom": "3268ef",
+    "skin": "cd977c",
+    "hair": "352a2c"
+   },
+   "name": "Пляжник"
+  },
+  "pd-vendor": {
+   "id": "pd-vendor",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4698,
+   "verts": 3128,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.74,
+   "native": {
+    "top": "31a246",
+    "bottom": "3a34f7",
+    "skin": "e48a59",
+    "hair": "3e2b21"
+   },
+   "name": "Продавец в фартуке"
+  },
+  "pd-cop": {
+   "id": "pd-cop",
+   "group": "person",
+   "kind": "folk",
+   "tris": 4702,
+   "verts": 3322,
+   "bones": 23,
+   "tex": 512,
+   "h": 1.8,
+   "native": {
+    "top": "438a2c",
+    "bottom": "323bc7",
+    "skin": "db9c76",
+    "hair": "6a472d"
+   },
+   "name": "Полицейский"
   }
  }
 }

@@ -46,7 +46,48 @@
    "textureQuality": "standard",
    "geometry": "standard",
    "faces": 5000,
-   "tex": 512
+   "tex": 512,
+   "tint": {
+    "top": {
+     "hue": [
+      80,
+      165
+     ],
+     "sat": 0.3,
+     "val": 0.15
+    },
+    "bottom": {
+     "hue": [
+      195,
+      260
+     ],
+     "sat": 0.3,
+     "val": 0.15
+    },
+    "skin": {
+     "hue": [
+      5,
+      42
+     ],
+     "sat": 0.18,
+     "satMax": 0.75,
+     "val": 0.5
+    },
+    "hair": {
+     "hue": [
+      340,
+      45
+     ],
+     "sat": 0.12,
+     "val": 0.1,
+     "valMax": 0.48,
+     "y": [
+      0.7,
+      1.1
+     ],
+     "close": 3
+    }
+   }
   }
  },
  "models": [
@@ -1187,46 +1228,107 @@
    "lead": "person",
    "name": "Парень в рубашке и шортах",
    "prompt": "a young man with short dark brown hair and light tan skin, wearing a plain bright green short-sleeve polo shirt, plain royal blue knee-length shorts and white sneakers",
+   "h": 1.75
+  },
+  {
+   "id": "pd-girl",
+   "group": "person",
+   "lead": "person",
+   "name": "Девушка в топе и юбке",
+   "h": 1.68,
+   "prompt": "a young woman with long dark brown hair tied in a high ponytail and light tan skin, wearing a plain bright green sleeveless top, a plain royal blue flared skirt above the knee and white sneakers"
+  },
+  {
+   "id": "pd-lady",
+   "group": "person",
+   "lead": "person",
+   "name": "Женщина в платье",
+   "h": 1.7,
+   "prompt": "a woman with a dark brown shoulder-length bob haircut and light tan skin, wearing a plain bright green short-sleeve summer dress down to the knees, flared at the bottom, and white flat shoes"
+  },
+  {
+   "id": "pd-suit",
+   "group": "person",
+   "lead": "person",
+   "name": "Деловой в костюме",
+   "h": 1.8,
+   "prompt": "a businessman with short neat dark brown hair and light tan skin, wearing a plain bright green suit jacket, buttoned, over a white shirt with a dark tie, plain royal blue suit trousers and black leather shoes"
+  },
+  {
+   "id": "pd-tourist",
+   "group": "person",
+   "lead": "person",
+   "name": "Турист",
+   "h": 1.72,
+   "prompt": "a chubby middle-aged man with a round belly, short dark brown hair, a dark brown moustache and light tan skin, wearing a plain bright green loose short-sleeve camp shirt, plain royal blue knee-length shorts, white socks and brown sandals"
+  },
+  {
+   "id": "pd-beach-f",
+   "group": "person",
+   "lead": "person",
+   "name": "Пляжница",
+   "h": 1.68,
+   "prompt": "a slim young woman with long loose dark brown hair down to the shoulders and light tan skin, wearing a plain bright green one-piece swimsuit and a plain royal blue short wrap skirt tied at the hip, barefoot, slender legs clearly apart with a wide gap between them, both arms perfectly straight with straight elbows"
+  },
+  {
+   "id": "pd-beach-m",
+   "group": "person",
+   "lead": "person",
+   "name": "Пляжник",
+   "h": 1.78,
+   "prompt": "a fit young man with short dark brown hair and light tan skin, shirtless with a bare chest, wearing only plain royal blue swim shorts, barefoot",
    "tint": {
-    "top": {
-     "hue": [
-      80,
-      165
-     ],
-     "sat": 0.3,
-     "val": 0.15
-    },
-    "bottom": {
-     "hue": [
-      195,
-      260
-     ],
-     "sat": 0.3,
-     "val": 0.15
-    },
-    "skin": {
-     "hue": [
-      5,
-      42
-     ],
-     "sat": 0.18,
-     "satMax": 0.75,
-     "val": 0.5
-    },
-    "hair": {
-     "hue": [
-      340,
-      45
-     ],
-     "sat": 0.12,
-     "val": 0.1,
-     "valMax": 0.48,
-     "y": [
-      0.7,
-      1.1
-     ]
-    }
+    "hair": [
+     {
+      "hue": [
+       0,
+       360
+      ],
+      "sat": 0,
+      "val": 0,
+      "valMax": 0.5,
+      "y": [
+       0.9,
+       1.1
+      ],
+      "close": 3
+     },
+     {
+      "hue": [
+       0,
+       360
+      ],
+      "sat": 0,
+      "val": 0,
+      "valMax": 0.5,
+      "y": [
+       0.8,
+       0.9
+      ],
+      "z": [
+       -1,
+       -0.015
+      ],
+      "close": 2
+     }
+    ]
    }
+  },
+  {
+   "id": "pd-vendor",
+   "group": "person",
+   "lead": "person",
+   "name": "Продавец в фартуке",
+   "h": 1.74,
+   "prompt": "a friendly stocky shopkeeper man with a big round bare head, short dark brown hair and light tan skin, bare hands, wearing a plain bright green t-shirt, plain royal blue trousers, a long plain white apron tied at the waist and white sneakers"
+  },
+  {
+   "id": "pd-cop",
+   "group": "person",
+   "lead": "person",
+   "name": "Полицейский",
+   "h": 1.8,
+   "prompt": "a police officer, a man with short dark brown hair and light tan skin, wearing a plain bright green short-sleeve uniform shirt with a small gold badge on the chest, plain royal blue uniform trousers, a black belt, black boots and a dark navy peaked police cap"
   }
  ]
 }

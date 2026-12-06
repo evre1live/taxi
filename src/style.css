@@ -39,6 +39,8 @@ svg{display:block}
 .offer .route svg{width:calc(var(--h)*30);height:calc(var(--h)*36);flex:none}
 .offer .meta{font-size:calc(var(--h)*21);font-weight:500;color:var(--dim);margin:calc(var(--h)*7) 0 0 calc(var(--h)*43);display:flex;gap:calc(var(--h)*14)}
 .offer .meta b{color:var(--cream);font-weight:600}
+.offer .meta .wetfare{display:inline-block;vertical-align:calc(var(--h)*-4);margin-left:calc(var(--h)*5)}
+.offer .meta .wetfare svg{display:block;width:calc(var(--h)*24);height:calc(var(--h)*21)}
 .btn-accept{display:block;margin:calc(var(--h)*13) auto 0;width:calc(var(--h)*230);height:calc(var(--h)*52);border-radius:calc(var(--h)*13)!important;background:var(--mint)!important;color:#3a1728!important;font-weight:700!important;font-size:calc(var(--h)*29)!important;position:relative;overflow:hidden}
 .btn-accept i{position:absolute;left:0;bottom:0;height:calc(var(--h)*5);background:rgba(58,23,40,.45);width:100%;transform-origin:left}
 .btn-accept span{font-size:calc(var(--h)*17);opacity:.6;margin-left:calc(var(--h)*8);font-weight:600}

@@ -51,7 +51,7 @@ export class Peds {
   }
   spawn(path, s) {
     const R = this.R;
-    const pr = this.people.add({ seed: R.int(1, 1e9), y: CURB });
+    const pr = this.people.add({ seed: R.int(1, 1e9), y: CURB, cop: this.walkers.length % 23 === 11 }); // изредка среди прохожих — патрульный
     if (!pr) return;
     pr.moving = true;
     this.walkers.push({ p: pr, path, s, dir: R() < 0.5 ? 1 : -1, sp: R.range(1.0, 1.55), lat: R.range(-0.55, 0.55), st: 'walk', t: 0, ox: 0, oz: 0, cool: R() * 6, link: null, k: 0 });

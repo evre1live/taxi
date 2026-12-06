@@ -1,7 +1,7 @@
 // Контейнер города: геометрия копится по кускам (чанкам) и в конце превращается в сетки.
 import * as THREE from 'three';
 import { Batch, TBatch } from './geom.js';
-import { makeMain, makeDepth, makeTex, TEX, U } from './gfx.js';
+import { makeMain, makeDepth, makeTex, TEX, U, addKeepA } from './gfx.js';
 import { placeholder } from './sites.js';
 
 const CX = 37.5, CZ = 38;
@@ -34,14 +34,14 @@ export class World {
     const a = this.atlas.tex;
     this.mats = {
       main: makeMain(), depth: makeDepth(),
-      road: makeTex(TEX.asphalt), tile: makeTex(TEX.tile), pave: makeTex(TEX.pave), grain: makeTex(TEX.grain), grass: makeTex(TEX.grass), roof: makeTex(TEX.roof), wood: makeTex(TEX.wood),
+      road: makeTex(TEX.asphalt, { wet: 1 }), tile: makeTex(TEX.tile, { wet: 2 }), pave: makeTex(TEX.pave, { wet: 2 }), grain: makeTex(TEX.grain, { wet: 3 }), grass: makeTex(TEX.grass), roof: makeTex(TEX.roof), wood: makeTex(TEX.wood, { wet: 3 }),
       sign: makeTex(a, { alphaTest: 0.4 }),
       decal: makeTex(a, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       neon: new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, vertexColors: true }),
-      nglow: new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true }),
-      halo: new THREE.MeshBasicMaterial({ map: TEX.glow, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true }),
+      nglow: addKeepA(new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true })),
+      halo: addKeepA(new THREE.MeshBasicMaterial({ map: TEX.glow, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true })),
       // отражения огней в вечернем асфальте и в воде
-      wet: new THREE.MeshBasicMaterial({ map: TEX.streak, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true, color: 0x000000 }),
+      wet: addKeepA(new THREE.MeshBasicMaterial({ map: TEX.streak, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true, color: 0x000000 })),
     };
     return this.mats;
   }
@@ -77,7 +77,8 @@ export class World {
     M.neon.color.setScalar((0.82 + 0.18 * n) * hk);
     M.nglow.color.setScalar((0.12 + 0.5 * n) * (real ? 0.5 : 1));
     M.halo.color.setScalar(Math.max(0, n * 1.1 - 0.1) * (real ? 0.8 : 1));
-    M.wet.color.setScalar(Math.max(0, n - 0.3) / 0.7 * this.wetK * (real ? 1 : 0.38)); // без обработки кадра сложение цветов грубее — отражения слабее
+    const wetNow = U.uWet.value; // в дождь асфальт отражает огни вдвое-втрое сильнее, а зажигаются отражения раньше
+    M.wet.color.setScalar(Math.max(0, n - 0.3 + 0.25 * wetNow) / 0.7 * this.wetK * (1 + 1.5 * wetNow) * (real ? 1 : 0.38)); // без обработки кадра сложение цветов грубее — отражения слабее
     U.uNight.value = n;
   }
 }

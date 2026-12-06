@@ -301,6 +301,110 @@
         "walk": "51701f5a-2a5e-4572-94fe-d0277f58cc12",
         "run": "b537f209-e4cd-4c7a-9e58-a091607befe6"
       }
+    },
+    "pd-tourist": {
+      "concepts": [
+        {
+          "task": "bdbcc465-7bac-4e56-985f-345e8f1ed028",
+          "file": "art/tripo/raw/pd-tourist-concept1.jpg"
+        }
+      ],
+      "concept": "bdbcc465-7bac-4e56-985f-345e8f1ed028",
+      "model": "e35be453-f4a6-4aa0-9482-87c79bf60d3d",
+      "rig1": "2a895d52-4857-4a5e-8c08-ed6d12757234"
+    },
+    "pd-lady": {
+      "concepts": [
+        {
+          "task": "84ebe370-1736-46ce-a2b3-28f43c0120c8",
+          "file": "art/tripo/raw/pd-lady-concept1.jpg"
+        }
+      ],
+      "concept": "84ebe370-1736-46ce-a2b3-28f43c0120c8",
+      "model": "f13c8a6f-ed6d-494f-871f-db24f2a72d21",
+      "rig1": "91d4d131-59aa-4075-bda7-be31ceef6ba8"
+    },
+    "pd-girl": {
+      "concepts": [
+        {
+          "task": "7bbbf647-7b74-47a3-9ba7-8db90a25b08e",
+          "file": "art/tripo/raw/pd-girl-concept1.jpg"
+        }
+      ],
+      "concept": "7bbbf647-7b74-47a3-9ba7-8db90a25b08e",
+      "model": "7d40a6a0-d2bd-496b-87b2-ac3a023eb8d8",
+      "rig1": "bd4fe8cb-337b-4f2a-b4bb-e86f10a0b0f6"
+    },
+    "pd-suit": {
+      "concepts": [
+        {
+          "task": "730f032d-a91c-4185-8680-201403beb139",
+          "file": "art/tripo/raw/pd-suit-concept1.jpg"
+        }
+      ],
+      "concept": "730f032d-a91c-4185-8680-201403beb139",
+      "model": "f6818530-d582-4cac-8c26-ee9a110fef24",
+      "rig1": "3503c885-cd7a-45c7-b301-8f1525fe93ba"
+    },
+    "pd-beach-f": {
+      "concepts": [
+        {
+          "task": "27ee546c-00c1-44b7-8626-54d387776adc",
+          "file": "art/tripo/raw/pd-beach-f-concept1.jpg"
+        },
+        {
+          "task": "7a271bdd-308a-48ae-941b-a58a87941051",
+          "file": "art/tripo/raw/pd-beach-f-concept2.jpg"
+        },
+        {
+          "task": "62459838-6ec9-4a4e-bf1f-e413270933c9",
+          "file": "art/tripo/raw/pd-beach-f-concept3.jpg"
+        }
+      ],
+      "concept": "62459838-6ec9-4a4e-bf1f-e413270933c9",
+      "model": "38d63c74-9b94-4590-9de2-b0557a136f3b",
+      "rig1": "a8f73f04-cf8d-499f-80a4-05a24d9d9e09"
+    },
+    "pd-beach-m": {
+      "concepts": [
+        {
+          "task": "26a33d7c-7be3-49bc-a48c-6d1e62214f8d",
+          "file": "art/tripo/raw/pd-beach-m-concept1.jpg"
+        }
+      ],
+      "concept": "26a33d7c-7be3-49bc-a48c-6d1e62214f8d",
+      "model": "4ba18b28-d2a5-4ac0-83e9-aa298543177a",
+      "rig1": "6fc6c5a7-66a2-4d89-a58e-23774651f973"
+    },
+    "pd-vendor": {
+      "concepts": [
+        {
+          "task": "6f932f1a-97d3-4b12-818c-6159218cc542",
+          "file": "art/tripo/raw/pd-vendor-concept1.jpg"
+        },
+        {
+          "task": "39ac193f-b61f-4833-a5f6-07d68718a6ed",
+          "file": "art/tripo/raw/pd-vendor-concept2.jpg"
+        },
+        {
+          "task": "14854354-a384-48c8-88aa-a08b42a97ab4",
+          "file": "art/tripo/raw/pd-vendor-concept3.jpg"
+        }
+      ],
+      "concept": "14854354-a384-48c8-88aa-a08b42a97ab4",
+      "model": "028a0f6b-1aa6-465d-b2f6-31fbd69af47c",
+      "rig1": "53d863f2-3aa1-45b3-9cb2-3cf1688212da"
+    },
+    "pd-cop": {
+      "concepts": [
+        {
+          "task": "0ede162b-9db7-41bd-b5b8-76383bb12b29",
+          "file": "art/tripo/raw/pd-cop-concept1.jpg"
+        }
+      ],
+      "concept": "0ede162b-9db7-41bd-b5b8-76383bb12b29",
+      "model": "88fdcaf5-5c96-4691-9b95-6153f5d80052",
+      "rig1": "4eec04be-ecde-4d60-bdcb-6ea9815d4885"
     }
   },
   "ledger": [
@@ -765,6 +869,202 @@
       "type": "animate_retarget",
       "task": "b537f209-e4cd-4c7a-9e58-a091607befe6",
       "credits": 10
+    },
+    {
+      "at": "2026-12-06T16:07:27.880Z",
+      "label": "pd-tourist образец",
+      "type": "text_to_image",
+      "task": "bdbcc465-7bac-4e56-985f-345e8f1ed028",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:07:31.609Z",
+      "label": "pd-lady образец",
+      "type": "text_to_image",
+      "task": "84ebe370-1736-46ce-a2b3-28f43c0120c8",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:07:31.721Z",
+      "label": "pd-girl образец",
+      "type": "text_to_image",
+      "task": "7bbbf647-7b74-47a3-9ba7-8db90a25b08e",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:07:36.092Z",
+      "label": "pd-suit образец",
+      "type": "text_to_image",
+      "task": "730f032d-a91c-4185-8680-201403beb139",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:07:38.302Z",
+      "label": "pd-beach-f образец",
+      "type": "text_to_image",
+      "task": "27ee546c-00c1-44b7-8626-54d387776adc",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:07:41.453Z",
+      "label": "pd-beach-m образец",
+      "type": "text_to_image",
+      "task": "26a33d7c-7be3-49bc-a48c-6d1e62214f8d",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:07:41.830Z",
+      "label": "pd-vendor образец",
+      "type": "text_to_image",
+      "task": "6f932f1a-97d3-4b12-818c-6159218cc542",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:07:46.305Z",
+      "label": "pd-cop образец",
+      "type": "text_to_image",
+      "task": "0ede162b-9db7-41bd-b5b8-76383bb12b29",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:09:54.811Z",
+      "label": "pd-beach-f образец",
+      "type": "text_to_image",
+      "task": "7a271bdd-308a-48ae-941b-a58a87941051",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:10:05.472Z",
+      "label": "pd-vendor образец",
+      "type": "text_to_image",
+      "task": "39ac193f-b61f-4833-a5f6-07d68718a6ed",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:10:53.694Z",
+      "label": "pd-lady модель",
+      "type": "image_to_model",
+      "task": "f13c8a6f-ed6d-494f-871f-db24f2a72d21",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T16:10:53.887Z",
+      "label": "pd-girl модель",
+      "type": "image_to_model",
+      "task": "7d40a6a0-d2bd-496b-87b2-ac3a023eb8d8",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T16:10:54.303Z",
+      "label": "pd-suit модель",
+      "type": "image_to_model",
+      "task": "f6818530-d582-4cac-8c26-ee9a110fef24",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T16:12:20.037Z",
+      "label": "pd-beach-m модель",
+      "type": "image_to_model",
+      "task": "4ba18b28-d2a5-4ac0-83e9-aa298543177a",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T16:12:20.666Z",
+      "label": "pd-cop модель",
+      "type": "image_to_model",
+      "task": "88fdcaf5-5c96-4691-9b95-6153f5d80052",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T16:12:24.438Z",
+      "label": "pd-tourist модель",
+      "type": "image_to_model",
+      "task": "e35be453-f4a6-4aa0-9482-87c79bf60d3d",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T16:33:09.714Z",
+      "label": "pd-beach-f образец",
+      "type": "text_to_image",
+      "task": "62459838-6ec9-4a4e-bf1f-e413270933c9",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:33:16.337Z",
+      "label": "pd-vendor образец",
+      "type": "text_to_image",
+      "task": "14854354-a384-48c8-88aa-a08b42a97ab4",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T16:33:27.387Z",
+      "label": "pd-suit скелет v1.0",
+      "type": "animate_rig",
+      "task": "3503c885-cd7a-45c7-b301-8f1525fe93ba",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-06T16:33:27.439Z",
+      "label": "pd-beach-m скелет v1.0",
+      "type": "animate_rig",
+      "task": "6fc6c5a7-66a2-4d89-a58e-23774651f973",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-06T16:33:27.476Z",
+      "label": "pd-girl скелет v1.0",
+      "type": "animate_rig",
+      "task": "bd4fe8cb-337b-4f2a-b4bb-e86f10a0b0f6",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-06T16:33:37.162Z",
+      "label": "pd-lady скелет v1.0",
+      "type": "animate_rig",
+      "task": "91d4d131-59aa-4075-bda7-be31ceef6ba8",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-06T16:33:37.442Z",
+      "label": "pd-cop скелет v1.0",
+      "type": "animate_rig",
+      "task": "4eec04be-ecde-4d60-bdcb-6ea9815d4885",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-06T16:33:37.666Z",
+      "label": "pd-tourist скелет v1.0",
+      "type": "animate_rig",
+      "task": "2a895d52-4857-4a5e-8c08-ed6d12757234",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-06T16:55:40.705Z",
+      "label": "pd-beach-f модель",
+      "type": "image_to_model",
+      "task": "38d63c74-9b94-4590-9de2-b0557a136f3b",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T16:55:40.928Z",
+      "label": "pd-vendor модель",
+      "type": "image_to_model",
+      "task": "028a0f6b-1aa6-465d-b2f6-31fbd69af47c",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-06T16:55:50.971Z",
+      "label": "pd-beach-f скелет v1.0",
+      "type": "animate_rig",
+      "task": "a8f73f04-cf8d-499f-80a4-05a24d9d9e09",
+      "credits": 25
+    },
+    {
+      "at": "2026-12-06T16:55:56.224Z",
+      "label": "pd-vendor скелет v1.0",
+      "type": "animate_rig",
+      "task": "53d863f2-3aa1-45b3-9cb2-3cf1688212da",
+      "credits": 25
     }
   ]
 }

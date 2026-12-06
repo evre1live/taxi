@@ -86,7 +86,16 @@ export class Engine {
     L3(this.sun.color, [0.85, 0.78, 0.425], [0.50, 0.25, 0.20]); this.sun.intensity = PI;
     L3(this.fill.color, [0.234, 0.13, 0.161], [0.17, 0.10, 0.25]); this.fill.intensity = PI;
     L3(this.hemi.color, [0.42, 0.36, 0.46], [0.50, 0.33, 0.56]); L3(this.hemi.groundColor, [0.50, 0.36, 0.34], [0.60, 0.33, 0.42]); this.hemi.intensity = PI;
+    // дождь: солнце за тучами — прямой свет слабее и серее, тени мягче, рассеянный свет холоднее
+    const r = this.rain || 0;
+    if (r > 0.002) {
+      const g = (c, k, cool) => { const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; c.setRGB((c.r + (l * 0.9 - c.r) * cool) * k, (c.g + (l - c.g) * cool) * k, (c.b + (l * 1.14 - c.b) * cool) * k); };
+      g(this.sun.color, 1 - 0.55 * r, 0.6 * r); g(this.fill.color, 1 - 0.2 * r, 0.5 * r); g(this.hemi.color, 1 - 0.06 * r, 0.55 * r); g(this.hemi.groundColor, 1 - 0.1 * r, 0.5 * r);
+    }
+    this.sun.shadow.intensity = 1 - 0.6 * r;
   }
+  // сила дождя 0…1: свет пересчитывается, когда она заметно изменилась
+  setWeather(r) { if (Math.abs(r - (this.rain || 0)) > 0.004 || (r === 0 && this.rain)) { this.rain = r; this.setNight(this.night); return true; } return false; }
   // камера смотрит на точку target (на земле)
   look(x, z, zoom) {
     if (zoom !== undefined && zoom !== this.zoom) { this.zoom = zoom; this.updateFrustum(); }

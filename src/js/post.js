@@ -1,6 +1,7 @@
 // Обработка кадра: настоящее свечение ярких огней, мягкое плечо у пересвета, закатные цвета, затемнение по краям.
 // Сцена рисуется в буфер с запасом по яркости (огни там ярче белого), из него берётся свечение и собирается итог.
 import * as THREE from 'three';
+import { U } from './gfx.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const HEAD = 'precision highp float; varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel; vec3 s(vec2 o){ return texture2D(tSrc, vUv + o * uTexel).rgb; }\n';
@@ -24,10 +25,41 @@ void main(){
 // сборка кадра
 const FS_OUT = `precision highp float; varying vec2 vUv;
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom; uniform float uNight; uniform float uAspect; uniform float uVig; uniform float uGrade; uniform float uTime;
+uniform sampler2D tDepth; uniform float uRefl; uniform vec4 uHgt; uniform float uRefK; uniform float uRefMax; uniform vec3 uSky; uniform float uRain;
 vec3 toS(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// высота точки кадра над землёй (по глубине): камера без перспективы, поэтому это простая линейная формула
+float hgt(vec2 uv){ return uHgt.x * (uv.x * 2.0 - 1.0) + uHgt.y * (uv.y * 2.0 - 1.0) + uHgt.z * (texture2D(tDepth, uv).r * 2.0 - 1.0) + uHgt.w; }
 void main(){
-  vec3 c = texture2D(tScene, vUv).rgb;
+  vec4 sc = texture2D(tScene, vUv); vec3 c = sc.rgb;
+  // Лужи. Мокрая земля помечена в альфе кадра (чем меньше альфа, тем сильнее зеркало). Отражение предмета высотой h лежит на
+  // экране ровно под ним, на 2·h·cos(наклона) ниже, поэтому отражённый луч — это шаги вверх по столбцу кадра: где высота
+  // увиденного сравнялась с высотой луча, там и взят цвет. Мимо всего — в луже небо.
+  if (uRefl > 0.5 && sc.a < 0.98 && sc.a > 0.1) {
+    float m = clamp((1.0 - sc.a) * 1.25, 0.0, 1.0), h0 = hgt(vUv);
+    float lim = min(uRefMax, 0.997 - vUv.y), tp = 0.0, dp = 0.0, th = -1.0, best = 0.0;
+    int tries = 0;
+    // d — насколько увиденное в точке кадра выше луча. Смена знака — луч пересёк то, что видно: стену спереди (− → +)
+    // или крону и навес снизу (+ → −). Если у пересечения увиденное почти на высоте луча, это оно; большой скачок — луч прошёл за предметом.
+    float n = m > 0.62 ? 12.0 : 8.0; // у слабого зеркала (плёнка воды) шагов меньше
+    for (int i = 1; i <= 12; i++) {
+      float f = float(i) / n, t = lim * f * (0.3 + 0.7 * f); if (f > 1.0) break;
+      float d = hgt(vUv + vec2(0.0, t)) - h0 - t * uRefK;
+      if ((d > 0.0) != (dp > 0.0) && tries < 2) {
+        tries++;
+        float a = tp, b = t, da = dp, db = d;
+        for (int j = 0; j < 5; j++) { float mid = 0.5 * (a + b), dm = hgt(vUv + vec2(0.0, mid)) - h0 - mid * uRefK; if ((dm > 0.0) == (da > 0.0)) { a = mid; da = dm; } else { b = mid; db = dm; } }
+        float q = 1.0 - smoothstep(0.35, 1.1, max(da, db)); if (q > best) { best = q; th = da > 0.0 ? a : b; } if (q > 0.9) break;
+      }
+      tp = t; dp = d;
+    }
+    vec3 rf = uSky * (0.9 + 0.2 * hash(floor(gl_FragCoord.xy * 0.5)) * uRain);
+    if (th > 0.0) {
+      float wob = sin(vUv.y * 170.0 + uTime * 5.0 + sin(vUv.x * 80.0 + uTime * 1.7) * 1.6) * 0.0011 * uRain;
+      rf = mix(rf, min(texture2D(tScene, vUv + vec2(wob, th)).rgb, vec3(3.5)) * 0.92, best * (1.0 - smoothstep(0.8, 1.0, th / max(uRefMax, 1e-4))));
+    }
+    c = mix(c, rf, m * 0.66);
+  }
   vec3 b = texture2D(tBloom, vUv).rgb;
   c += b * uBloom;
   // плечо: всё, что ярче 0,8, плавно подходит к белому, а не срезается
@@ -63,23 +95,31 @@ export class Post {
     this.mDown = mk(FS_DOWN, {});
     this.mUp = mk(FS_UP, { uGain: { value: 1 } }, true);
     this.mOut = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS_OUT, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
-      uniforms: { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.2 }, uNight: { value: 0 }, uAspect: { value: 1 }, uVig: { value: 0.16 }, uGrade: { value: 1 }, uTime: { value: 0 } } });
+      uniforms: { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.2 }, uNight: { value: 0 }, uAspect: { value: 1 }, uVig: { value: 0.16 }, uGrade: { value: 1 }, uTime: { value: 0 },
+        tDepth: { value: null }, uRefl: { value: 0 }, uHgt: { value: new THREE.Vector4() }, uRefK: { value: 1 }, uRefMax: { value: 0.5 }, uSky: { value: new THREE.Color() }, uRain: U.uRain } });
+    this.depthOk = true; // буфер кадра с читаемой глубиной — для отражений в лужах
     this.rt = null; this.chain = [];
   }
-  dispose() { if (this.rt) this.rt.dispose(); for (const t of this.chain) t.dispose(); this.rt = null; this.chain = []; this.w = this.h = 0; }
+  dispose() { if (this.rt) { if (this.rt.depthTexture) this.rt.depthTexture.dispose(); this.rt.dispose(); } for (const t of this.chain) t.dispose(); this.rt = null; this.chain = []; this.w = this.h = 0; }
   // true — буферы готовы; false — видеокарта не умеет такие буферы, обработку надо выключить
   size(w, h) {
     if (w === this.w && h === this.h && this.rt && this.rt.samples === this.samples) return true;
     this.dispose(); this.w = w; this.h = h;
     const o = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
-    this.rt = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, stencilBuffer: true, samples: this.samples });
+    const mkScene = (samples, depth) => { const t = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, stencilBuffer: true, samples });
+      if (depth) { const d = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type); d.format = THREE.DepthStencilFormat; d.minFilter = d.magFilter = THREE.NearestFilter; t.depthTexture = d; }
+      t.resolveStencilBuffer = false; return t; };
+    this.rt = mkScene(this.samples, this.depthOk);
     let cw = w, ch = h;
     for (let i = 0; i < this.levels; i++) { cw = Math.max(2, cw >> 1); ch = Math.max(2, ch >> 1); this.chain.push(new THREE.WebGLRenderTarget(cw, ch, { ...o, depthBuffer: false, stencilBuffer: false })); if (cw <= 8 || ch <= 8) break; }
     // проверка: браузер должен принять такие буферы, иначе вместо игры будет чёрный экран
     const r = this.r, gl = r.getContext(), good = (t) => { r.setRenderTarget(t); return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; };
     let ok = good(this.chain[0]) && good(this.rt);
+    if (!ok && this.depthOk && good(this.chain[0])) { // без читаемой глубины (значит, и без отражений в лужах)
+      this.rt.dispose(); this.depthOk = false; this.rt = mkScene(this.samples, false); ok = good(this.rt);
+    }
     if (!ok && this.samples > 0 && good(this.chain[0])) { // без сглаживания в буфере — попробуем так
-      this.rt.dispose(); this.samples = 0; this.rt = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, stencilBuffer: true, samples: 0 }); ok = good(this.rt);
+      this.rt.dispose(); this.samples = 0; this.rt = mkScene(0, false); ok = good(this.rt);
     }
     r.setRenderTarget(null);
     if (!ok) { this.dispose(); this.ok = false; this.on = false; }
@@ -99,9 +139,16 @@ export class Post {
     for (let i = 1; i < C.length; i++) this.pass(this.mDown, C[i - 1], C[i], 1, 1);
     for (let i = C.length - 1; i > 0; i--) this.pass(this.mUp, C[i], C[i - 1], 0.5, 0.5);
     const u = this.mOut.uniforms; u.tScene.value = this.rt.texture; u.tBloom.value = C[0].texture; u.uBloom.value = this.bloom; u.uNight.value = night; u.uAspect.value = w / h; u.uVig.value = this.vig; u.uGrade.value = this.grade; u.uTime.value = time || 0;
+    // отражения в лужах: высота точки по глубине и шаг луча — из матриц камеры
+    const rf = this.rt.depthTexture && U.uWetQ.value > 1.5 && U.uWet.value > 0.003 && camera.isOrthographicCamera;
+    u.uRefl.value = rf ? 1 : 0; u.tDepth.value = this.rt.depthTexture || null;
+    if (rf) { const e = _m.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse).elements; u.uHgt.value.set(e[1], e[5], e[9], e[13]);
+      const k = (camera.top - camera.bottom) / camera.zoom / Math.max(0.2, camera.matrixWorld.elements[5]) / 2; u.uRefK.value = k; u.uRefMax.value = 15 / k;
+      const rn = U.uRain.value, L = (a, b) => a + (b - a) * night; u.uSky.value.setRGB(L(0.40 + (0.29 - 0.40) * rn, 0.035), L(0.40 + (0.35 - 0.40) * rn, 0.026), L(0.43 + (0.44 - 0.43) * rn, 0.07)); }
     r.setRenderTarget(null);
     if (vp) { const y = H - vp.y - vp.h; r.setScissorTest(true); r.setViewport(vp.x, y, vp.w, vp.h); r.setScissor(vp.x, y, vp.w, vp.h); } else { r.setScissorTest(false); r.setViewport(0, 0, W, H); }
     this.tri.material = this.mOut; r.render(this.tri, this.cam);
     r.autoClear = ac; r.shadowMap.autoUpdate = sm; r.shadowMap.needsUpdate = nu;
   }
 }
+const _m = new THREE.Matrix4();

@@ -46,8 +46,9 @@ export class Sound {
     return true;
   }
   // фон: город днём и ночью, море рядом, гараж. night 0…1, sea 0…1, place: 'city' | 'garage' | 'shop'
-  ambient(night, sea, place) {
+  ambient(night, sea, place, rain = 0) {
     if (place === 'city') this.nightK = night; const c = this.ctx; if (!c || c.currentTime < this.ambNext) return; this.ambNext = c.currentTime + 0.2;
+    if (this.rg) this.rg.gain.setTargetAtTime(place === 'city' ? rain * 0.075 : rain * 0.025, c.currentTime, 0.7); // дождь: в гараже и салоне он слышен глуше
     const t = c.currentTime, L = this.L, city = place === 'city' ? 1 : 0, set = (k, v) => { if (L[k]) L[k].g.gain.setTargetAtTime(v, t, 0.5); };
     set('amb_day', city * (1 - night) * 0.8); set('amb_night', city * night * 0.8); set('sea', city * sea); set('garage', place === 'garage' ? 1 : 0);
     if (this.ag) this.ag.gain.setTargetAtTime(L.amb_day || L.sea ? 0 : 0.02, t, 0.5); // синтезированное море — только пока нет записей
@@ -157,6 +158,10 @@ export class Sound {
       const as = c.createBufferSource(); as.buffer = nb; as.loop = true; const af = c.createBiquadFilter(); af.type = 'lowpass'; af.frequency.value = 520; this.ag = c.createGain(); this.ag.gain.value = 0.02;
       const lfo = c.createOscillator(); lfo.frequency.value = 0.13; const lg = c.createGain(); lg.gain.value = 0.012; lfo.connect(lg); lg.connect(this.ag.gain); lfo.start();
       as.connect(af); af.connect(this.ag); this.ag.connect(this.sfx); as.start();
+      // дождь: шум в двух полосах — ровный шелест и редкая дробь по крышам (громкость ведёт ambient)
+      { const rs = c.createBufferSource(); rs.buffer = nb; rs.loop = true; rs.playbackRate.value = 0.93; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1500; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7600;
+        const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 0.7; const bg = c.createGain(); bg.gain.value = 0.55;
+        this.rg = c.createGain(); this.rg.gain.value = 0; rs.connect(hp); hp.connect(lp); lp.connect(this.rg); rs.connect(bp); bp.connect(bg); bg.connect(this.rg); this.rg.connect(this.sfx); rs.start(); }
       this.next = c.currentTime + 0.3;
       for (const k of Object.keys(this.raw)) this.decode(k);
       this.setScene(this.wantScene); this.watch();

@@ -1,7 +1,7 @@
 // Мелочи езды: следы и дым шин в заносе, искры при ударе, дымок из-под капота у битой машины.
 import * as THREE from 'three';
 import { surfaceR, CURB } from './map.js';
-import { U } from './gfx.js';
+import { U, addKeepA } from './gfx.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const NQ = 900; // звеньев следа в запасе: старые затираются новыми
@@ -26,6 +26,7 @@ void main(){ float age = uT - aB.x, k = clamp(age / aB.y, 0.0, 1.0), live = step
 }`,
       transparent: true, depthWrite: false, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
+    if (add) addKeepA(this.mat);
     this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = add ? 9 : 4; scene.add(this.pts);
   }
   add(t, x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a) {
@@ -80,7 +81,7 @@ export class DriveFx {
     this.count.sparks += n;
     for (let i = 0; i < 3 + power * 4; i++) this.smoke.add(this.t, x, 0.4, z, nx * 0.8 + (Math.random() - 0.5), 0.5 + Math.random() * 0.5, nz * 0.8 + (Math.random() - 0.5), 0.6 + Math.random() * 0.4, 0.4, 1.3, 0.78, 0.74, 0.8, 0.28);
   }
-  update(dt, car, engine, night, play) {
+  update(dt, car, engine, night, play, wet = 0) {
     this.t += dt; const t = this.t;
     if (play && car.wheels && car.wheels.length === 4 && dt > 0) {
       const fx = Math.sin(car.a), fz = Math.cos(car.a), v = Math.abs(car.vf), sp = Math.hypot(car.vx, car.vz);
@@ -99,6 +100,12 @@ export class DriveFx {
               this.smoke.add(t, x + (Math.random() - 0.5) * 0.3, 0.18, z + (Math.random() - 0.5) * 0.3, car.vx * 0.1 + (Math.random() - 0.5) * 0.7, 0.45 + Math.random() * 0.5, car.vz * 0.1 + (Math.random() - 0.5) * 0.7, 0.75 + Math.random() * 0.55, 0.45, 1.5 + Math.random() * 0.7, 0.95, 0.92, 0.97, 0.2 + 0.14 * k); }
           }
         } else if (this.last[i]) this.last[i].on = false;
+      }
+      if (wet > 0.25 && sp > 3.5) { // мокрая дорога: из-под задних колёс летит водяная пыль, тем гуще, чем быстрее
+        this.sprayAcc = (this.sprayAcc || 0) + dt * wet * Math.min(42, sp * 2.8);
+        while (this.sprayAcc >= 1) { this.sprayAcc -= 1; const w = car.wheels[2 + (Math.random() < 0.5 ? 0 : 1)].position, x = car.x + fz * w.x + fx * w.z, z = car.z - fx * w.x + fz * w.z;
+          if (surfaceR(x, z) !== 'road') continue; this.count.spray = (this.count.spray || 0) + 1;
+          this.smoke.add(t, x + (Math.random() - 0.5) * 0.3, 0.12, z + (Math.random() - 0.5) * 0.3, car.vx * 0.36 - dx * 1.0 + (Math.random() - 0.5) * 1.2, 0.8 + Math.random() * 1.0, car.vz * 0.36 - dz * 1.0 + (Math.random() - 0.5) * 1.2, 0.5 + Math.random() * 0.4, 0.35, 1.7 + Math.random() * 0.5, 0.86, 0.91, 0.97, 0.34 * wet); }
       }
       if (car.damage > 0.5) { // битая машина дымит из-под капота
         this.hoodAcc += dt * (4 + car.damage * 8);
