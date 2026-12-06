@@ -6,3 +6,7 @@ shots/
 
 # сырые файлы Tripo (4K-текстуры, образы) — вне репозитория
 art/tripo/raw/
+
+# звук: склейки из ElevenLabs и заглушки для проверок (сами записи лежат в art/audio/raw)
+art/audio/in/
+art/audio/raw-fake/

@@ -1,0 +1,347 @@
+{
+ "about": "Записи ElevenLabs для игры: холст «Такси — звуки и музыка». Промпты — на холсте.",
+ "flow": "3XgWca8fLnklfO3q7d7P",
+ "sfx": [
+  {
+   "name": "ui_click",
+   "node": "1MjFVLHqpMHsnAI9dg7C",
+   "sec": 0.5,
+   "takes": 2,
+   "gens": [
+    "9TyKdd6a5aozYfI88iIr",
+    "Uo54nPKSWbqL6t46Gt79"
+   ]
+  },
+  {
+   "name": "ui_deny",
+   "node": "kPunGZQBqUxPrWNSC47M",
+   "sec": 0.6,
+   "takes": 2,
+   "gens": [
+    "3YxLzgh1Q6y8HWtTx3vE",
+    "95Wbs7OOoKCsYNhap7dp"
+   ]
+  },
+  {
+   "name": "offer",
+   "node": "EiB4ALAOsCns2b3vqMhI",
+   "sec": 1.4,
+   "takes": 2,
+   "gens": [
+    "2cWHFEyXzqnG6h9DpBPN",
+    "YbozPiBJYmN1aXc9wUm3"
+   ]
+  },
+  {
+   "name": "accept",
+   "node": "zwdroGzq18xCGRPb6w7S",
+   "sec": 1.0,
+   "takes": 2,
+   "gens": [
+    "uFHt79ikCwrDTuaFZVgx",
+    "CZJpjEOpvKqGfM4Kpj1c"
+   ]
+  },
+  {
+   "name": "cash",
+   "node": "7YcEDeAMqYJbKJsqKeC4",
+   "sec": 1.5,
+   "takes": 2,
+   "gens": [
+    "BIoELHJKuAqCHGWwGOEA",
+    "10RKa1KdIisLv7vB09AW"
+   ]
+  },
+  {
+   "name": "fanfare",
+   "node": "qs262DiNXOGPIxx5D0pA",
+   "sec": 2.2,
+   "takes": 2,
+   "gens": [
+    "vu87ZatxzL2KcvKjIYMg",
+    "XTu2mEtpfq5PNPyH5EuX"
+   ]
+  },
+  {
+   "name": "upgrade",
+   "node": "6D2kjmT5kEfbbTRTzyQn",
+   "sec": 1.6,
+   "takes": 2,
+   "gens": [
+    "7Bh6mTZGNUMoO8uR6cRy",
+    "SYDxhoasNourBiK0wu5b"
+   ]
+  },
+  {
+   "name": "door_open",
+   "node": "3YaqDjoYFGfDzVh8ozEI",
+   "sec": 0.8,
+   "takes": 2,
+   "gens": [
+    "EnHzli9w2r0Ra98KqBMo",
+    "RzYyeB4PvcMspzvgapde"
+   ]
+  },
+  {
+   "name": "door_close",
+   "node": "K1Alr9VNb2cmX8eTxjUT",
+   "sec": 0.8,
+   "takes": 2,
+   "gens": [
+    "HzNnQdkQ3Q46WMb8ilsU",
+    "VAO05ISRhOj13ZoTNMkl"
+   ]
+  },
+  {
+   "name": "trunk_open",
+   "node": "6QqnbFAOIrIrfnGNBpvi",
+   "sec": 0.9,
+   "takes": 2,
+   "gens": [
+    "WquwDrHHw335VMtKGGAk",
+    "VcOuiCmoGa5Czt9pbVcj"
+   ],
+   "use": [
+    2
+   ]
+  },
+  {
+   "name": "trunk_close",
+   "node": "hYLYHe1HZCPGt9raMcII",
+   "sec": 0.8,
+   "takes": 2,
+   "gens": [
+    "deQDgC9zhlSmYhY3PMKc",
+    "6I1aQEeCKOc5fFNkMGu4"
+   ]
+  },
+  {
+   "name": "horn",
+   "node": "ejCdH9J9yOc2wZma4Yp8",
+   "sec": 0.7,
+   "takes": 2,
+   "gens": [
+    "wpZLFTEbpeuR5KuI2fp1",
+    "RoNpNlHziOYA1S1lX59q"
+   ]
+  },
+  {
+   "name": "honk",
+   "node": "HOZnlY5XvlcvCnTeCODT",
+   "sec": 0.7,
+   "takes": 4,
+   "gens": [
+    "hasDsuplkK7SWz5kAycV",
+    "0Vaj7T2DOtSkMInhAy4f",
+    "RqQwrOt8GXS3JCh1p8tk",
+    "iQxEgcK4V9z4HJ46z3D1"
+   ],
+   "note": "первые два дубля вышли почти тишиной — перезаписан с подсказкой «loud and close»",
+   "use": [
+    3,
+    4
+   ]
+  },
+  {
+   "name": "crash_light",
+   "node": "LGeOKTYoi6VgRzJXGtkm",
+   "sec": 0.8,
+   "takes": 2,
+   "gens": [
+    "gZ6x2sxj5mlCgv90tWuq",
+    "CX0x5gHm5rSBC6ikuMby"
+   ]
+  },
+  {
+   "name": "crash_heavy",
+   "node": "mQqHimCLwMlUlJqXy7iK",
+   "sec": 1.4,
+   "takes": 2,
+   "gens": [
+    "ao7pufyD8ojcknR2HktU",
+    "LlZFvO0J2lCEDe1WO1A6"
+   ]
+  },
+  {
+   "name": "curb",
+   "node": "WsW418fY5G6kNObrByo4",
+   "sec": 0.6,
+   "takes": 2,
+   "gens": [
+    "fu3f3ZxyONFoFyNeGWC1",
+    "OOqLmUOlmzGF9XhYXnqE"
+   ],
+   "use": [
+    1
+   ]
+  },
+  {
+   "name": "hey_man",
+   "node": "j4Ai6poB3QRdNibZQBTz",
+   "sec": 1.0,
+   "takes": 2,
+   "gens": [
+    "YgitKB7XB0IIAmlkZQr8",
+    "SKuverF0EFc85cktgBd3"
+   ]
+  },
+  {
+   "name": "hey_woman",
+   "node": "CvUoz56EDDNlrVJGC1ke",
+   "sec": 1.0,
+   "takes": 2,
+   "gens": [
+    "LGuhiTRqf8FUHT7S1Q5M",
+    "eAuAcF6exRQVXQHIsG2O"
+   ]
+  },
+  {
+   "name": "splash",
+   "node": "i9xNOmJmHwdvJOshcrfA",
+   "sec": 2.0,
+   "takes": 2,
+   "gens": [
+    "5bAm2aRaukV0Hvth5r6U",
+    "nT4WCR3TDf9kpTbMjoNW"
+   ]
+  },
+  {
+   "name": "engine_start",
+   "node": "y7G7iJjfhAO17ouUyfRw",
+   "sec": 2.2,
+   "takes": 2,
+   "gens": [
+    "33zdkfqbk9CAABzte1uR",
+    "QMWL2MSxHEcjWRSTQPaK"
+   ],
+   "tail": 0.15,
+   "fade": 0.25
+  }
+ ],
+ "loops": [
+  {
+   "name": "engine_idle",
+   "node": "8zBhs7HCUmBf80Nvq3JM",
+   "sec": 6,
+   "takes": 1,
+   "gens": [
+    "dClEG6fo2LY19DDbRrdi"
+   ],
+   "ch": 1,
+   "rms": -20
+  },
+  {
+   "name": "engine_run",
+   "node": "okrUB7JzzSvbZNRyJ6ff",
+   "sec": 8,
+   "takes": 1,
+   "gens": [
+    "pENO92WBN3hOfDuOuu7F"
+   ],
+   "ch": 1,
+   "rms": -18
+  },
+  {
+   "name": "skid",
+   "node": "VQbx6Znl3RyQfdf015F2",
+   "sec": 4,
+   "takes": 1,
+   "gens": [
+    "S8FHOyCo9k26cIYxixI5"
+   ],
+   "ch": 1,
+   "rms": -18
+  },
+  {
+   "name": "amb_day",
+   "node": "55u3XbRyyFoEi4QILvJg",
+   "sec": 20,
+   "takes": 1,
+   "gens": [
+    "wf0CmqJgbRP22pZMR1gX"
+   ],
+   "ch": 2,
+   "rms": -24
+  },
+  {
+   "name": "amb_night",
+   "node": "XIkDjdf6iNwmM2HfMp4L",
+   "sec": 20,
+   "takes": 1,
+   "gens": [
+    "pw5rgUC19PyA8tkgOjIV"
+   ],
+   "ch": 2,
+   "rms": -24
+  },
+  {
+   "name": "sea",
+   "node": "W3EM4lPjkzL8Yvp5olwz",
+   "sec": 15,
+   "takes": 1,
+   "gens": [
+    "Tc4JnTrjSTVG0Az7mMEg"
+   ],
+   "ch": 2,
+   "rms": -24
+  },
+  {
+   "name": "garage",
+   "node": "BwzVF789SkqPvvUSuFBU",
+   "sec": 15,
+   "takes": 1,
+   "gens": [
+    "unDti9eNusnyPNK8bBD9"
+   ],
+   "ch": 2,
+   "rms": -26
+  }
+ ],
+ "music": [
+  {
+   "name": "radio_day_1",
+   "node": "D91mvwRJlUVJMHF9dNT6",
+   "sec": 80,
+   "takes": 1,
+   "gens": [
+    "I5cHe7Ull6Ix0pxDxCr8"
+   ]
+  },
+  {
+   "name": "radio_day_2",
+   "node": "XATHhVsIg1qHVqXUMPNJ",
+   "sec": 80,
+   "takes": 1,
+   "gens": [
+    "pFwy4PsmsX71LUTE35uJ"
+   ]
+  },
+  {
+   "name": "radio_night",
+   "node": "2ud4cfBJMRIn7L0csxYp",
+   "sec": 80,
+   "takes": 1,
+   "gens": [
+    "Tb12uCnZsa5kDfHgcOAm"
+   ]
+  },
+  {
+   "name": "menu",
+   "node": "Qatou2L2LQLvVR5NBLIT",
+   "sec": 50,
+   "takes": 1,
+   "gens": [
+    "o3kbQLRVkr55D6bLvo7h"
+   ]
+  }
+ ],
+ "spent": {
+  "sfx": 154,
+  "loops": 294,
+  "music_menu": 750,
+  "music_radio": 3600,
+  "sandbox": 38,
+  "total": 4836,
+  "note": "по счётчику аккаунта: было 6 832 свободных, стало 1 996"
+ }
+}

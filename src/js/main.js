@@ -38,12 +38,12 @@ async function boot() {
   const canvas = document.getElementById('game'), root = document.getElementById('ui');
   const G = { state: 'load', ret: 'menu', time: 60, shake: 0, zoom: 1, cam: { x: 0, z: 0 }, fps: [], auto: false, speedMul: 1, enter: null };
   load();
-  const sound = new Sound();
+  const sound = new Sound(); sound.load(); // записи звука качаются, пока строится город
   const H = {
     click: () => sound.play('click'), deny: () => sound.play('deny'),
     accept: () => { if (G.state !== 'play') return; if (orders.state === 'offer') orders.accept(); else if (G.enter) { H[G.enter.func === 'shop' ? 'shop' : 'garage'](); } },
     play: () => {
-      sound.start(); sound.setVol(S.set.music, S.set.sfx); setState('play');
+      setState('play'); sound.start(); sound.setVol(S.set.music, S.set.sfx); sound.play('engine_start'); // сначала состояние: музыка сразу включит радио, а не тему меню
       if (!S.set.seenHelp) { S.set.seenHelp = true; save(); ui.help(input.touch || coarse); G.state = 'help'; }
       else if (!G.tipRot && (input.touch || coarse) && innerHeight > innerWidth) { G.tipRot = true; ui.toast('Удобнее играть, повернув телефон горизонтально', 3.5); }
     },
@@ -58,7 +58,7 @@ async function boot() {
     shopShow: (id) => show.setCar(id), garageShow: (k) => show.setPart(k),
     buy: (id) => { const c = CARS[id]; if (S.money < c.price || S.owned.includes(id)) return; S.money -= c.price; S.owned.push(id); S.car = id; save(); sound.play('buy'); ui.setMoney(S.money); car.setModel(id, S.up[id]); ui.renderShop(); ui.toast(`${c.name} — ваша!`); },
     select: (id) => { if (!S.owned.includes(id)) return; S.car = id; save(); sound.play('accept'); car.setModel(id, S.up[id]); ui.renderShop(); },
-    upgrade: (k) => { const lv = S.up[S.car][k]; if (lv >= 3) return; const price = UPG[k].price[lv]; if (S.money < price) { sound.play('deny'); return; } S.money -= price; S.up[S.car][k] = lv + 1; save(); sound.play('buy'); ui.setMoney(S.money); car.up = S.up[S.car]; car.recalc(); ui.renderGarage(); },
+    upgrade: (k) => { const lv = S.up[S.car][k]; if (lv >= 3) return; const price = UPG[k].price[lv]; if (S.money < price) { sound.play('deny'); return; } S.money -= price; S.up[S.car][k] = lv + 1; save(); sound.play('upgrade'); ui.setMoney(S.money); car.up = S.up[S.car]; car.recalc(); ui.renderGarage(); },
     setting: (k, v) => { if (k === 'music' || k === 'sfx') sound.setVol(S.set.music, S.set.sfx); if (k === 'quality') applyQuality(); if (k === 'touch') { input.mode = v; ui.setTouch(input.touch || coarse, v); } save(); },
   };
   const ui = new UI(root, H);
@@ -115,7 +115,9 @@ async function boot() {
     onPay: (r) => { ui.showDone(r); ui.setMoney(S.money); },
     onToast: (t) => ui.toast(t), sfx: (n) => sound.play(n),
   });
-  peds.onScare = (p, d) => { if (d < 2.4) { sound.play('eh'); orders.scare(); } };
+  // с какой стороны экрана источник звука: −1 слева … 1 справа
+  const panOf = (x, z) => { const e = engine.camera.matrixWorld.elements; return clamp(((x - car.x) * e[0] + (z - car.z) * e[2]) / 30, -0.85, 0.85); };
+  peds.onScare = (p, d) => { if (d < 2.4) { sound.play('eh', 1, p && p.x != null ? panOf(p.x, p.z) : 0); orders.scare(); } };
   { const st = poiById('laundry').stop; car.place(st.x - 2.5, st.z, st.ang); } // старт у прачечной «Фламинго»
   G.cam.x = car.x; G.cam.z = car.z;
 
@@ -126,6 +128,7 @@ async function boot() {
   applyQuality();
   function setState(st) {
     G.state = st; engine.shadowDirty = true;
+    sound.setScene(st === 'play' || st === 'help' || st === 'pause' || (st === 'settings' && G.ret === 'pause') ? 'drive' : 'menu');
     ui.screen(st === 'play' ? null : st === 'settings' ? 'set' : st);
     input.enabled = st === 'play';
     sound.pause(st !== 'play');
@@ -152,8 +155,8 @@ async function boot() {
       else car.update(dt, input.poll(), traffic.dyn);
       orders.update(dt);
       if (car.impact > 2.2) { const k = clamp(car.impact / 9, 0.15, 1); sound.play('crash', k); G.shake = Math.max(G.shake, k * 0.5); if (car.impact > 3.2) orders.crash(car.impact); }
-      for (const e of car.events) { if (e.t === 'curb') sound.play('curb', clamp(e.v / 10, 0.3, 1)); else if (e.t === 'rescue') ui.toast('Машину вытащили на дорогу'); } car.events.length = 0;
-      for (const e of traffic.events) { const d = Math.hypot(e.x - car.x, e.z - car.z); if (d < 45) sound.play('honk', clamp(1 - d / 50, 0.1, 1)); } traffic.events.length = 0;
+      for (const e of car.events) { if (e.t === 'curb') sound.play('curb', clamp(e.v / 10, 0.3, 1)); else if (e.t === 'rescue') { sound.play('splash'); ui.toast('Машину вытащили на дорогу'); } } car.events.length = 0;
+      for (const e of traffic.events) { const d = Math.hypot(e.x - car.x, e.z - car.z); if (d < 45) sound.play('honk', clamp(1 - d / 50, 0.1, 1), panOf(e.x, e.z)); } traffic.events.length = 0;
     } else if (st === 'menu' || st === 'help') { car.update(dt, { thr: 0, steer: 0, hand: true, abs: null }, traffic.dyn); traffic.events.length = 0; car.events.length = 0; }
     people.update(dt);
     // камера
@@ -169,11 +172,15 @@ async function boot() {
     if (G.fixedDt) dt = G.fixedDt;
     const st = G.state;
     ui.tick(dt);
-    if (st === 'shop' || st === 'garage') { show.update(dt); show.render(); window.__frames = (window.__frames || 0) + 1; return; }
+    if (st === 'shop' || st === 'garage') { sound.ambient(st === 'garage' ? 1 : 0.35, 0, st); show.update(dt); show.render(); window.__frames = (window.__frames || 0) + 1; return; }
     const n = G.steps || 1; for (let i = 0; i < n; i++) step(dt);
     if (st === 'play') { sound.engine(car.speed / car.P.vmax, G.auto ? 0.5 : input.abs ? input.abs.mag : Math.abs(input.thr), car.skid, true); hud(dt); }
     if (st !== 'load') sound.tick();
     const ng = G.forceNight != null ? G.forceNight : nightAt(G.time);
+    // море слышно, когда вода рядом: считаем долю воды вокруг машины три раза в секунду
+    G.seaT = (G.seaT || 0) - dt;
+    if (G.seaT <= 0) { G.seaT = 0.33; let w = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, cx = Math.cos(a), sz = Math.sin(a); if (surfaceR(car.x + cx * 15, car.z + sz * 15) === 'water') w += 1.5; if (surfaceR(car.x + cx * 30, car.z + sz * 30) === 'water') w += 1; } G.seaK = Math.min(1, w / 8); }
+    if (st !== 'load') sound.ambient(ng, G.seaK || 0, 'city');
     if (Math.abs(ng - engine.night) > 0.002 || !G.nightInit) { G.nightInit = true; engine.setNight(ng); world.setNight(ng); car.setNight(ng); }
     if (st === 'settings') { const r = ui.previewRect(); engine.viewport = r; engine.updateFrustum(); G.zoom = S.set.zoom; G.cam.x = car.x; G.cam.z = car.z; }
     const shx = G.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * G.shake * 0.5 : 0;

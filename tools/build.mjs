@@ -54,6 +54,11 @@ writeFileSync(join(out, 'index.html'), html);
 const md = join(root, 'assets/models');
 if (existsSync(md)) { mkdirSync(join(out, 'models'), { recursive: true }); for (const f of readdirSync(md)) if (/\.(mesh\.json|webp)$/.test(f)) copyFileSync(join(md, f), join(out, 'models', f)); }
 
+// звук из ElevenLabs: дорожка коротких звуков, петли и музыка (готовит tools/audio.py)
+const ad = join(root, 'assets/audio');
+if (existsSync(ad)) { mkdirSync(join(out, 'audio'), { recursive: true }); for (const f of readdirSync(ad)) if (/\.mp3$/.test(f)) copyFileSync(join(ad, f), join(out, 'audio', f)); }
+if (existsSync(join(ad, 'manifest.json')) && JSON.parse(readFileSync(join(ad, 'manifest.json'), 'utf8')).fake) console.warn('  ВНИМАНИЕ: в assets/audio — заглушки вместо записей. Публиковать такую сборку нельзя.');
+
 // статические файлы (если есть)
 const st = join(root, 'src/static');
 if (existsSync(st)) for (const f of readdirSync(st)) copyFileSync(join(st, f), join(out, f));

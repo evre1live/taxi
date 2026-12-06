@@ -26,12 +26,24 @@ ok('в магазине миниатюры трёх машин', await ev(`retur
 await ev(`d.car.doorTarget = [1, 0]; d.car.lidTarget = 1; d.sim(0.7);`);
 ok('дверь и багажник модели открываются', await ev(`const c = d.car; return c.doors[0].visible && !c.doors[1].visible && c.lid.visible && c.cutU.uBoxOn.value.x === 1 && c.cutU.uBoxOn.value.z === 1 && Math.abs(c.doors[0].rotation.y) > 0.8`));
 await ev(`d.car.doorTarget = [0, 0]; d.car.lidTarget = 0; d.sim(1.2);`);
+// 1в. звук: записи вместо синтеза
+await page.waitForFunction(() => { const s = window.__dbg.sound; return s.bank && s.L.engine_run && s.L.amb_day; }, null, { timeout: 30000 });
+ok('записи звука раскодированы', await ev(`const s = d.sound; return s.ctx.state === 'running' && s.bank.duration > 8 && Math.abs(s.shift) < 0.08 && ['engine_idle', 'engine_run', 'skid', 'amb_day'].every(k => s.L[k])`), await ev(`return 'сдвиг ' + d.sound.shift.toFixed(4) + ', метка ' + (d.sound.syncPeak || 0).toFixed(2)`));
+ok('короткие звуки играют записью', await ev(`const s = d.sound; return ['ui_click', 'offer', 'cash', 'door_open', 'trunk_close', 'crash_heavy', 'horn', 'honk', 'hey_man', 'splash'].every(n => s.one(n, 0.01)) && s.one('honk', 0.01, 1, -0.6) && !s.one('такого нет')`));
+await page.waitForFunction(() => { const s = window.__dbg.sound; return s.mel && !s.mel.paused && s.mel.currentTime > 0.3; }, null, { timeout: 30000 }).catch(() => {});
+ok('за рулём играет радио', await ev(`const s = d.sound; return s.recMusic && s.scene === 'drive' && s.track === 'radio_day_1' && !s.viaBlob && !s.mel.paused && s.mel.currentTime > 0.3`), await ev(`const s = d.sound; return s.track + ' ' + (s.mel ? s.mel.currentTime.toFixed(1) : '-')`));
+// конец записи: плавный уход и следующая тема
+await ev(`const s = d.sound; s.mel.currentTime = s.tm.end - 1.1;`);
+await page.waitForFunction(() => { const s = window.__dbg.sound; return s.track === 'radio_day_2' && !s.mel.paused && s.mel.currentTime > 0.2; }, null, { timeout: 15000 }).catch(() => {});
+ok('радио само переходит к следующей теме', await ev(`const s = d.sound; return s.track === 'radio_day_2' && !s.mel.paused && s.mel.currentTime > 0.2 && s.mel.currentTime < 8`), await ev(`const s = d.sound; return s.track + ' ' + s.mel.currentTime.toFixed(1)`));
 ok('и закрываются', await ev(`const c = d.car; return !c.doors[0].visible && !c.lid.visible && c.cutU.uBoxOn.value.x === 0`));
 
 // 2. клавиатура: газ и руль
 const p0 = await ev(`d.car.place(4.8, 20, Math.PI); return [d.car.x, d.car.z]`);
 await page.keyboard.down('KeyW'); await ev(`d.sim(1.5)`); const v1 = await ev(`return d.car.speed`); await page.keyboard.up('KeyW');
 ok('W разгоняет машину', v1 > 5, v1.toFixed(1) + ' м/с');
+await frames(page, 2);
+ok('мотор звучит записью', await ev(`const s = d.sound; return s.L.engine_run.g.gain.value > 0.02 && s.eg.gain.value < 0.005`), await ev(`return d.sound.L.engine_run.g.gain.value.toFixed(3)`));
 await page.keyboard.down('KeyS'); await ev(`d.sim(1.2)`); const v2 = await ev(`return d.car.vf`); await page.keyboard.up('KeyS');
 ok('S тормозит', v2 < 2, v2.toFixed(1) + ' м/с');
 // место для поворота — у остановки, от которой дальше всего до машин потока (иначе встречная может упереться в бампер)
@@ -68,9 +80,14 @@ await page.click('#s-pause [data-a="resume"]'); await frames(page, 2);
 ok('«Продолжить» возвращает в игру', await ev(`return d.G.state`) === 'play');
 
 // 6. автосалон из города (E у остановки) и покупка
+// тему салона плееру подсовываем испорченной: игра должна скачать файл сама и сыграть его из памяти
+await page.route('**/audio/music-menu.mp3', r => r.request().resourceType() === 'media' ? r.fulfill({ status: 200, contentType: 'audio/mpeg', body: 'это не звук' }) : r.continue());
 await ev(`d.orders.cancel && d.orders.state !== 'free' && d.orders.cancel(); d.orders.next = 999; d.tp('dealer'); d.sim(0.5);`); await frames(page, 2);
 await page.keyboard.press('KeyE'); await frames(page, 3);
 ok('E у автосалона открывает магазин', await ev(`return d.G.state`) === 'shop');
+await page.waitForFunction(() => { const s = window.__dbg.sound; return s.track === 'menu' && !s.mel.paused && s.mel.currentTime > 0.2; }, null, { timeout: 15000 }).catch(() => {});
+ok('в салоне играет своя тема', await ev(`const s = d.sound; return s.scene === 'menu' && s.track === 'menu' && !s.mel.paused && s.mel.currentTime > 0.2`), await ev(`const s = d.sound; return s.track + ' ' + s.mel.currentTime.toFixed(1)`));
+ok('плеер не взял файл — музыка играет из памяти', await ev(`const s = d.sound; return s.viaBlob && s.recMusic && /^blob:/.test(s.mel.currentSrc)`));
 await page.click('[data-car="marina"]'); await frames(page, 2);
 ok('дорогая машина заблокирована', await ev(`return document.querySelector('#sh-btn').classList.contains('lock')`));
 await ev(`d.S.money = 700; d.ui.setMoney(700, false); d.ui.renderShop();`);
@@ -126,15 +143,20 @@ const errs3 = page.logs.slice();
 
 // 10. модели не пришли (нет сети) — игра идёт на машинах из кода
 const fctx = await b.newContext({ viewport: { width: 960, height: 540 } });
-await fctx.route('**/models/**', r => r.abort());
+await fctx.route('**/models/**', r => r.abort()); await fctx.route('**/audio/**', r => r.abort());
 page = await fctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs.push('pageerror: ' + e.message));
 await page.goto(URL0); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
 ok('без моделей: игра запускается на машинах из кода', await ev(`return d.car.model === null && d.car.wheels.length === 4 && d.traffic.protos.every(p => !p.model)`));
 await page.click('#m-play'); await frames(page, 2); await page.click('[data-a="helpok"]'); await frames(page, 2);
 await page.keyboard.down('KeyW'); await ev(`d.sim(1.5)`); await page.keyboard.up('KeyW');
+await frames(page, 2);
+ok('без записей: играет синтез', await ev(`const s = d.sound; s.play('cash'); s.play('door_open'); s.play('upgrade'); return !s.bank && !s.L.engine_run && s.eg.gain.value > 0.005`), await ev(`return 'мотор-синтез ' + d.sound.eg.gain.value.toFixed(3) + ', записанная музыка: ' + d.sound.recMusic`));
 ok('без моделей: машина едет, магазин открывается', await ev(`const v = d.car.speed; d.H.pause(); d.H.shop(); return v > 5 && d.G.state === 'shop'`), page.logs.join(' ; '));
 errs3.push(...page.logs);
 await b.close();
+// страж выпуска: в игру должны уйти настоящие записи, а не заглушки для проверок
+const man = JSON.parse((await import('node:fs')).readFileSync(new URL('../assets/audio/manifest.json', import.meta.url), 'utf8'));
+ok('звук — настоящие записи, не заглушки', !man.fake, 'в assets/audio лежат заглушки: нужны записи в art/audio/raw и python3 tools/audio.py build');
 const errs = [...errs1, ...errs2, ...errs3].filter(l => !l.includes('GPU stall'));
 ok('в консоли нет ошибок', errs.length === 0, errs.slice(0, 3).join(' ; '));
 console.log(res.join('\n')); console.log(fail ? `\nСбоев: ${fail}` : `\nВсе ${res.length} проверок пройдены`);

@@ -68,22 +68,22 @@ export class Orders {
     this.pax.forEach((p, i) => {
       p.wave = 0; p.jobs = [{ t: 'wait', d: 0.4 + i * 0.5 }];
       if (i === 0 && o.lug) {
-        p.jobs.push({ t: 'do', f: () => { c.lidTarget = 1; this.h.sfx('door'); } }, { t: 'walk', x: () => c.trunkPoint(_t).x, z: () => c.trunkPoint(_t).z, sp: 1.6 }, { t: 'wait', d: 0.35 },
-          { t: 'do', f: q => { q.look.bag = null; q.dirty = true; } }, { t: 'wait', d: 0.25 }, { t: 'do', f: () => { c.lidTarget = 0; this.h.sfx('door'); } });
+        p.jobs.push({ t: 'do', f: () => { c.lidTarget = 1; this.h.sfx('trunk_open'); } }, { t: 'walk', x: () => c.trunkPoint(_t).x, z: () => c.trunkPoint(_t).z, sp: 1.6 }, { t: 'wait', d: 0.35 },
+          { t: 'do', f: q => { q.look.bag = null; q.dirty = true; } }, { t: 'wait', d: 0.25 }, { t: 'do', f: () => { c.lidTarget = 0; this.h.sfx('trunk_close'); } });
       }
-      p.jobs.push({ t: 'do', f: () => { if (!c.doorTarget[di]) { c.doorTarget[di] = 1; this.h.sfx('door'); } } }, { t: 'walk', x: () => c.doorPoint(sd, _t).x, z: () => c.doorPoint(sd, _t).z, sp: 1.6 }, { t: 'wait', d: 0.22 }, { t: 'do', f: q => { q.vis = false; q.dirty = true; q.inCar = true; } });
+      p.jobs.push({ t: 'do', f: () => { if (!c.doorTarget[di]) { c.doorTarget[di] = 1; this.h.sfx('door_open'); } } }, { t: 'walk', x: () => c.doorPoint(sd, _t).x, z: () => c.doorPoint(sd, _t).z, sp: 1.6 }, { t: 'wait', d: 0.22 }, { t: 'do', f: q => { q.vis = false; q.dirty = true; q.inCar = true; } });
     });
     this.set('boarding');
   }
   startAlight() {
     const o = this.order, c = this.car; c.locked = true;
     const sd = this.sd = this.side(o.to.wait), di = sd > 0 ? 0 : 1;
-    c.doorTarget[di] = 1; this.h.sfx('door');
+    c.doorTarget[di] = 1; this.h.sfx('door_open');
     const st = o.to.stop;
     this.pax.forEach((p, i) => {
       const dp = c.doorPoint(sd, {}), k = i - (o.n - 1) / 2;
       p.jobs = [{ t: 'wait', d: 0.45 + i * 0.5 }, { t: 'do', f: q => { q.x = dp.x; q.z = dp.z; q.vis = true; q.inCar = false; q.dirty = true; q.a = Math.atan2(st.nx, st.nz); if (i === 0) this.pay(); } }];
-      if (i === 0 && o.lug) p.jobs.push({ t: 'do', f: () => { c.lidTarget = 1; } }, { t: 'walk', x: c.trunkPoint({}).x, z: c.trunkPoint({}).z }, { t: 'wait', d: 0.3 }, { t: 'do', f: q => { q.look.bag = 'suitcase'; q.dirty = true; } }, { t: 'do', f: () => { c.lidTarget = 0; this.h.sfx('door'); } });
+      if (i === 0 && o.lug) p.jobs.push({ t: 'do', f: () => { c.lidTarget = 1; this.h.sfx('trunk_open'); } }, { t: 'walk', x: c.trunkPoint({}).x, z: c.trunkPoint({}).z }, { t: 'wait', d: 0.3 }, { t: 'do', f: q => { q.look.bag = 'suitcase'; q.dirty = true; } }, { t: 'do', f: () => { c.lidTarget = 0; this.h.sfx('trunk_close'); } });
       p.jobs.push({ t: 'walk', x: o.to.wait.x + (st.kind === 'h' ? k * 0.7 : 0), z: o.to.wait.z + (st.kind === 'h' ? 0 : k * 0.7), sp: 1.7 }, { t: 'walk', x: o.to.door.x, z: o.to.door.z, sp: 1.6 }, { t: 'do', f: q => { q.gone = true; } });
     });
     this.set('alight');
@@ -111,7 +111,7 @@ export class Orders {
       else if (o.wait > 120) { this.h.onToast && this.h.onToast('Пассажир не дождался'); this.cancel(); }
     } else if (this.state === 'boarding') {
       let all = true; for (const p of this.pax) { if (!p.inCar) { this.runJobs(p, dt); all = false; } }
-      if (all && !this.closing) { this.closing = 0.001; c.doorTarget[0] = c.doorTarget[1] = 0; this.h.sfx('door'); }
+      if (all && !this.closing) { this.closing = 0.001; c.doorTarget[0] = c.doorTarget[1] = 0; this.h.sfx('door_close'); }
       if (this.closing) { this.closing += dt; if (this.closing > 0.5) { this.closing = 0; c.locked = false; this.set('ride'); this.routeT = 0; } }
     } else if (this.state === 'ride') {
       o.time += dt;
@@ -119,7 +119,7 @@ export class Orders {
     } else if (this.state === 'alight') {
       let away = true;
       for (const p of this.pax) { if (!p.gone) this.runJobs(p, dt); if (p.inCar !== false || Math.hypot(p.x - c.x, p.z - c.z) < 2.0 && !p.gone) away = false; }
-      if (away && c.locked) { c.doorTarget[0] = c.doorTarget[1] = 0; c.lidTarget = 0; c.locked = false; this.h.sfx('door'); this.doneT = 0; this.set('done'); }
+      if (away && c.locked) { c.doorTarget[0] = c.doorTarget[1] = 0; c.lidTarget = 0; c.locked = false; this.h.sfx('door_close'); this.doneT = 0; this.set('done'); }
     } else if (this.state === 'done') {
       this.doneT += dt;
       let left = 0; for (const p of this.pax) { if (!p.gone) { this.runJobs(p, dt); left++; } }

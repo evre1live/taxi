@@ -11,13 +11,21 @@ export const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, normalize } from 'node:path';
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.mp3': 'audio/mpeg' };
 const pub = join(root, 'public');
 const srv = createServer(async (req, res) => {
   try {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
     const f = normalize(join(pub, p)); if (!f.startsWith(pub)) { res.writeHead(403); res.end(); return; }
-    const d = await readFile(f); res.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); res.end(d);
+    const d = await readFile(f), head = { 'content-type': TYPES[extname(f)] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' };
+    // отдача по частям, как у настоящих хостингов: без неё плеер браузера не умеет перематывать музыку
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (m && (m[1] || m[2])) {
+      const a = m[1] ? +m[1] : Math.max(0, d.length - +m[2]), b = m[1] && m[2] ? Math.min(+m[2], d.length - 1) : d.length - 1;
+      if (a > b || a >= d.length) { res.writeHead(416, { 'content-range': `bytes */${d.length}` }); res.end(); return; }
+      res.writeHead(206, { ...head, 'content-range': `bytes ${a}-${b}/${d.length}` }); res.end(d.subarray(a, b + 1)); return;
+    }
+    res.writeHead(200, head); res.end(d);
   } catch { res.writeHead(404); res.end(); }
 });
 await new Promise(r => srv.listen(0, '127.0.0.1', r));
