@@ -71,7 +71,7 @@ bool inBox(vec3 a, vec3 b) { return all(greaterThanEqual(vLoc, a)) && all(lessTh
 bool inWheel(vec4 w) { return abs(vLoc.x - w.x) < uWheelHW && distance(vLoc.yz, w.yz) < w.w; }
 #endif
 #ifdef CAR_PAINT
-uniform vec3 uPaintFrom; uniform vec3 uPaintTo; uniform vec2 uPaintK; uniform vec4 uRim; uniform vec4 uPWheel[4];
+uniform vec3 uPaintFrom; uniform vec3 uPaintTo; uniform vec2 uPaintK; uniform vec4 uPaintKeep; uniform vec4 uRim; uniform vec4 uPWheel[4];
 vec3 pRgb2hsv(vec3 c) { vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1.0e-10)), d / (q.x + 1.0e-10), q.x); }
 vec3 pHsv2rgb(vec3 c) { vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0); vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www); return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y); }
 bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) < w.w; }
@@ -86,12 +86,12 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef CAR_PAINT
   // перекраска: пиксели цвета заводской краски (по тону) получают новый цвет, блики и тени остаются.
-  // Огни (альфа текстуры) и всё, что выше крыши (табличка такси), не трогаем. Диски — светлый металл внутри колёс
+  // Огни (альфа текстуры) и табличку такси на крыше (ящик uPaintKeep) не трогаем. Диски — светлый металл внутри колёс
   if (diffuseColor.a > 0.97 && (uPaintK.x > 0.0 || uRim.a > 0.0)) {
     vec3 sc = pow(max(diffuseColor.rgb, 0.0), vec3(1.0 / 2.2)), hsv = pRgb2hsv(sc);
     bool wh = pWheel(uPWheel[0]) || pWheel(uPWheel[1]) || pWheel(uPWheel[2]) || pWheel(uPWheel[3]);
     if (wh) { if (uRim.a > 0.0) { float k = clamp((hsv.z - 0.4) / 0.2, 0.0, 1.0) * clamp((0.4 - hsv.y) / 0.15, 0.0, 1.0) * uRim.a; sc = mix(sc, uRim.rgb * (0.3 + 0.85 * hsv.z), k); } }
-    else if (uPaintK.x > 0.0 && vLoc.y < uPaintK.y) {
+    else if (uPaintK.x > 0.0 && !(vLoc.y > uPaintKeep.w && abs(vLoc.x) < uPaintKeep.x && vLoc.z > uPaintKeep.y && vLoc.z < uPaintKeep.z)) {
       float dh = abs(hsv.x - uPaintFrom.x); dh = min(dh, 1.0 - dh) * 360.0;
       float k = clamp((42.0 - dh) / 14.0, 0.0, 1.0) * clamp((hsv.y - 0.1) / 0.14, 0.0, 1.0) * uPaintK.x;
       sc = mix(sc, pHsv2rgb(vec3(uPaintTo.x, min(1.0, hsv.y / uPaintFrom.y * uPaintTo.y), min(1.0, hsv.z / uPaintFrom.z * uPaintTo.z))), k);
@@ -193,13 +193,14 @@ export function lampGlow(L0, L1, W, sig, size = 0.95) {
 export function dentUniforms() { const V = (n, f) => Array.from({ length: n }, f); return { uDentP: { value: V(4, () => new THREE.Vector4()) }, uDentD: { value: V(4, () => new THREE.Vector3()) } }; }
 // Заводская краска такси в текстуре модели [тон 0…360, насыщенность, яркость] — по ней шейдер узнаёт кузов
 // Четвёртое число — 1, если табличка такси на крыше того же цвета, что кузов: тогда всё, что выше стёкол, не красим
-export const TAXI_PAINT = { 'taxi-palma': [37.8, 0.765, 0.851, 1], 'taxi-marina': [171.2, 0.565, 0.686, 0], 'taxi-costa': [6.8, 0.521, 0.91, 0] };
+// заводская краска модели: оттенок (градусы), насыщенность, яркость; ящик таблички такси на крыше [полуширина, z от, z до, выше какой высоты] — её не красим
+export const TAXI_PAINT = { 'taxi-palma': [37.8, 0.765, 0.851, [0.36, -0.33, 0, 1.585]], 'taxi-marina': [171.2, 0.565, 0.686, [0.28, -0.12, 0.14, 1.6]], 'taxi-costa': [6.8, 0.521, 0.91, [0.45, -0.04, 0.31, 2.05]] };
 const hsvOf = (color) => { const r = (color >> 16 & 255) / 255, g = (color >> 8 & 255) / 255, b = (color & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d > 1e-6) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, mx > 0 ? d / mx : 0, mx]; };
 // перекраска кузова и дисков для carMat: me — описание модели (колёса, высота стёкол); красить — setPaint
 export function paintUniforms(me) {
-  const w = me.wheels || [], from = TAXI_PAINT[me.id] || [0, 1, 1];
+  const w = me.wheels || [], from = TAXI_PAINT[me.id] || [0, 1, 1], kb = from[3] || [0, 0, 0, 99];
   return { uPaintFrom: { value: new THREE.Vector3(from[0] / 360, from[1], from[2]) }, uPaintTo: { value: new THREE.Vector3(0, 0, 1) },
-    uPaintK: { value: new THREE.Vector2(0, from[3] && me.glass ? me.glass.y[1] + 0.07 : 99) }, // y — выше этой высоты краску не трогаем: там табличка такси
+    uPaintK: { value: new THREE.Vector2(0, 0) }, uPaintKeep: { value: new THREE.Vector4(kb[0], kb[1], kb[2], kb[3]) },
     uRim: { value: new THREE.Vector4(1, 1, 1, 0) }, uPWheel: { value: [0, 1, 2, 3].map(i => (w[i] ? new THREE.Vector4(w[i][0], w[i][1], w[i][2], (me.wr || 0.36) + 0.01) : new THREE.Vector4(0, -99, 0, 0))) } };
 }
 // body, rim — цвета 0xRRGGBB или null (заводской вид)
