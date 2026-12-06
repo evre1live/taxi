@@ -5,6 +5,8 @@ import { S, save } from './save.js';
 import { rng } from './geom.js';
 import { KINDS, pickKind, kindLook, lineFor, rateTrip, nextRating } from './talk.js';
 import { castOf } from './people.js';
+import { levelOf, poiOpen, perks } from './career.js';
+import { NIGHT_K } from './events.js';
 
 export const KM = 2.5 / 1000; // «игровые» километры: город маленький, поэтому метры ×2,5
 export const fmtKm = m => { const km = m * KM; return km >= 1 ? km.toFixed(1).replace('.', ',') + ' км' : Math.max(10, Math.round(km * 100) * 10) + ' м'; };
@@ -15,26 +17,34 @@ export class Orders {
     this.state = 'free'; this.t = 0; this.next = 2.5; this.R = rng((Date.now() & 0xfffff) | 1);
     this.offer = null; this.order = null; this.pax = []; this.route = null; this.routeT = 0; this.remain = 0;
     this.auto = false; this.lastFrom = null;
+    this.night = false; this.demand = null; // ночной тариф и зоны спроса (events.js) — задаёт main.js
   }
   set(st) { this.state = st; this.t = 0; this.h.onState && this.h.onState(st, this); }
   target() { return this.state === 'toPickup' ? this.order.from : this.state === 'ride' ? this.order.to : null; }
   makeOffer() {
-    const R = this.R, car = this.car, seats = CARS[S.car].seats;
-    const near = pois.filter(p => p !== this.lastFrom).map(p => ({ p, d: Math.hypot(p.stop.x - car.x, p.stop.z - car.z) })).filter(o => o.d > 30).sort((a, b) => a.d - b.d).slice(0, 5);
-    const from = near[Math.min(near.length - 1, Math.floor(Math.pow(R(), 1.6) * near.length))].p;
+    const R = this.R, car = this.car, seats = CARS[S.car].seats, lvl = levelOf(S.xp).lvl;
+    // адреса открытых районов (career.js): чем выше уровень водителя, тем больше город
+    const open = pois.filter(p => poiOpen(p.id, lvl));
+    const cand = open.filter(p => p !== this.lastFrom).map(p => ({ p, d: Math.hypot(p.stop.x - car.x, p.stop.z - car.z) })).filter(o => o.d > 30).sort((a, b) => a.d - b.d);
+    // зона спроса: рядом с ней два заказа из трёх приходят оттуда; издалека — каждый третий (ехать далеко, решать игроку)
+    const Z = this.demand && this.demand.zone; let from = null;
+    if (Z && R() < (Math.hypot(Z.x - car.x, Z.z - car.z) < Z.r + 160 ? 0.66 : 0.3)) { const hot = cand.filter(o => Z.pois.includes(o.p.id)); if (hot.length) from = hot[R.int(0, Math.min(1, hot.length - 1))].p; }
+    if (!from) { const near = cand.slice(0, 5); from = near[Math.min(near.length - 1, Math.floor(Math.pow(R(), 1.6) * near.length))].p; }
     let to = null, len = 0;
-    for (let k = 0; k < 30; k++) { const c = pois[R.int(0, pois.length - 1)]; if (c === from || R() > c.weight) continue; const l = poiDistance(from, c); if (l > 165 || k > 24) { to = c; len = l; break; } }
-    if (!to) { to = pois.find(p => p !== from); len = poiDistance(from, to); }
+    for (let k = 0; k < 30; k++) { const c = open[R.int(0, open.length - 1)]; if (c === from || R() > c.weight) continue; const l = poiDistance(from, c); if (l > 165 || k > 24) { to = c; len = l; break; } }
+    if (!to) { to = open.find(p => p !== from); len = poiDistance(from, to); }
     const t = R(); let n = t < 0.52 ? 1 : t < 0.82 ? 2 : t < 0.93 ? 3 : R.int(4, 6);
     let lug = R() < (['pier', 'hotel', 'marina', 'villa', 'light'].includes(from.id) || ['pier', 'hotel'].includes(to.id) ? 0.65 : 0.14);
     // пассажир с характером: спешит, турист, VIP или хрупкий груз (talk.js); forceKind — для проверок
-    const kind = this.forceKind || pickKind(R, S.stats.rating, from), K = KINDS[kind];
+    const kind = this.forceKind || pickKind(R, S.stats.rating, from, lvl), K = KINDS[kind];
     if (K.n) n = R.int(K.n[0], K.n[1]);
     if (K.lug) lug = true; else if (kind === 'rush' || kind === 'vip') lug = false;
     n = Math.min(n, seats);
-    const fare = Math.round((5 + 12.5 * len * KM) * (1 + 0.2 * (n - 1)) * (this.rain ? 1.25 : 1) * (K.fareK || 1)); // в дождь такси нужнее — тариф на четверть выше
+    // в дождь такси нужнее — тариф на четверть выше; ночью — на пятую часть; из зоны спроса — в полтора раза
+    const hot = this.demand ? this.demand.boost(from) : 1, night = !!this.night;
+    const fare = Math.round((5 + 12.5 * len * KM) * (1 + 0.2 * (n - 1)) * (this.rain ? 1.25 : 1) * (K.fareK || 1) * (night ? NIGHT_K : 1) * hot);
     const sig = poiTrip(from, to).sig; // светофоры на пути: на каждый — запас времени
-    this.offer = { from, to, len, n, lug, fare, rain: !!this.rain, kind, sig, par: parTime(len, sig) * (K.parK || 1) };
+    this.offer = { from, to, len, n, lug, fare, rain: !!this.rain, night, hot, kind, sig, par: parTime(len, sig) * (K.parK || 1) };
     this.set('offer'); this.h.sfx && this.h.sfx('offer');
   }
   accept() {
@@ -108,11 +118,13 @@ export class Orders {
   pay() {
     const o = this.order, sus = S.up[S.car].susp, was = S.stats.rating;
     o.dmg = this.car.damage || 0; // на побитой машине чаевых меньше
+    o.perkTip = perks(levelOf(S.xp).lvl).tip; // опытному водителю чаевых дают больше
     const r = rateTrip(o, sus, was);
     const total = Math.max(0, o.fare + r.tip + r.bonus - r.cut);
     S.stats.rating = nextRating(was, r.stars); S.stats.rated = (S.stats.rated || 0) + 1;
     const line = this.say(r.good ? 'good' : 'bad', 0, true);
-    const res = this.result = { fare: o.fare, tip: r.tip, bonus: r.bonus, cut: r.cut, total, stars: r.stars, rating: S.stats.rating, ratingWas: was, kind: o.kind, cargo: o.cargo, line: line ? line.text : '', from: o.from, to: o.to, len: o.len };
+    const res = this.result = { fare: o.fare, tip: r.tip, bonus: r.bonus, cut: r.cut, total, stars: r.stars, rating: S.stats.rating, ratingWas: was, kind: o.kind, cargo: o.cargo, line: line ? line.text : '', from: o.from, to: o.to, len: o.len,
+      night: !!o.night, rain: !!o.rain, hot: o.hot || 1, clean: !o.crashes && !o.scares && !o.fined }; // clean — без аварий, испуганных пешеходов и штрафов
     S.money += res.total; S.stats.trips++; S.stats.earned += res.total; S.stats.tips += r.tip; S.stats.km += o.len * KM; save();
     this.h.onPay && this.h.onPay(res); this.h.sfx('cash');
     this.paid = true;

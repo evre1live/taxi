@@ -2,6 +2,7 @@
 import { CARS, CAR_ORDER } from './vehicles.js';
 import { S, UPG, UPG_ORDER } from './save.js';
 import { KINDS, fmtRating } from './talk.js';
+import { taskProgress } from './career.js';
 
 const sv = (vb, body, cls = '') => `<svg viewBox="${vb}" class="${cls}" aria-hidden="true">${body}</svg>`;
 export const ICON = {
@@ -25,6 +26,9 @@ export const ICON = {
   fuel: sv('0 0 48 52', '<path d="M6 48V10a6 6 0 016-6h14a6 6 0 016 6v38z" fill="currentColor"/><rect x="11" y="10" width="16" height="12" rx="2" fill="#441c2c"/><path d="M32 20h4a5 5 0 015 5v13a3.5 3.5 0 007 0V18l-7-8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="46" width="32" height="5" rx="2" fill="currentColor"/>'),
   cop: sv('0 0 48 52', '<path d="M24 3l19 7v14c0 13-8 21-19 26C13 45 5 37 5 24V10z" fill="currentColor"/><path d="M24 14l3.3 6.8 7.5 1-5.4 5.2 1.3 7.4L24 30.9l-6.7 3.5 1.3-7.4-5.4-5.2 7.5-1z" fill="#441c2c"/>'),
   repair: sv('0 0 64 64', '<path d="M41 6a15 15 0 00-14 20L6 47a6 6 0 008 9l21-21a15 15 0 0020-14l-9 9-9-3-3-9 9-9a15 15 0 00-3-3z" fill="currentColor"/><circle cx="12" cy="52" r="3" fill="var(--bgc,#3c1a2b)"/>', 'i'),
+  moon: sv('0 0 48 48', '<path d="M31 4a21 21 0 1 0 13 30A17 17 0 0 1 31 4z" fill="#f8e8d2"/><circle cx="38" cy="12" r="2.2" fill="#f8e8d2"/><circle cx="43" cy="22" r="1.6" fill="#f8e8d2"/>'),
+  flame: sv('0 0 48 48', '<path d="M25 2c2 9 12 13 12 25a13 13 0 0 1-26 0c0-6 3-9 5-13 1 4 3 6 5 6 1-6 1-12 4-18z" fill="#ffc24a"/><path d="M24 44a7 7 0 0 1-7-7c0-4 4-6 5-10 4 3 9 6 9 10a7 7 0 0 1-7 7z" fill="#ff7d4a"/>'),
+  hot: sv('0 0 46 46', '<circle cx="23" cy="23" r="21" fill="#441c2c" stroke="#ffc24a" stroke-width="3"/><path d="M24 7c1.6 7 9 10 9 19a10 10 0 0 1-20 0c0-4.6 2.3-7 3.8-10 .8 3 2.3 4.6 3.8 4.6C21.4 16 21.4 11.6 24 7z" fill="#ffc24a"/>'),
   rain: sv('0 0 58 52', '<path d="M16 30a10 10 0 0 1 2-20 13 13 0 0 1 25 3 9 9 0 0 1 1 17z" fill="#f8e8d2"/><path d="M19 36l-3 9M30 36l-3 9M41 36l-3 9" stroke="#f8e8d2" stroke-width="4" stroke-linecap="round"/>'),
   map: sv('0 0 58 52', '<path d="M4 14l14-6 16 6 0 32-16-6-14 6zM18 8v32M34 46l16-6V26" fill="none" stroke="#f8e8d2" stroke-width="4" stroke-linejoin="round"/><path d="M44 2c-5 0-8 4-8 8 0 6 8 13 8 13s8-7 8-13c0-4-3-8-8-8z" fill="#f8e8d2"/><circle cx="44" cy="10" r="3" fill="#34142c"/>'),
   gfx: sv('0 0 58 52', '<path d="M22 6l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM44 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f8e8d2"/>'),
@@ -81,6 +85,8 @@ export class UI {
       <div class="line"></div>
       <div class="total" id="dn-total"></div>
       <div class="rate" id="dn-rate"></div>
+      <div class="xp hide" id="dn-xp"></div>
+      <div class="lvl hide" id="dn-lvl"></div>
     </div>
   </div>
   <div class="pill money" id="money"><em>$</em><span id="money-v">0</span></div>
@@ -109,11 +115,13 @@ export class UI {
     <button class="btn" data-a="settings">Настройки</button>
     <div class="menu-stats" id="m-stats"></div>
   </div>
+  <div class="panel career" id="m-career"></div>
   <div class="ver">сборка ${typeof __BUILD__ !== 'undefined' ? __BUILD__ : ''}</div>
 </div>
 <div class="screen" id="s-pause">
   <div class="panel pausebox"><h2>${ICON.pause}Пауза</h2>
     <button class="btn mint" data-a="resume">Продолжить</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="menu">В главное меню</button></div>
+  <div class="panel career" id="p-career"></div>
   <div class="panel curr hide" id="curr">${ICON.route}<div><b>Текущий заказ</b><span id="cu-route"></span><em id="cu-dist"></em></div></div>
 </div>
 <div class="screen" id="s-set">
@@ -173,7 +181,7 @@ export class UI {
   showOffer(o, kmText) {
     this.el('done').classList.add('hide');
     this.el('of-route').textContent = `${o.from.short} → ${o.to.short}`;
-    this.el('of-meta').innerHTML = `<span><b>${kmText}</b></span><span>≈ <b>$${o.fare}</b>${o.rain ? `<i class="wetfare" title="Дождь: тариф +25%">${ICON.rain}</i>` : ''}</span><span><b>${o.n}</b> ${o.n === 1 ? 'пассажир' : o.n < 5 ? 'пассажира' : 'пассажиров'}${o.lug ? ' · багаж' : ''}</span>`;
+    this.el('of-meta').innerHTML = `<span><b>${kmText}</b></span><span>≈ <b>$${o.fare}</b>${o.rain ? `<i class="wetfare" title="Дождь: тариф +25%">${ICON.rain}</i>` : ''}${o.night ? `<i class="wetfare night" title="Ночной тариф: +20%">${ICON.moon}</i>` : ''}${o.hot > 1 ? `<i class="wetfare hot" title="Высокий спрос: тариф ×1,5">${ICON.flame}</i>` : ''}</span><span><b>${o.n}</b> ${o.n === 1 ? 'пассажир' : o.n < 5 ? 'пассажира' : 'пассажиров'}${o.lug ? ' · багаж' : ''}</span>`;
     const K = KINDS[o.kind], kd = this.el('of-kind');
     if (K && K.name) { kd.className = 'kind k-' + o.kind; kd.innerHTML = `${ICON[KIND_ICON[o.kind]]}<b>${K.name}</b><span>${KIND_HINT[o.kind]}</span>`; } else kd.className = 'kind hide';
     const c = this.el('offer'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL();
@@ -194,6 +202,10 @@ export class UI {
     else ex.classList.add('hide');
     const rt = this.el('dn-rate');
     if (r.rating != null) { const d = Math.round((r.rating - r.ratingWas) * 100) / 100; rt.innerHTML = `Рейтинг <b>★ ${fmtRating(r.rating)}</b>${d ? `<em class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲' : '▼'}</em>` : ''}`; rt.classList.remove('hide'); } else rt.classList.add('hide');
+    // опыт за поездку и новый уровень, если он взят
+    const xp = this.el('dn-xp'), lv = this.el('dn-lvl');
+    if (r.xp) { xp.innerHTML = `Опыт <b>+${r.xp}</b>`; xp.classList.remove('hide'); } else xp.classList.add('hide');
+    if (r.levels && r.levels.length) { const L = r.levels[r.levels.length - 1]; lv.innerHTML = `Уровень <b>${L.lvl}</b> · ${L.title}<em>+$${r.levels.reduce((s, q) => s + q.pay, 0)}</em>`; lv.classList.remove('hide'); } else lv.classList.add('hide');
     const c = this.el('done'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL();
   }
   hideDone() { this.el('done').classList.add('hide'); this.syncTL(); }
@@ -209,7 +221,9 @@ export class UI {
       this.moneyShown = Math.abs(st) >= Math.abs(d) ? this.moneyTarget : this.moneyShown + st;
       this.el('money-v').textContent = this.moneyShown; for (const e of this.root.querySelectorAll('.wal-v')) e.textContent = '$' + this.moneyShown;
     }
-    if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) this.el('toast').classList.remove('on'); }
+    if (this.cur) { /* открыта пауза или другой экран: подсказка скрыта (стили) и ждёт — доиграет, когда экран закроют */ }
+    else if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) { this.el('toast').classList.remove('on'); this.toastGap = 0.35; } }
+    else if (this.toastQ && this.toastQ.length) { this.toastGap = (this.toastGap || 0) - dt; if (this.toastGap <= 0) { const q = this.toastQ.shift(); this.toast(q[0], q[1], q[2]); } } // следующая из очереди — после короткой паузы
   }
   // облачко с репликой пассажира над машиной; место задаёт sayAt каждый кадр
   say(text, d = 3.2) { const e = this.el('say'); this.el('say-t').textContent = text; e.classList.remove('hide'); e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); this.sayT = d; this.sayText = text; }
@@ -217,6 +231,8 @@ export class UI {
   sayTick(dt) { if (this.sayT > 0) { this.sayT -= dt; if (this.sayT <= 0) this.el('say').classList.add('hide'); } }
   // cls: 'bad' — штраф и прочие неприятности, 'good' — удача
   toast(t, d = 2.6, cls = '') { const e = this.el('toast'); e.textContent = t; e.className = 'pill on' + (cls ? ' ' + cls : ''); this.toastT = d; }
+  // подсказка в очередь: покажется, когда уйдёт текущая (задания, уровни — их бывает несколько разом)
+  toastLater(t, d = 3.2, cls = '') { if (!(this.toastT > 0) && !(this.toastQ && this.toastQ.length)) this.toast(t, d, cls); else (this.toastQ || (this.toastQ = [])).push([t, d, cls]); }
   // указатель топлива: доля бака; мало — краснеет и мигает
   setFuel(k, low) { const key = Math.round(k * 100) + (low ? 'L' : ''); if (key === this.fuelKey) return; this.fuelKey = key; this.el('fuel-v').style.transform = `scaleX(${Math.max(0.02, Math.min(1, k)).toFixed(3)})`; this.el('fuel').classList.toggle('low', !!low); }
   // значок полиции: '' — никого, 'near' — патруль рядом и всё видит, 'hot' — требуют остановиться или гонятся
@@ -237,8 +253,21 @@ export class UI {
   renderMenu() {
     this.el('m-play').textContent = S.stats.trips > 0 ? 'Продолжить' : 'Играть';
     this.el('m-stats').innerHTML = S.stats.trips > 0 ? `В кошельке <b>$${S.money}</b> · поездок <b>${S.stats.trips}</b> · заработано <b>$${S.stats.earned}</b> · рейтинг <b>★ ${fmtRating(S.stats.rating)}</b>` : 'Развози пассажиров по Пальма-Бэй, копи на новые машины и улучшения.';
+    this.renderCareer('m-career');
   }
-  pauseInfo(o, dist) { const c = this.el('curr'); if (!o) { c.classList.add('hide'); return; } c.classList.remove('hide'); this.el('cu-route').textContent = `${o.from.short} → ${o.to.short}`; this.el('cu-dist').textContent = dist; }
+  // уровень водителя, что откроет следующий, задания на сегодня (в меню и на паузе)
+  renderCareer(id) {
+    const c = this.H.career ? this.H.career() : null, e = this.el(id); if (!c) { e.classList.add('hide'); return; }
+    const D = c.daily, left = D ? D.tasks.filter(t => !t.done).length : 0;
+    e.classList.remove('hide');
+    e.innerHTML = `<div class="cr-top"><div class="cr-lvl">${c.lvl}</div><div class="cr-name"><b>Уровень ${c.lvl}</b><em>${c.title}</em></div><div class="cr-xp">${c.need ? `${c.cur} / ${c.need}` : 'максимум'}</div></div>
+      <div class="cr-bar"><i style="width:${Math.round(c.k * 100)}%"></i></div>
+      ${c.next ? `<div class="cr-next">Уровень ${c.lvl + 1}: ${c.next}</div>` : ''}
+      ${D ? `<div class="cr-h">Задания на сегодня${D.streak ? `<span>дней подряд: ${D.streak}</span>` : ''}</div>
+      ${D.tasks.map(t => `<div class="cr-task${t.done ? ' done' : ''}"><span class="t">${t.text}</span><span class="r">${t.done ? '✓' : '+$' + t.pay}</span><div class="tb"><i style="width:${Math.round(Math.min(1, t.have / t.need) * 100)}%"></i></div><span class="p">${t.done ? 'выполнено' : taskProgress(t)}</span></div>`).join('')}
+      <div class="cr-all${D.bonus ? ' done' : ''}">${D.bonus ? 'Все задания выполнены — до завтра!' : `Все три — ещё <b>+$${c.bonusPay}</b>${left === 1 ? ' · осталось одно' : ''}`}</div>` : ''}`;
+  }
+  pauseInfo(o, dist) { this.renderCareer('p-career'); const c = this.el('curr'); if (!o) { c.classList.add('hide'); return; } c.classList.remove('hide'); this.el('cu-route').textContent = `${o.from.short} → ${o.to.short}`; this.el('cu-dist').textContent = dist; }
   // --- настройки
   renderSettings() {
     for (const b of this.root.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === this.tab);
@@ -269,20 +298,21 @@ export class UI {
   previewRect() { const r = this.el('preview').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
   // --- магазин
   renderShop() {
-    const id = this.shopSel, c = CARS[id], owned = S.owned.includes(id);
+    const id = this.shopSel, c = CARS[id], owned = S.owned.includes(id), lvl = this.H.career ? this.H.career().lvl : 99;
     this.el('sh-name').textContent = c.name;
     this.el('sh-seats').textContent = `${c.seats} ${c.seats < 5 ? 'пассажира' : 'пассажиров'}`; this.el('sh-kmh').textContent = `${c.kmh} км/ч`;
     const b = this.el('sh-btn'), n = this.el('sh-note');
     b.className = 'btn';
     if (owned && S.car === id) { b.innerHTML = 'В гараже · выбрана'; b.classList.add('lock'); n.textContent = ''; }
     else if (owned) { b.innerHTML = `${ICON.ok}<i class="bar"></i>Выбрать`; b.classList.add('mint'); n.textContent = 'Машина уже ваша'; }
+    else if (c.lvl && lvl < c.lvl) { b.innerHTML = `${ICON.lock}<i class="bar"></i>С уровня ${c.lvl}`; b.classList.add('lock'); n.textContent = `Цена $${c.price} · ваш уровень ${lvl}`; }
     else if (S.money >= c.price) { b.innerHTML = `Купить за $${c.price}`; b.classList.add('mint'); n.textContent = `Останется $${S.money - c.price}`; }
     else { b.innerHTML = `${ICON.lock}<i class="bar"></i>Купить за $${c.price}`; b.classList.add('lock'); n.textContent = `Не хватает $${c.price - S.money}`; }
-    this.el('sh-cars').innerHTML = CAR_ORDER.map(k => { const q = CARS[k], ow = S.owned.includes(k); return `<button class="carc ${k === id ? 'on' : ''}" data-car="${k}"><div><b>${q.name}</b><span>${ow ? (S.car === k ? 'В гараже' : 'Куплена') : `<i class="bar"></i>$${q.price}`}</span></div>${this.thumbs[k] ? `<img src="${this.thumbs[k]}" alt="">` : ''}</button>`; }).join('');
+    this.el('sh-cars').innerHTML = CAR_ORDER.map(k => { const q = CARS[k], ow = S.owned.includes(k); return `<button class="carc ${k === id ? 'on' : ''}" data-car="${k}"><div><b>${q.name}</b><span>${ow ? (S.car === k ? 'В гараже' : 'Куплена') : q.lvl && lvl < q.lvl ? `<i class="bar"></i>ур. ${q.lvl}` : `<i class="bar"></i>$${q.price}`}</span></div>${this.thumbs[k] ? `<img src="${this.thumbs[k]}" alt="">` : ''}</button>`; }).join('');
     for (const el of this.el('sh-cars').querySelectorAll('[data-car]')) el.onclick = () => { this.shopSel = el.dataset.car; this.H.click && this.H.click(); this.renderShop(); this.H.shopShow(this.shopSel); };
     for (const e of this.root.querySelectorAll('.wal-v')) e.textContent = '$' + this.moneyShown;
   }
-  shopAction() { const id = this.shopSel, c = CARS[id]; if (S.owned.includes(id)) { if (S.car !== id) this.H.select(id); } else if (S.money >= c.price) this.H.buy(id); else { this.H.deny && this.H.deny(); const b = this.el('sh-btn'); b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 220 }); } }
+  shopAction() { const id = this.shopSel, c = CARS[id], lvl = this.H.career ? this.H.career().lvl : 99; if (S.owned.includes(id)) { if (S.car !== id) this.H.select(id); } else if (S.money >= c.price && !(c.lvl && lvl < c.lvl)) this.H.buy(id); else { this.H.deny && this.H.deny(); const b = this.el('sh-btn'); b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 220 }); } }
   // --- гараж
   renderGarage() {
     const car = S.car, up = S.up[car], k = this.garSel, U = UPG[k], lv = up[k];
@@ -318,8 +348,8 @@ export class UI {
   }
   help(touch) {
     this.el('help-body').innerHTML = touch
-      ? '<p>Тяни <b>стик</b> слева — машина едет туда, куда тянешь. <b>Тормоз</b> справа.</p><p>Жми <b>«Принять»</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p><p>На <b>красный</b> не езди и не бейся, когда рядом полиция: оштрафуют. Следи за <b>баком</b> — заправки есть на карте.</p>'
-      : '<p><b>W A S D</b> или стрелки — газ, тормоз, руль. <b>Пробел</b> — ручник.</p><p>Жми <b>E</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p><p>На <b>красный</b> не езди и не бейся, когда рядом полиция: оштрафуют. Следи за <b>баком</b> — заправки есть на карте.</p>';
+      ? '<p>Тяни <b>стик</b> слева — машина едет туда, куда тянешь. <b>Тормоз</b> справа.</p><p>Жми <b>«Принять»</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p><p>На <b>красный</b> не езди и не бейся, когда рядом полиция: оштрафуют. Следи за <b>баком</b> — заправки есть на карте.</p><p><b>Задания на день</b> и уровень водителя — в меню и на паузе.</p>'
+      : '<p><b>W A S D</b> или стрелки — газ, тормоз, руль. <b>Пробел</b> — ручник.</p><p>Жми <b>E</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p><p>На <b>красный</b> не езди и не бейся, когда рядом полиция: оштрафуют. Следи за <b>баком</b> — заправки есть на карте.</p><p><b>Задания на день</b> и уровень водителя — в меню и на паузе.</p>';
     this.screen('help');
   }
 }

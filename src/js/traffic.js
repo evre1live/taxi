@@ -164,17 +164,29 @@ export class Traffic {
         const straight = Math.sign(nd.x - T.x) === c.fx && Math.sign(nd.z - T.z) === c.fz;
         // жёлтый: едем, только если пересечём стоп-линию до красного и при этом либо уже у самой линии, либо спокойно затормозить перед ней не выйдет
         const yGo = () => { const dS = sStop - c.s; return dS / Math.max(c.v, 0.1) < this.signals.redIn(T, e.kind) - 0.15 && (dS < 3 || c.v * c.v / 11 > dS); };
+        // манёвр на этом перекрёстке: прямо, направо или налево (разворот в тупике считается левым поворотом)
+        c.mv = straight ? 'S' : Math.sign((nd.x - T.x) * c.fz - (nd.z - T.z) * c.fx) < 0 ? 'R' : 'L';
         // занять перекрёсток
         if (!hot && c.hold !== T && c.s > sStop - 12) {
           // перекрёсток занимает только первый в очереди, иначе задний запрёт переднего
           let first = true; for (const o of this.cars) if (o !== c && o.e === e && o.to === c.to && o.st === 'edge' && o.lane === c.lane && o.s > c.s) { first = false; break; }
-          const L = T.lock;
           // светофор: на зелёный — можно; на жёлтый — только если успеваем (см. yGo); на красный — стоим.
           // Рядом сирена — на перекрёсток не выезжаем вовсе
           const sg = this.signals ? this.signals.state(T, e.kind) : 'g', go = (sg === 'g' || (sg === 'y' && yGo())) && !(hots.length && sirenAt(T.x, T.z, 44));
-          if (!go) { /* ждём своего сигнала */ }
-          else if (first && (!L || L === c)) { T.lock = c; c.hold = T; }
-          else if (first && L && L.st === 'edge' && L.hold === T && (c.idle || 0) > 12 && (L.idle || 0) > 8) { L.hold = null; T.lock = c; c.hold = T; } // хозяин застрял — забираем
+          if (go && first) {
+            // кто уже занял перекрёсток (до пяти метров после выезда машина его ещё держит)
+            const H = this.holdBuf || (this.holdBuf = []); H.length = 0; for (const o of this.cars) if (o !== c && o.hold === T) H.push(o);
+            // левый поворот ждёт пустого перекрёстка; прождал больше трёх с половиной секунд — остальные его пропускают
+            const leftFirst = T.sig && c.mv !== 'L' && T.leftSeen != null && this.time - T.leftSeen < 0.5 && this.time - T.leftT0 > 3.5;
+            if (leftFirst) { /* уступаем тому, кто ждёт левого поворота */ }
+            else if (!H.length) { T.lock = c; c.hold = T; }
+            // у светофора на зелёный едут вместе: встречные прямо и направо, а следом за передним — машина из его же полосы.
+            // Тот, кто уже выехал на своё ребро, никому не мешает. Левый поворот в общий поток не входит
+            else if (T.sig && c.mv !== 'L' && H.every(o => o.rel === T || (o.mv !== 'L' && !o.hot && o.e.kind === e.kind && (o.e !== e || (o.st === 'turn' && o.lane === c.lane))))) { T.lock = c; c.hold = T; }
+            // хозяева застряли на подъезде — забираем
+            else if ((c.idle || 0) > 12 && H.every(o => o.st === 'edge' && o.rel !== T && (o.idle || 0) > 8)) { for (const o of H) { o.hold = null; if (T.lock === o) T.lock = null; } T.lock = c; c.hold = T; }
+            if (c.hold !== T && c.mv === 'L' && T.sig) { if (!(this.time - (T.leftSeen == null ? -9 : T.leftSeen) < 0.5)) T.leftT0 = this.time; T.leftSeen = this.time; }
+          }
         }
         // занял перекрёсток, а сигнал сменился раньше, чем доехал до стоп-линии, — отпускаем и встаём
         if (!hot && c.hold === T && this.signals && T.sig) { const sg = this.signals.state(T, e.kind); if (sg === 'r' ? c.s < sStop - 0.4 : sg === 'y' && !yGo()) { c.hold = null; if (T.lock === c) T.lock = null; } }

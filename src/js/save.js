@@ -14,7 +14,7 @@ function fresh() {
   const up = {}; for (const c of CAR_ORDER) up[c] = { tires: 0, brakes: 0, engine: 0, susp: 0 };
   // топливо и вмятины — у каждой машины свои
   const fuel = {}, dents = {}; for (const c of CAR_ORDER) { fuel[c] = CARS[c].tank; dents[c] = []; }
-  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, dents, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0 }, set: { zoom: 1, arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
+  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, dents, xp: 0, daily: null, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0, bonus: 0 }, set: { zoom: 1, arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
 }
 export const S = fresh();
 export function load() {
@@ -32,7 +32,13 @@ export function load() {
       S.fuel[c] = Number.isFinite(fu) ? Math.max(0, Math.min(CARS[c].tank, fu)) : CARS[c].tank;
       S.dents[c] = Array.isArray(dn) ? dn.filter(q => q && [q.x, q.z, q.nx, q.nz, q.depth].every(Number.isFinite)).slice(0, 4).map(q => ({ x: q.x, z: q.z, nx: q.nx, nz: q.nz, depth: Math.max(0.05, Math.min(0.38, q.depth)) })) : [];
     }
-    for (const k of ['fines', 'tickets', 'escapes']) if (!Number.isFinite(S.stats[k])) S.stats[k] = 0;
+    for (const k of ['fines', 'tickets', 'escapes', 'bonus']) if (!Number.isFinite(S.stats[k])) S.stats[k] = 0;
+    // опыт: в сохранениях до уровней его нет — засчитываем уже сделанные поездки (около 26 очков за каждую)
+    S.xp = Number.isFinite(d.xp) ? Math.max(0, Math.round(d.xp)) : Math.round((S.stats.trips || 0) * 26);
+    // задания дня: принимаем только целый набор, иначе career.js составит новый
+    const D = d.daily, okT = (t) => t && typeof t.id === 'string' && typeof t.text === 'string' && [t.need, t.have, t.pay, t.xp].every(Number.isFinite);
+    S.daily = D && typeof D.day === 'string' && Array.isArray(D.tasks) && D.tasks.length === 3 && D.tasks.every(okT)
+      ? { day: D.day, tasks: D.tasks.map(t => ({ ...t, have: Math.max(0, Math.min(t.need, t.have)), done: !!t.done })), bonus: !!D.bonus, streak: Math.max(0, D.streak | 0), told: !!D.told } : null;
     S.stats.rating = Number.isFinite(S.stats.rating) ? Math.max(1, Math.min(5, S.stats.rating)) : f.stats.rating;
     return true;
   } catch (e) { return false; }

@@ -16,7 +16,10 @@ await page.click('#m-play'); await frames(page, 2);
 ok('первый запуск показывает справку', await ev(`return d.G.state`) === 'help');
 await page.click('[data-a="helpok"]'); await frames(page, 2);
 ok('после справки идёт игра', await ev(`return d.G.state`) === 'play');
+ok('новая игра: первый уровень, опыта нет, на сегодня три задания', await ev(`const D = d.S.daily, t = new Date(), day = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return d.S.xp === 0 && d.career.lvl === 1 && !!D && D.day === day && D.tasks.length === 3 && !D.bonus && D.streak === 0`));
 await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 999; d.weather.left = 900;`); // первый дождь отодвинут: сколько игрового времени уйдёт до проверок погоды, зависит от светофоров
+// развитие и зоны спроса в общих проверках выключены (у них свой раздел 7ж): уровень 4 — открыты все районы и все виды пассажиров, а надбавок уровня ещё нет
+await ev(`d.career.off = true; d.demand.off = true; d.S.xp = 300;`);
 
 // 1б. модели машин из Tripo
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
@@ -166,7 +169,7 @@ await ev(`d.tp('market'); d.rain(0.9); d.sim(0.4);`); await frames(page, 4);
 ok('дождь: струи, мокрая земля, свет тусклее, тени мягче', await ev(`const e = d.engine; return d.U.uRain.value > 0.8 && d.U.uWet.value > 0.9 && e.scene.getObjectByName('rain').visible && e.rain > 0.8 && e.sun.shadow.intensity < 0.6 && d.world.mats.road.customProgramCacheKey().includes('w1') && d.world.mats.tile.customProgramCacheKey().includes('w2')`));
 ok('дождь: лужи с отражениями (высокая графика)', await ev(`const p = d.engine.post; return p.on ? d.U.uWetQ.value === 3 && !!p.rt.depthTexture && p.mOut.uniforms.uRefl.value === 1 && p.mOut.uniforms.uRefK.value > 5 : d.U.uWetQ.value <= 1`), await ev(`const p = d.engine.post; return 'обработка ' + p.on + ', глубина ' + p.depthOk + ', уровень ' + d.U.uWetQ.value`));
 ok('дождь: прохожие под зонтами, на пляже не загорают', await ev(`const P = d.people; return !P.folk || (P.umbOn && P.m.umb.visible && P.rain > 0.8)`));
-ok('дождь: дорога скользкая, тариф на четверть выше', await ev(`const o = d.orders; if (o.state !== 'free') o.cancel(); const m = []; for (let i = 0; i < 6; i++) { o.rain = i % 2 === 0; o.makeOffer(); const f = o.offer; m.push(f.rain === o.rain && f.fare === Math.round((5 + 12.5 * f.len * 0.0025) * (1 + 0.2 * (f.n - 1)) * (o.rain ? 1.25 : 1) * (d.KINDS[f.kind].fareK || 1))); o.decline(); } o.next = 1e9; return d.car.wet > 0.9 && m.every(Boolean)`));
+ok('дождь: дорога скользкая, тариф на четверть выше', await ev(`const o = d.orders; if (o.state !== 'free') o.cancel(); const m = []; for (let i = 0; i < 6; i++) { o.rain = i % 2 === 0; o.makeOffer(); const f = o.offer; m.push(f.rain === o.rain && f.fare === Math.round((5 + 12.5 * f.len * 0.0025) * (1 + 0.2 * (f.n - 1)) * (o.rain ? 1.25 : 1) * (d.KINDS[f.kind].fareK || 1) * (f.night ? 1.2 : 1) * (f.hot || 1))); o.decline(); } o.next = 1e9; return d.car.wet > 0.9 && m.every(Boolean)`));
 // первые секунды автопилот разворачивается через тротуар — там брызг нет, а на первом же перекрёстке может ждать зелёного.
 // Брызги рисуются только в настоящих кадрах, поэтому сперва доводим машину до ровного хода по дороге без красного впереди
 await page.waitForFunction(() => { const s = window.__dbg.sound; return s.L.rain && s.L.wet; }, null, { timeout: 30000 }).catch(() => {});
@@ -191,7 +194,7 @@ ok('виды пассажиров: все встречаются, VIP — тол
   return ['normal', 'rush', 'tourist', 'vip', 'fragile'].every(k => c[k] > 150) && c.normal > c.rush && !lo.vip && lo.rush > 300`));
 const kd = await ev(`const o = d.orders, out = {}; if (o.state !== 'free') o.cancel(); o.rain = false;
   for (const k of ['rush', 'tourist', 'vip', 'fragile', 'normal']) { o.forceKind = k; o.makeOffer(); const f = o.offer, K = d.KINDS[k], base = (5 + 12.5 * f.len * 0.0025) * (1 + 0.2 * (f.n - 1));
-    out[k] = f.kind === k && f.fare === Math.round(base * (K.fareK || 1)) && Math.abs(f.par - (f.len / 9.2 + 12 + 4.5 * f.sig) * (K.parK || 1)) < 1e-6 && f.sig >= 0 && !f.from.svc && !f.to.svc && (!K.n || (f.n >= K.n[0] && f.n <= K.n[1])) && (!K.lug || f.lug) && !((k === 'rush' || k === 'vip') && f.lug)
+    out[k] = f.kind === k && f.fare === Math.round(base * (K.fareK || 1) * (f.night ? 1.2 : 1) * (f.hot || 1)) && Math.abs(f.par - (f.len / 9.2 + 12 + 4.5 * f.sig) * (K.parK || 1)) < 1e-6 && f.sig >= 0 && !f.from.svc && !f.to.svc && (!K.n || (f.n >= K.n[0] && f.n <= K.n[1])) && (!K.lug || f.lug) && !((k === 'rush' || k === 'vip') && f.lug)
       && (k === 'normal' ? document.querySelector('#of-kind').classList.contains('hide') : document.querySelector('#of-kind b').textContent === K.name && document.querySelector('#of-kind').classList.contains('k-' + k)); o.decline(); }
   o.forceKind = null; o.next = 1e9; return out`);
 ok('заказ каждого вида: тариф, время, число людей, пометка на карточке', Object.values(kd).every(Boolean), JSON.stringify(kd));
@@ -303,6 +306,77 @@ const s6 = await ev(`return window.__snd6`);
 ok('голоса и звуки города с правилами: рупор патруля, сирена, свисток, квитанция, колонка, буксир, гайковёрт', /^cop_stop2?$/.test(rA.a.voice) && rA2.voice === 'cop_ticket' && rA2.snd >= 1 && s6.voice === 'cop_chase' && s6.ask >= 0.18 && s6.gain > 0.02 && s6.after === 'cop_run' && s6.whistle === 1 && s6.foot === 'cop_ticket'
   && s6.gas1 === 'gas_hello' && s6.pumpOn && s6.nozzle >= 1 && s6.gas2 === 'gas_done' && s6.pumpOff && s6.ding >= 1 && s6.stall >= 1 && s6.tow >= 1 && s6.fix === 'fix_done' && s6.repair === 1, JSON.stringify([rA.a.voice, rA2.voice, rA2.snd, s6]));
 ok('заправки — не адреса для пассажиров', await ev(`const o = d.orders; let bad = 0; for (let i = 0; i < 120; i++) { o.makeOffer(); if (o.offer.from.svc || o.offer.to.svc) bad++; o.decline(); } o.next = 1e9; return bad === 0 && d.pois.filter(p => p.svc && p.func === 'fuel').length === 2`));
+// 7ж. развитие: уровни и районы, задания дня, ночной тариф, зоны спроса
+ok('уровни: пороги опыта и звания', await ev(`const L = d.levelOf; return L(0).lvl === 1 && L(59).lvl === 1 && L(60).lvl === 2 && L(159).lvl === 2 && L(160).lvl === 3 && L(300).lvl === 4 && L(300).cur === 0 && L(300).need === 180 && L(390).k === 0.5 && L(1e7).lvl === 20 && L(1e7).need === 0
+  && d.titleOf(1) === 'Новичок' && d.titleOf(3) === 'Водитель' && d.titleOf(5) === 'Таксист' && d.titleOf(8) === 'Мастер' && d.titleOf(20) === 'Легенда Пальма-Бэй' && d.unlocksAt(3, d.career.cars).join('; ') === 'район «Восточный остров»; Marina S в автосалоне'`));
+const gate = await ev(`const o = d.orders, C = ['hall', 'laundry', 'cafe', 'park', 'market', 'garage', 'dealer'], Hb = ['pier', 'marina', 'hotel', 'villa'], E = ['rio', 'casino', 'club', 'beach', 'light'], out = {};
+  if (o.state !== 'free') o.cancel(); d.rain(0); d.S.stats.rating = 4.9; d.car.place(37, -2, 0);
+  for (const [lvl, xp] of [[1, 0], [2, 60], [3, 160], [4, 300]]) { d.S.xp = xp; const q = { c: 0, h: 0, e: 0, fragile: 0, vip: 0 };
+    for (let i = 0; i < 260; i++) { o.makeOffer(); const f = o.offer; for (const id of [f.from.id, f.to.id]) { if (C.includes(id)) q.c++; else if (Hb.includes(id)) q.h++; else if (E.includes(id)) q.e++; } if (f.kind === 'fragile') q.fragile++; if (f.kind === 'vip') q.vip++; o.decline(); }
+    out[lvl] = q; }
+  o.next = 1e9; d.S.xp = 300; d.S.stats.rating = 4.7; return out`);
+ok('районы и особые пассажиры открываются с уровнем водителя', gate[1].c === 520 && gate[1].fragile === 0 && gate[1].vip === 0 && gate[2].h > 20 && gate[2].e === 0 && gate[2].fragile > 5 && gate[2].vip === 0 && gate[3].e > 20 && gate[3].vip === 0 && gate[4].vip > 3, JSON.stringify(gate));
+const lv = await ev(`const o = d.orders, C = d.career; C.off = false; C.now = () => new Date(2020, 0, 1); d.S.xp = 50; d.S.daily = d.makeDaily('2020-01-01', 1, 4.7, null); d.ui.toastQ = []; d.ui.toastT = 0;
+  const m0 = d.S.money; d.ride('market', 'laundry', 1, false, 'normal'); o.order.time = 20; o.pay(); const r = o.result, g = d.G.lastCareer;
+  const card = { xp: document.querySelector('#dn-xp').textContent, lvl: document.querySelector('#dn-lvl').textContent, shown: !document.querySelector('#dn-lvl').classList.contains('hide') };
+  const out = { xp: d.S.xp, want: 50 + d.tripXp(r), rxp: r.xp, lvls: g.levels.map(l => [l.lvl, l.pay, l.title, l.unlocks.join('; ')]), extra: d.S.money - m0 - r.total, card, toast: [document.querySelector('#toast').textContent, ...(d.ui.toastQ || []).map(q => q[0])].join(' | ') };
+  o.finish(); return out`);
+ok('поездка даёт опыт; новый уровень — премия, строка на карточке итога и подсказка, что открылось', lv.xp === lv.want && lv.rxp > 20 && lv.lvls.length === 1 && lv.lvls[0][0] === 2 && lv.lvls[0][1] === 40 && lv.extra === 40 && lv.card.xp === 'Опыт +' + lv.rxp && lv.card.shown && lv.card.lvl === 'Уровень 2 · Новичок+$40'
+  && lv.toast.includes('Уровень 2 · Новичок. Открыто: район «Гавань», заказы «Хрупкий груз»'), JSON.stringify(lv));
+const dl = await ev(`const o = d.orders, C = d.career, mk = (id, need, pay, x) => ({ id, text: 'Проверка ' + id, need, pay, xp: pay, have: 0, done: false, ...x });
+  const a = d.makeDaily('2026-12-07', 1, 4.7, null), b = d.makeDaily('2026-12-07', 1, 4.7, null), hi = d.makeDaily('2026-12-08', 6, 4.9, { day: '2026-12-07', bonus: true, streak: 2 }), gap = d.makeDaily('2026-12-09', 6, 4.9, { day: '2026-12-07', bonus: true, streak: 2 }), und = d.makeDaily('2026-12-08', 6, 4.9, { day: '2026-12-07', bonus: false, streak: 2 });
+  const gen = JSON.stringify(a) === JSON.stringify(b) && a.tasks.length === 3 && new Set(a.tasks.map(t => t.id)).size === 3 && ['trips', 'earn'].includes(a.tasks[0].id) && a.tasks.every(t => !['fragile', 'vip'].includes(t.id) && t.have === 0 && !t.done && t.pay >= 30) && hi.streak === 2 && gap.streak === 0 && und.streak === 0;
+  // свой набор заданий: две поездки, доллар чаевых, две аккуратные поездки подряд
+  C.off = false; C.now = () => new Date(2020, 0, 2); d.S.xp = 300; d.S.daily = { day: '2020-01-02', tasks: [mk('trips', 2, 30), mk('tips', 1, 35, { money: true }), mk('clean', 2, 40)], bonus: false, streak: 0 };
+  d.ui.toastQ = []; d.ui.toastT = 0; const m0 = d.S.money, x0 = d.S.xp; let sum = 0, xp = 0, lvPay = 0, lvls = [];
+  const trip = () => { d.ride('market', 'laundry', 1, false, 'normal'); o.order.time = 20; o.pay(); sum += o.result.total; xp += o.result.xp; for (const l of d.G.lastCareer.levels) { lvPay += l.pay; lvls.push(l.lvl); } const g = d.G.lastCareer; o.finish(); return g; };
+  const g1 = trip(), mid = d.S.daily.tasks.map(t => [t.have, t.done]);
+  const fine = d.police.ticket(['red'], 1, 'foot').pay, afterFine = d.S.daily.tasks[2].have; d.police.reset();
+  const g2 = trip(), g3 = trip(), D = d.S.daily;
+  const out = { gen, mid, afterFine, t1: g1.tasks.map(t => t.id), t2: g2.tasks.map(t => t.id), t3: g3.tasks.map(t => t.id), all2: !!g2.all, all3: g3.all, bonus: D.bonus, streak: D.streak, done: D.tasks.every(t => t.done),
+    money: d.S.money - m0, wantMoney: sum - fine + 30 + 35 + 40 + 50 + lvPay, xp: d.S.xp - x0, wantXp: xp + 30 + 35 + 40 + 60, lvls, toasts: [document.querySelector('#toast').textContent, ...(d.ui.toastQ || []).map(q => q[0])] };
+  // следующий день: новый набор, серия дней продолжается
+  C.now = () => new Date(2020, 0, 3); out.newDay = C.ensureDay(); out.again = C.ensureDay(); out.day = d.S.daily.day; out.streak2 = d.S.daily.streak; out.fresh = d.S.daily.tasks.every(t => t.have === 0 && !t.done) && !d.S.daily.bonus;
+  return out`);
+ok('задания дня: набор по дате один и тот же, первое — простое, серия дней считается', dl.gen);
+ok('задания дня: поездки двигают счёт, штраф обнуляет «аккуратные поездки», награды и премия за все три приходят', JSON.stringify(dl.mid) === '[[1,false],[1,true],[1,false]]' && dl.afterFine === 0 && dl.t1.join() === 'tips' && dl.t2.join() === 'trips' && dl.t3.join() === 'clean' && !dl.all2 && dl.all3 && dl.all3.pay === 50 && dl.bonus && dl.streak === 1 && dl.done
+  && dl.money === dl.wantMoney && dl.xp === dl.wantXp && dl.lvls.join() === '5' && dl.toasts.some(t => t === 'Задание выполнено: проверка trips · +$30') && dl.toasts.some(t => t.startsWith('Все задания дня выполнены! +$50')) && dl.toasts.some(t => t.includes('Уровень 5 · Таксист. Открыто: Costa XL в автосалоне, бензин дешевле на 10%')), JSON.stringify(dl));
+ok('новый день — новые задания, серия продолжается', dl.newDay === true && dl.again === false && dl.day === '2020-01-03' && dl.streak2 === 1 && dl.fresh, JSON.stringify([dl.newDay, dl.again, dl.day, dl.streak2, dl.fresh]));
+// меню и пауза показывают уровень и задания
+const pn = await ev(`const C = d.career; d.S.xp = 390; d.S.daily = { day: '2020-01-03', tasks: [{ id: 'trips', text: 'Выполни 5 заказов', need: 5, pay: 30, xp: 30, have: 2, done: false }, { id: 'km', text: 'Проедь с пассажирами 3 км', need: 3, pay: 30, xp: 30, have: 1.62, done: false, unit: 'км' }, { id: 'earn', text: 'Заработай $150', need: 150, pay: 35, xp: 35, have: 150, done: true, money: true }], bonus: false, streak: 3 };
+  d.H.pause(); const e = document.querySelector('#p-career'), txt = e.textContent.replace(/\\s+/g, ' '), bar = e.querySelector('.cr-bar i').style.width, shown = getComputedStyle(e).display !== 'none', rows = [...e.querySelectorAll('.cr-task')].map(r => [r.querySelector('.t').textContent, r.querySelector('.p').textContent, r.querySelector('.r').textContent, r.classList.contains('done')]);
+  d.H.resume(); d.ui.renderMenu(); const menu = document.querySelector('#m-career').querySelectorAll('.cr-task').length; return { txt, bar, shown, rows, menu, state: d.G.state }`);
+ok('пауза и меню: уровень со шкалой опыта, что откроет следующий, три задания с ходом и наградой', pn.shown && pn.bar === '50%' && pn.txt.includes('Уровень 4') && pn.txt.includes('Водитель') && pn.txt.includes('90 / 180') && pn.txt.includes('Уровень 5: Costa XL в автосалоне, бензин дешевле на 10%') && pn.txt.includes('дней подряд: 3') && pn.txt.includes('Все три — ещё +$80')
+  && JSON.stringify(pn.rows) === JSON.stringify([['Выполни 5 заказов', '2 из 5', '+$30', false], ['Проедь с пассажирами 3 км', '1,6 из 3 км', '+$30', false], ['Заработай $150', 'выполнено', '✓', true]]) && pn.menu === 3 && pn.state === 'play', JSON.stringify(pn));
+// надбавки уровня и машины по уровню
+const pk = await ev(`const P = d.perks, c = d.car; d.S.xp = 300; const p4 = P(4), p5 = P(5), p6 = P(6), p9 = P(9), p20 = P(20);
+  c.repair(); c.dent({ x: c.x + 0.9, z: c.z + 1, nx: -1, nz: 0 }, 7); d.sim(0.1); const r4 = d.H.repairInfo().price; d.S.xp = 700; const r6 = d.H.repairInfo().price, base = d.repairPrice(c.damage, 1), base6 = d.repairPrice(c.damage, 1, 0.8); c.repair(); d.S.dents[d.S.car] = [];
+  const o = { kind: 'normal', fare: 20, time: 10, par: 60, crashes: 0, scares: 0, jolts: 0, cargo: 5 }, t0 = d.rateTrip(o, 0, 4.7).tip, t1 = d.rateTrip({ ...o, perkTip: 1.2 }, 0, 4.7).tip;
+  // магазин: Costa XL с пятого уровня
+  d.S.xp = 300; const own0 = d.S.owned.slice(), m0 = d.S.money; d.S.money = 2000; d.H.shop(); d.ui.shopSel = 'costa'; d.ui.renderShop(); const b4 = document.querySelector('#sh-btn').textContent, n4 = document.querySelector('#sh-note').textContent, lock4 = document.querySelector('#sh-btn').classList.contains('lock'); d.ui.shopAction(); d.H.buy('costa'); const bought4 = d.S.owned.includes('costa');
+  d.S.xp = 480; d.ui.renderShop(); const b5 = document.querySelector('#sh-btn').textContent; d.H.back(); d.S.money = m0; d.S.owned = own0; d.S.xp = 300;
+  return { p4, p5, p6, p9, p20, r4, r6, base, base6, t0, t1, b4, n4, lock4, bought4, b5, state: d.G.state }`);
+ok('уровень даёт скидки и чаевые: бензин с 5-го, ремонт с 6-го, чаевые с 7-го (до +20%)', pk.p4.fuel === 1 && pk.p4.repair === 1 && pk.p4.tip === 1 && pk.p5.fuel === 0.9 && pk.p5.repair === 1 && pk.p6.repair === 0.8 && Math.abs(pk.p9.tip - 1.06) < 1e-9 && Math.abs(pk.p20.tip - 1.2) < 1e-9 && pk.r4 === pk.base && pk.r6 === pk.base6 && pk.r6 < pk.r4 && pk.t1 > pk.t0 && pk.t0 > 0, JSON.stringify(pk));
+ok('автосалон: Costa XL продаётся с пятого уровня', pk.lock4 && pk.b4 === 'С уровня 5' && pk.n4 === 'Цена $950 · ваш уровень 4' && !pk.bought4 && pk.b5 === 'Купить за $950' && pk.state === 'play', JSON.stringify([pk.b4, pk.n4, pk.lock4, pk.bought4, pk.b5, pk.state]));
+// ночной тариф
+const nt = await ev(`const o = d.orders; if (o.state !== 'free') o.cancel(); d.career.off = true; d.night(1); d.sim(0.1); const n1 = o.night; o.forceKind = 'normal'; o.makeOffer(); const f = o.offer, fare1 = f.fare, base = (5 + 12.5 * f.len * 0.0025) * (1 + 0.2 * (f.n - 1)), moon = !!document.querySelector('#of-meta .wetfare.night'), flame = !!document.querySelector('#of-meta .wetfare.hot'); o.decline();
+  d.night(0); d.sim(0.1); const n0 = o.night; o.makeOffer(); const g = o.offer, ok0 = g.fare === Math.round((5 + 12.5 * g.len * 0.0025) * (1 + 0.2 * (g.n - 1))) && !g.night && !document.querySelector('#of-meta .wetfare.night'); o.decline(); o.forceKind = null; o.next = 1e9; d.night(null);
+  return { n1, n0, night: f.night, fare1, want: Math.round(base * 1.2), moon, flame, ok0, K: d.NIGHT_K }`);
+ok('ночной тариф: ночью заказ на пятую часть дороже, на карточке — месяц', nt.n1 === true && nt.n0 === false && nt.night === true && nt.fare1 === nt.want && nt.moon && !nt.flame && nt.ok0 && nt.K === 1.2, JSON.stringify(nt));
+// зона спроса
+const dz = await ev(`const o = d.orders, D = d.demand; D.off = false; D.events.length = 0; d.night(0); d.sim(0.1); d.S.xp = 300; d.tp('market'); d.sim(0.2); const Z = D.start(d.career.lvl, 'lights'); d.ui.toastQ = []; d.ui.toastT = 0;
+  o.forceKind = 'normal'; let hot = 0, cold = 0, bad = 0; for (let i = 0; i < 60; i++) { o.makeOffer(); const f = o.offer, inZ = Z.pois.includes(f.from.id), want = Math.round((5 + 12.5 * f.len * 0.0025) * (1 + 0.2 * (f.n - 1)) * (inZ ? 1.5 : 1)); if (inZ) hot++; else cold++; if (f.fare !== want || f.hot !== (inZ ? 1.5 : 1)) bad++; if (i < 59 || !inZ) o.decline(); }
+  let flame = false; if (o.state !== 'offer') { for (let i = 0; i < 40 && !(o.offer && Z.pois.includes(o.offer.from.id)); i++) { if (o.state === 'offer') o.decline(); o.makeOffer(); } } flame = !!document.querySelector('#of-meta .wetfare.hot'); o.decline(); o.forceKind = null; o.next = 1e9;
+  return { zone: [Z.id, Z.k, Z.pois.join(), Math.round(Z.r), Z.left > 80 && Z.left <= 130], hot, cold, bad, flame, boostIn: D.boost(d.poiById('casino')), boostOut: D.boost(d.poiById('market')), lvl1: (() => { const D2 = d.demand, keep = D2.zone, last = D2.last; D2.last = null; const z = D2.start(1); const id = z.id; D2.zone = keep; D2.last = last; D2.events.length = 1; return id; })() }`);
+await frames(page, 4);
+const dz2 = await ev(`const D = d.demand, sub = document.querySelector('#st-sub').textContent, toast = document.querySelector('#toast').textContent, mk = [...document.querySelectorAll('#marks .mark')].filter(m => m.style.display !== 'none' && m.innerHTML.includes('#ffc24a')).length;
+  d.tp('rio'); d.sim(0.2); return { sub, toast, mk }`);
+await frames(page, 4);
+const dz3 = await ev(`const D = d.demand, mk = [...document.querySelectorAll('#marks .mark')].filter(m => m.style.display !== 'none' && m.innerHTML.includes('#ffc24a')).length; D.zone.left = 0.2; d.sim(0.5); const ended = !D.zone && D.next > 100 && D.events.some(e => e.t === 'end'); D.off = true; D.events.length = 0; d.sim(0.1); return { mk, ended }`);
+await frames(page, 3);
+ok('зона спроса: заказы оттуда в полтора раза дороже и приходят чаще, на карточке — огонёк', dz.zone[0] === 'lights' && dz.zone[1] === 1.5 && dz.zone[2] === 'casino,rio,club' && dz.zone[4] && dz.bad === 0 && dz.hot >= 30 && dz.cold >= 5 && dz.flame && dz.boostIn === 1.5 && dz.boostOut === 1 && dz.lvl1 === 'center', JSON.stringify(dz));
+ok('зона спроса: подсказка, строка состояния со временем, значки над адресами, сама закрывается', dz2.toast === 'Высокий спрос у казино и «Рио»: тариф ×1,5' && /^Спрос ×1,5 казино и «Рио» · \d:\d\d$/.test(dz2.sub) && dz3.mk >= 1 && dz3.ended && await ev(`return document.querySelector('#st-sub').textContent.startsWith('Ур. 4')`), JSON.stringify([dz2, dz3]));
+await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);
 // 8. сохранение переживает перезагрузку
@@ -310,9 +384,13 @@ await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.st
 await ev(`const s = d.sound; s.mprobe.getFloatTimeDomainData = (b) => b.fill(0); s.scene = null; s.setScene('menu');`);
 await page.waitForFunction(() => !window.__dbg.sound.recMusic, null, { timeout: 30000 }).catch(() => {});
 ok('плеер молчит — включается музыка из кода', await ev(`return d.sound.recMusic === false && d.sound.viaBlob === true`));
-await page.waitForTimeout(400); const errs1 = page.logs.slice(); await page.close(); page = await mk();
+await page.waitForTimeout(400); const errs1 = page.logs.slice();
+// сохранение «до уровней»: опыта и заданий в нём нет — игра должна засчитать сделанные поездки и составить задания сама
+await ev(`const k = 'taksi-save-v1', o = JSON.parse(localStorage.getItem(k)); delete o.xp; delete o.daily; localStorage.setItem(k, JSON.stringify(o));`);
+await page.close(); page = await mk();
 ok('сохранение загружено', await ev(`return d.S.money === 40 && d.S.car === 'marina' && d.S.up.marina.tires === 1 && d.S.stats.trips === 1 && d.S.set.mapRot === true`));
 ok('бак и вмятины пережили перезагрузку', await ev(`return Math.abs(d.S.fuel.marina - 12.5) < 0.2 && d.S.fuel.palma > 20 && d.S.fuel.palma <= d.CARS.palma.tank && d.S.dents.marina.length === 1 && d.car.dents.length === 1 && d.car.damage > 0`), await ev(`return JSON.stringify([d.S.fuel, d.S.dents.marina.length, d.car.dents.length])`));
+ok('старое сохранение без уровней: опыт засчитан по поездкам, задания на сегодня составлены', await ev(`return d.S.xp === d.S.stats.trips * 26 && d.career.lvl === 1 && !!d.S.daily && d.S.daily.tasks.length === 3 && document.querySelectorAll('#m-career .cr-task').length === 3 && document.querySelector('#m-career').textContent.includes('Уровень 1')`), await ev(`return JSON.stringify([d.S.xp, d.S.stats.trips, d.S.daily && d.S.daily.day])`));
 ok('в меню «Продолжить»', await ev(`return document.querySelector('#m-play').textContent`) === 'Продолжить');
 await page.click('#m-play'); await frames(page, 2);
 ok('справка второй раз не показывается', await ev(`return d.G.state`) === 'play');
@@ -373,5 +451,6 @@ ok('звук: записи дождя, сирены, заправки и слу�
   && ['cop_stop', 'cop_stop2', 'cop_chase', 'cop_ticket', 'cop_run', 'gas_hello', 'gas_done', 'fix_done'].every(k => man.voice && man.voice.lines[k] && man.voice.lines[k][1] > 1.5 && man.voice.lines[k][1] < 3.2), 'звуков ' + Object.keys(man.sfx).length + ', петель ' + Object.keys(man.loops).length + ', реплик ' + Object.keys((man.voice || { lines: {} }).lines).length);
 const errs = [...errs1, ...errs2, ...errs3].filter(l => !l.includes('GPU stall'));
 ok('в консоли нет ошибок', errs.length === 0, errs.slice(0, 3).join(' ; '));
-console.log(res.join('\n')); console.log(fail ? `\nСбоев: ${fail}` : `\nВсе ${res.length} проверок пройдены`);
+const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
+console.log(res.join('\n')); console.log(fail ? `\nСбоев: ${fail}` : `\n${plural(res.length, 'Пройдена', 'Пройдены', 'Пройдено')} ${res.length} ${plural(res.length, 'проверка', 'проверки', 'проверок')} из ${res.length}`);
 process.exit(fail ? 1 : 0);

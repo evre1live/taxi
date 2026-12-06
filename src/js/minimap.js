@@ -24,7 +24,7 @@ export class Minimap {
     }
     void CANAL; void BRIDGES;
   }
-  // extra: { fuel: [остановки заправок], low: мало топлива, cops: [{ x, z, hot }], nav: маршрут к заправке }
+  // extra: { fuel: [остановки заправок], low: мало топлива, cops: [{ x, z, hot }], nav: маршрут к заправке, zone: зона спроса { x, z, r } }
   draw(car, route, pickup, dest, rotate, t, extra) {
     const g = this.g, c = this.c, w = c.width, h = c.height;
     const view = 150, k = w / (view * PX);
@@ -38,6 +38,11 @@ export class Minimap {
     }
     if (extra) {
       const P = (x, z) => [(x - X0) * PX, (z - Z0) * PX];
+      if (extra.zone) { // зона спроса: золотое пятно с пульсирующим краем
+        const Z = extra.zone, q = P(Z.x, Z.z), r = Z.r * PX, pulse = 1 + Math.sin(t * 3.2) * 0.05;
+        g.fillStyle = 'rgba(255,194,74,.26)'; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill();
+        g.strokeStyle = 'rgba(255,214,107,.95)'; g.lineWidth = 5 / k; g.setLineDash([14 / k, 10 / k]); g.beginPath(); g.arc(q[0], q[1], r * pulse, 0, 7); g.stroke(); g.setLineDash([]);
+      }
       if (extra.nav && extra.nav.pts.length > 1 && !(route && route.pts.length > 1)) { // маршрут к заправке — янтарный
         g.strokeStyle = '#ffc24a'; g.lineWidth = 5.5 / k * 1.4; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath();
         extra.nav.pts.forEach((p, i) => { const q = P(p[0], p[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.stroke();

@@ -2,6 +2,7 @@
 // Тексты реплик те же, что записаны голосом (art/audio/voice.json → assets/audio/voice.mp3): номер реплики = «набор_ключ».
 
 import { DMG } from './rules.js';
+import { kindOpen } from './career.js';
 
 // w — как часто попадается (из 100); parK — во сколько раз больше обычного времени на дорогу; fareK — надбавка к тарифу;
 // cast — кто приходит (вид человека, см. castOf в people.js); n — сколько человек; look — облик первого пассажира.
@@ -22,10 +23,10 @@ const TOUR_FROM = ['pier', 'hotel', 'beach', 'marina', 'light', 'park'];
 
 // какой пассажир ждёт на этом адресе: VIP — только водителю с хорошим рейтингом и чаще у казино, клуба, отеля;
 // туристы — чаще у пирса, пляжа и отеля
-export function pickKind(R, rating, from) {
+export function pickKind(R, rating, from, lvl = 99) {
   let sum = 0; const w = {};
   for (const k of KIND_IDS) {
-    let v = KINDS[k].w;
+    let v = kindOpen(k, lvl) ? KINDS[k].w : 0; // «хрупкий груз» и VIP появляются с уровнем водителя
     if (k === 'vip') v = rating < KINDS.vip.minRating ? 0 : VIP_FROM.includes(from.id) ? v * 2.2 : v * 0.5;
     if (k === 'tourist') v = TOUR_FROM.includes(from.id) ? v * 1.9 : v * 0.6;
     w[k] = v; sum += v;
@@ -85,7 +86,7 @@ export function rateTrip(o, susp, rating) {
   let comfort = Math.max(0, 1 - 0.25 * o.crashes - 0.1 * o.scares);
   if (kind === 'tourist' || kind === 'vip') comfort = Math.max(0, comfort - 0.12 * jolts);
   if (kind === 'vip' && o.crashes) comfort = 0;
-  let tip = o.fare * (0.2 + 0.05 * susp) * (0.3 + 0.7 * speedK) * comfort * (K.tipK || 1) * rateTipK(rating) * (1 - DMG.tips * Math.min(1, o.dmg || 0));
+  let tip = o.fare * (0.2 + 0.05 * susp) * (0.3 + 0.7 * speedK) * comfort * (K.tipK || 1) * rateTipK(rating) * (1 - DMG.tips * Math.min(1, o.dmg || 0)) * (o.perkTip || 1); // perkTip — надбавка уровня водителя
   if (kind === 'rush' && late > 0) tip = 0;
   if (kind === 'fragile') tip = cargo >= 5 ? tip * 1.5 : 0;
   const bonus = kind === 'rush' && late <= 0 ? Math.round(o.fare * K.bonus) : 0;

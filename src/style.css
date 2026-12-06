@@ -64,6 +64,12 @@ svg{display:block}
 .done .rate b{color:#ffd66b;font-weight:700}
 .done .rate em{font-style:normal;margin-left:calc(var(--h)*6);font-size:calc(var(--h)*17)}
 .done .rate em.up{color:var(--mint)}.done .rate em.dn{color:var(--coral)}
+.done .xp{font-size:calc(var(--h)*21);font-weight:500;color:var(--dim);text-align:right;margin-top:calc(var(--h)*3)}
+.done .xp b{color:var(--mint);font-weight:700}
+.done .lvl{margin-top:calc(var(--h)*10);padding:calc(var(--h)*7) calc(var(--h)*13);border-radius:calc(var(--h)*11);background:var(--mint);color:#3a1728;font-size:calc(var(--h)*23);font-weight:600;display:flex;gap:calc(var(--h)*8);align-items:baseline}
+.done .lvl b{font-weight:700}.done .lvl em{font-style:normal;font-weight:700;margin-left:auto}
+.offer .meta .wetfare.night svg,.offer .meta .wetfare.hot svg{width:calc(var(--h)*22);height:calc(var(--h)*22)}
+.sub .lv{color:var(--mint);font-weight:700}.sub .dm{color:#ffc24a;font-weight:700}
 .sub .rt{color:#ffd66b;font-weight:700}
 .sub .clock{color:var(--cream);font-weight:700;font-variant-numeric:tabular-nums;margin-left:calc(var(--h)*4)}
 .sub .clock.late{color:#ff7d6b}
@@ -108,7 +114,7 @@ svg{display:block}
 #toast.good{border-color:var(--mint)}
 .g-item.warn small{color:#ff9a8a;opacity:1}.g-item.warn.on small{color:#8a2a1a}
 .touch #touch{display:block}
-.scr #touch,.scr #hint,.scr #marks,.scr #say{display:none!important}
+.scr #touch,.scr #hint,.scr #marks,.scr #say,.scr #toast{display:none!important}
 .touch #hint{pointer-events:auto;cursor:pointer;border-color:var(--mint);bottom:calc(var(--h)*34)}
 #stickzone{position:absolute;left:0;top:22%;width:56%;bottom:0;pointer-events:auto;touch-action:none}
 #stickbase{position:fixed;left:0;top:0;width:calc(var(--h)*210);height:calc(var(--h)*210);margin:calc(var(--h)*-105) 0 0 calc(var(--h)*-105);border-radius:50%;background:rgba(68,28,44,.42);border:calc(var(--h)*3) solid rgba(248,222,196,.55);opacity:.42;transition:opacity .15s;pointer-events:none}
@@ -167,6 +173,32 @@ svg{display:block}
 .pausebox{position:absolute;left:calc(var(--s)*78);top:calc(var(--s)*265);width:calc(var(--s)*426);padding:calc(var(--s)*26) calc(var(--s)*22) calc(var(--s)*30);display:flex;flex-direction:column;gap:calc(var(--s)*19)}
 .pausebox h2{margin:0 0 calc(var(--s)*8) calc(var(--s)*28);font-size:calc(var(--s)*56);font-weight:700;display:flex;align-items:center;gap:calc(var(--s)*34)}
 .pausebox h2 svg{width:calc(var(--s)*42);height:calc(var(--s)*50)}
+/* развитие: уровень водителя и задания на сегодня — в меню и на паузе.
+   Размеры — в единицах HUD (--h): на телефоне они крупнее единиц меню (--s), и мелкий текст читается */
+.career{position:absolute;right:calc(var(--s)*64);top:50%;transform:translateY(-50%);width:calc(var(--h)*520);padding:calc(var(--h)*24) calc(var(--h)*26) calc(var(--h)*22);font-size:calc(var(--h)*24)}
+#p-career{top:calc(var(--h)*158);transform:none;right:calc(var(--s)*31)}
+.touch #p-career{right:calc(var(--h)*330);top:calc(var(--h)*128)} /* на телефоне справа мини-карта и плашка заказа — панель встаёт между ними и окном паузы */
+.touch #p-career .cr-next{display:none} /* и строка «что откроет следующий уровень» там не помещается по высоте — она есть в меню */
+.cr-top{display:flex;align-items:center;gap:calc(var(--h)*16)}
+.cr-lvl{width:calc(var(--h)*62);height:calc(var(--h)*62);border-radius:50%;background:var(--mint);color:#3a1728;font-weight:700;font-size:calc(var(--h)*34);display:flex;align-items:center;justify-content:center;flex:none}
+.cr-name{flex:1;line-height:1.15}
+.cr-name b{display:block;font-size:calc(var(--h)*30);font-weight:700}
+.cr-name em{font-style:normal;color:var(--dim);font-weight:500}
+.cr-xp{color:var(--dim);font-weight:600;font-variant-numeric:tabular-nums}
+.cr-bar{height:calc(var(--h)*12);border-radius:calc(var(--h)*6);background:#6c4454;margin:calc(var(--h)*14) 0 calc(var(--h)*8);overflow:hidden}
+.cr-bar i{display:block;height:100%;background:var(--mint);border-radius:inherit}
+.cr-next{color:var(--dim);font-weight:500;font-size:calc(var(--h)*21);line-height:1.25}
+.cr-h{margin-top:calc(var(--h)*16);padding-top:calc(var(--h)*13);border-top:calc(var(--h)*2) solid rgba(248,206,180,.35);font-weight:700;font-size:calc(var(--h)*26);display:flex;justify-content:space-between;align-items:baseline}
+.cr-h span{font-weight:500;font-size:calc(var(--h)*20);color:#ffd66b}
+.cr-task{display:grid;grid-template-columns:1fr auto;gap:calc(var(--h)*5) calc(var(--h)*14);margin-top:calc(var(--h)*13);align-items:center}
+.cr-task .t{font-weight:600;line-height:1.2}
+.cr-task .r{color:var(--mint);font-weight:700;text-align:right}
+.cr-task .tb{height:calc(var(--h)*8);border-radius:calc(var(--h)*4);background:#6c4454;overflow:hidden}
+.cr-task .tb i{display:block;height:100%;background:#ffd66b;border-radius:inherit}
+.cr-task .p{color:var(--dim);font-size:calc(var(--h)*20);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.cr-task.done .t{color:var(--dim)}.cr-task.done .tb i{background:var(--mint)}.cr-task.done .p{color:var(--mint)}
+.cr-all{margin-top:calc(var(--h)*15);color:var(--dim);font-weight:500;font-size:calc(var(--h)*21)}
+.cr-all b{color:#ffd66b}.cr-all.done{color:var(--mint)}
 .curr{position:absolute;right:calc(var(--s)*31);bottom:calc(var(--s)*51);padding:calc(var(--s)*20) calc(var(--s)*26);display:flex;gap:calc(var(--s)*22);align-items:center;min-width:calc(var(--s)*438)}
 .curr svg{width:calc(var(--s)*84);height:calc(var(--s)*88);flex:none}
 .curr b{display:block;font-size:calc(var(--s)*28);font-weight:600}
@@ -273,6 +305,8 @@ svg{display:block}
   #s-menu{background:linear-gradient(180deg,rgba(52,20,44,.1) 0%,rgba(52,20,44,.78) 46%,rgba(52,20,44,.95) 100%)}
   .pausebox{left:50%;top:calc(var(--s)*300);transform:translateX(-50%);width:calc(var(--s)*520)}
   .curr{right:auto;left:50%;transform:translateX(-50%);bottom:calc(var(--s)*80);width:calc(var(--s)*520)}
+  .career,.touch #p-career{right:auto;left:50%;top:calc(var(--s)*36);transform:translateX(-50%);width:calc(var(--h)*600)}
+  #p-career,.touch #p-career{top:calc(var(--s)*780)} .touch #p-career .cr-next{display:block}
   .tabs{gap:calc(var(--s)*10)} .tabs button{padding:0 calc(var(--s)*22)!important;font-size:calc(var(--s)*40)!important}
   .set-body{right:calc(var(--s)*48);width:auto;bottom:auto;height:calc(var(--s)*560)}
   .prev-l{left:calc(var(--s)*52);top:calc(var(--s)*838)}

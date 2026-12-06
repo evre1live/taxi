@@ -7,8 +7,8 @@ import { GL, GN } from './props.js';
 // energy — чем питается ('fuel' — бензин; под электромобили и гибриды заложено отдельное значение), tank — бак в литрах, range — на сколько метров города его хватает
 export const CARS = {
   palma: { id: 'palma', name: 'Palma 84', kind: 'sedan', seats: 3, kmh: 130, price: 0, body: C.taxi, roof: C.taxiRoof, vmax: 16.5, acc: 6.2, brake: 12.5, grip: 7.0, len: 4.55, wid: 1.78, energy: 'fuel', tank: 36, range: 7800 },
-  marina: { id: 'marina', name: 'Marina S', kind: 'wagon', seats: 4, kmh: 150, price: 600, body: 0x86c9b0, roof: C.taxiRoof, vmax: 19.0, acc: 7.2, brake: 13.5, grip: 7.6, len: 4.75, wid: 1.8, energy: 'fuel', tank: 40, range: 8400 },
-  costa: { id: 'costa', name: 'Costa XL', kind: 'van', seats: 6, kmh: 140, price: 950, body: 0xf58fa0, roof: C.taxiRoof, vmax: 17.8, acc: 6.8, brake: 13.0, grip: 7.2, len: 4.9, wid: 1.9, energy: 'fuel', tank: 46, range: 7400 },
+  marina: { id: 'marina', name: 'Marina S', kind: 'wagon', seats: 4, kmh: 150, price: 600, lvl: 3, body: 0x86c9b0, roof: C.taxiRoof, vmax: 19.0, acc: 7.2, brake: 13.5, grip: 7.6, len: 4.75, wid: 1.8, energy: 'fuel', tank: 40, range: 8400 },
+  costa: { id: 'costa', name: 'Costa XL', kind: 'van', seats: 6, kmh: 140, price: 950, lvl: 5, body: 0xf58fa0, roof: C.taxiRoof, vmax: 17.8, acc: 6.8, brake: 13.0, grip: 7.2, len: 4.9, wid: 1.9, energy: 'fuel', tank: 46, range: 7400 },
 };
 export const CAR_ORDER = ['palma', 'marina', 'costa'];
 
