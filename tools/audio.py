@@ -3,7 +3,7 @@
 
     python3 tools/audio.py split     склейки из art/audio/in разрезать на записи (art/audio/raw) и сверить md5
     python3 tools/audio.py stats     длина, пик и средняя громкость каждой записи
-    python3 tools/audio.py build     собрать assets/audio: sfx.mp3, loop-*.mp3, music-*.mp3 и manifest.json (с -v — громкость каждой записи)
+    python3 tools/audio.py build     собрать assets/audio: sfx.mp3, voice.mp3, loop-*.mp3, music-*.mp3 и manifest.json (с -v — громкость каждой записи)
     python3 tools/audio.py check     проверить собранное: разметку дорожки, тишину между звуками, швы петель
     python3 tools/audio.py fake      записи-заглушки для проверок (тон и шум вместо настоящих звуков)
 
@@ -195,6 +195,36 @@ def build():
     n = encode(tr, os.path.join(OUT, 'sfx.mp3'), 128)
     print(f"  sfx.mp3: {len(man['sfx'])} звуков, {sum(len(v) for v in man['sfx'].values())} записей, {len(tr) / SR:.1f} с, {n // 1024} КБ")
     if '-v' in sys.argv: print('\n'.join(rows))
+    # ---- голоса пассажиров: своя дорожка (игра качает её после старта), в начале та же метка
+    vc = cfg.get('voice')
+    if vc and os.path.exists(os.path.join(A, 'voice.json')):
+        lines = json.load(open(os.path.join(A, 'voice.json'), encoding='utf8'))['lines']
+        vt = [track[0].copy()]; pos = len(vt[0]); vman = {}; rows = []
+        for l in lines:
+            files = takes('v_' + l['id'])
+            if not files: print(f"  голос {l['id']}: нет записи"); continue
+            x = decode(os.path.join(raw_dir(), files[0]), 1)
+            a, b = active(x[:, 0], vc.get('trim', -46))
+            a = max(0, a - int(0.012 * SR)); b = min(len(x), b + int(vc.get('tail', 0.09) * SR))
+            x = fade(x[a:b], int(0.004 * SR), int(vc.get('fade', 0.05) * SR))
+            x *= amp(-1.0) / max(np.abs(x).max(), 1e-6)
+            lk = loud(x, 0.25); want = vc.get('lufs', -17.5); drive = 1.0
+            if lk < want - 0.4:  # тихая речь с острыми пиками: пики мягко скругляются, пока громкость не дойдёт до нужной
+                lo_, hi_ = 1.0, 6.0
+                for _ in range(16):
+                    drive = (lo_ + hi_) / 2; y = np.tanh(x * drive); y *= amp(-1.0) / np.abs(y).max()
+                    if loud(y, 0.25) < want: lo_ = drive
+                    else: hi_ = drive
+                x = y.astype(np.float32); lk = loud(x, 0.25)
+            g = min(amp(want - lk), 1.0)
+            vt.append(x); vt.append(np.zeros((gap, 1), np.float32))
+            vman[l['id']] = [round(pos / SR, 4), round(len(x) / SR, 4), round(float(g), 3)]; pos += len(x) + gap
+            rows.append(f"    {l['id']:15s} {len(x) / SR:4.2f} с  в дорожке {lk:6.1f} LUFS → усиление {g:4.2f}" + (f'  пик скруглён ×{drive:.1f}' if drive > 1 else ''))
+        if vman:
+            vtr = np.concatenate(vt); n = encode(vtr, os.path.join(OUT, 'voice.mp3'), vc.get('kbps', 80))
+            man['voice'] = {'file': 'voice.mp3', 'lines': vman}
+            print(f"  voice.mp3: {len(vman)} реплик, {len(vtr) / SR:.1f} с, {n // 1024} КБ")
+            if '-v' in sys.argv: print('\n'.join(rows))
     # ---- петли: нужный отрезок записи, чистка, шов без щелчка, по краям запас из другого конца петли
     pad = int(0.25 * SR)
     for s in cfg['loops']:
@@ -270,6 +300,17 @@ def check():
         big = np.percentile(np.abs(np.diff(body)), 99.5)
         ok = jump <= typ * 1.5 and step <= max(big, 3.0)
         print(f"  петля {n:12s} {len(y) / SR:5.2f} с: скачок на шве {jump / max(typ, 1e-9):.2f} от обычного наибольшего, ступенька громкости {step:.1f} дБ (в самой записи обычно до {typ_step:.1f}, изредка до {big:.1f}) — {'норма' if ok else 'ПРОВЕРИТЬ'}"); bad += not ok
+    if man.get('voice'):
+        v = decode(os.path.join(OUT, man['voice']['file']), 1)[:, 0]
+        mk = int(np.argmax(np.abs(v[: int(0.3 * SR)]))); d = mk / SR - man['sync']
+        sp = sorted((o, o + du, n) for n, (o, du, _g) in man['voice']['lines'].items()); wg = -200.0; low = []
+        for i, (a, b, n) in enumerate(sp):
+            pk = db(np.abs(v[int(a * SR): int(b * SR)]).max())
+            if pk < -4 or pk > 1.5: low.append(f'{n} {pk:.1f}')
+            nxt = sp[i + 1][0] if i + 1 < len(sp) else len(v) / SR
+            g = v[int((b + 0.03) * SR): int((nxt - 0.02) * SR)]
+            if len(g): wg = max(wg, db(np.abs(g).max()))
+        print(f"  голоса: {len(sp)} реплик, метка со сдвигом {d * 1000:+.1f} мс; самый громкий остаток между ними {wg:.0f} дБ; пики вне нормы: {low or 'нет'}"); bad += abs(d) > 0.004 or wg > -45 or bool(low)
     for n, m in man['music'].items():
         ok = os.path.exists(os.path.join(OUT, m['file'])) and 0 <= m['start'] < m['end'] <= m['dur'] + 0.01 and 0.3 <= m['gain'] <= 1.0
         if not ok: print('  музыка: непорядок в описании', n, m); bad += 1

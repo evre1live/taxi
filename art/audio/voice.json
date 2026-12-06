@@ -1,0 +1,284 @@
+{
+ "model": "eleven_v4",
+ "lines": [
+  {
+   "id": "m_hello",
+   "set": "m",
+   "key": "hello",
+   "voice": "Pavel - Friendly and Natural",
+   "voice_id": "s0DPr6jqEkdIvCvmnlE6",
+   "prompt": "Здравствуйте! Поехали.",
+   "text": "Здравствуйте! Поехали."
+  },
+  {
+   "id": "m_mid",
+   "set": "m",
+   "key": "mid",
+   "voice": "Pavel - Friendly and Natural",
+   "voice_id": "s0DPr6jqEkdIvCvmnlE6",
+   "prompt": "Хороший у нас город.",
+   "text": "Хороший у нас город."
+  },
+  {
+   "id": "m_crash",
+   "set": "m",
+   "key": "crash",
+   "voice": "Pavel - Friendly and Natural",
+   "voice_id": "s0DPr6jqEkdIvCvmnlE6",
+   "prompt": "[startled] Эй, осторожнее!",
+   "text": "Эй, осторожнее!"
+  },
+  {
+   "id": "m_good",
+   "set": "m",
+   "key": "good",
+   "voice": "Pavel - Friendly and Natural",
+   "voice_id": "s0DPr6jqEkdIvCvmnlE6",
+   "prompt": "[happy] Спасибо, отлично доехали!",
+   "text": "Спасибо, отлично доехали!"
+  },
+  {
+   "id": "m_bad",
+   "set": "m",
+   "key": "bad",
+   "voice": "Pavel - Friendly and Natural",
+   "voice_id": "s0DPr6jqEkdIvCvmnlE6",
+   "prompt": "[annoyed] Ну и поездка…",
+   "text": "Ну и поездка…"
+  },
+  {
+   "id": "f_hello",
+   "set": "f",
+   "key": "hello",
+   "voice": "Marina - Bright and Approachable",
+   "voice_id": "9dIKVsatYexeozC0x7wj",
+   "prompt": "Здравствуйте! Поехали.",
+   "text": "Здравствуйте! Поехали."
+  },
+  {
+   "id": "f_mid",
+   "set": "f",
+   "key": "mid",
+   "voice": "Marina - Bright and Approachable",
+   "voice_id": "9dIKVsatYexeozC0x7wj",
+   "prompt": "Люблю этот город.",
+   "text": "Люблю этот город."
+  },
+  {
+   "id": "f_crash",
+   "set": "f",
+   "key": "crash",
+   "voice": "Marina - Bright and Approachable",
+   "voice_id": "9dIKVsatYexeozC0x7wj",
+   "prompt": "[startled] Эй, осторожнее!",
+   "text": "Эй, осторожнее!"
+  },
+  {
+   "id": "f_good",
+   "set": "f",
+   "key": "good",
+   "voice": "Marina - Bright and Approachable",
+   "voice_id": "9dIKVsatYexeozC0x7wj",
+   "prompt": "[happy] Спасибо, отлично доехали!",
+   "text": "Спасибо, отлично доехали!"
+  },
+  {
+   "id": "f_bad",
+   "set": "f",
+   "key": "bad",
+   "voice": "Marina - Bright and Approachable",
+   "voice_id": "9dIKVsatYexeozC0x7wj",
+   "prompt": "[annoyed] Ну и поездка…",
+   "text": "Ну и поездка…"
+  },
+  {
+   "id": "rush_hello",
+   "set": "rush",
+   "key": "hello",
+   "voice": "Egor — Young & Energetic",
+   "voice_id": "g1G73EpCIdK4HUyDiLYF",
+   "prompt": "[hurried] Я опаздываю. Жмите!",
+   "text": "Я опаздываю. Жмите!"
+  },
+  {
+   "id": "rush_slow",
+   "set": "rush",
+   "key": "slow",
+   "voice": "Egor — Young & Energetic",
+   "voice_id": "g1G73EpCIdK4HUyDiLYF",
+   "prompt": "[impatient] Быстрее, прошу вас!",
+   "text": "Быстрее, прошу вас!"
+  },
+  {
+   "id": "rush_crash",
+   "set": "rush",
+   "key": "crash",
+   "voice": "Egor — Young & Energetic",
+   "voice_id": "g1G73EpCIdK4HUyDiLYF",
+   "prompt": "[angry] Мне ещё на встречу!",
+   "text": "Мне ещё на встречу!"
+  },
+  {
+   "id": "rush_good",
+   "set": "rush",
+   "key": "good",
+   "voice": "Egor — Young & Energetic",
+   "voice_id": "g1G73EpCIdK4HUyDiLYF",
+   "prompt": "[relieved] Успели! Спасибо вам!",
+   "text": "Успели! Спасибо вам!"
+  },
+  {
+   "id": "rush_bad",
+   "set": "rush",
+   "key": "bad",
+   "voice": "Egor — Young & Energetic",
+   "voice_id": "g1G73EpCIdK4HUyDiLYF",
+   "prompt": "[angry] Опоздал. Из-за вас.",
+   "text": "Опоздал. Из-за вас."
+  },
+  {
+   "id": "tourist_hello",
+   "set": "tourist",
+   "key": "hello",
+   "voice": "Dmitry Suvorov - Warm Premium Male Voice",
+   "voice_id": "2PsmHaHUAUQ67sVuSUUe",
+   "prompt": "[cheerful] Привет! Я тут впервые.",
+   "text": "Привет! Я тут впервые."
+  },
+  {
+   "id": "tourist_mid",
+   "set": "tourist",
+   "key": "mid",
+   "voice": "Dmitry Suvorov - Warm Premium Male Voice",
+   "voice_id": "2PsmHaHUAUQ67sVuSUUe",
+   "prompt": "[amazed] Вот это пальмы!",
+   "text": "Вот это пальмы!"
+  },
+  {
+   "id": "tourist_mid2",
+   "set": "tourist",
+   "key": "mid2",
+   "voice": "Dmitry Suvorov - Warm Premium Male Voice",
+   "voice_id": "2PsmHaHUAUQ67sVuSUUe",
+   "prompt": "[happy] Какая красота кругом!",
+   "text": "Какая красота кругом!"
+  },
+  {
+   "id": "tourist_crash",
+   "set": "tourist",
+   "key": "crash",
+   "voice": "Dmitry Suvorov - Warm Premium Male Voice",
+   "voice_id": "2PsmHaHUAUQ67sVuSUUe",
+   "prompt": "[nervous] Ой… можно потише?",
+   "text": "Ой… можно потише?"
+  },
+  {
+   "id": "tourist_good",
+   "set": "tourist",
+   "key": "good",
+   "voice": "Dmitry Suvorov - Warm Premium Male Voice",
+   "voice_id": "2PsmHaHUAUQ67sVuSUUe",
+   "prompt": "[happy] Спасибо за прогулку!",
+   "text": "Спасибо за прогулку!"
+  },
+  {
+   "id": "tourist_bad",
+   "set": "tourist",
+   "key": "bad",
+   "voice": "Dmitry Suvorov - Warm Premium Male Voice",
+   "voice_id": "2PsmHaHUAUQ67sVuSUUe",
+   "prompt": "[sad] Укачало меня…",
+   "text": "Укачало меня…"
+  },
+  {
+   "id": "vip_hello",
+   "set": "vip",
+   "key": "hello",
+   "voice": "Maria",
+   "voice_id": "EluqMkib8uTv2OpkCbcD",
+   "prompt": "[coldly] Аккуратно. Без рывков.",
+   "text": "Аккуратно. Без рывков."
+  },
+  {
+   "id": "vip_mid",
+   "set": "vip",
+   "key": "mid",
+   "voice": "Maria",
+   "voice_id": "EluqMkib8uTv2OpkCbcD",
+   "prompt": "[bored] Надеюсь, это недолго.",
+   "text": "Надеюсь, это недолго."
+  },
+  {
+   "id": "vip_crash",
+   "set": "vip",
+   "key": "crash",
+   "voice": "Maria",
+   "voice_id": "EluqMkib8uTv2OpkCbcD",
+   "prompt": "[indignant] Что вы себе позволяете?!",
+   "text": "Что вы себе позволяете?!"
+  },
+  {
+   "id": "vip_good",
+   "set": "vip",
+   "key": "good",
+   "voice": "Maria",
+   "voice_id": "EluqMkib8uTv2OpkCbcD",
+   "prompt": "[pleased] Недурно. Сдачи не надо.",
+   "text": "Недурно. Сдачи не надо."
+  },
+  {
+   "id": "vip_bad",
+   "set": "vip",
+   "key": "bad",
+   "voice": "Maria",
+   "voice_id": "EluqMkib8uTv2OpkCbcD",
+   "prompt": "[coldly] Ужасно. Ни цента сверху.",
+   "text": "Ужасно. Ни цента сверху."
+  },
+  {
+   "id": "fragile_hello",
+   "set": "fragile",
+   "key": "hello",
+   "voice": "Artem Lebedev - Captivating and Engaging",
+   "voice_id": "rQOBu7YxCDxGiFdTm28w",
+   "prompt": "[worried] Там торт. Везите нежно!",
+   "text": "Там торт. Везите нежно!"
+  },
+  {
+   "id": "fragile_mid",
+   "set": "fragile",
+   "key": "mid",
+   "voice": "Artem Lebedev - Captivating and Engaging",
+   "voice_id": "rQOBu7YxCDxGiFdTm28w",
+   "prompt": "[nervous] Только без кочек…",
+   "text": "Только без кочек…"
+  },
+  {
+   "id": "fragile_crash",
+   "set": "fragile",
+   "key": "crash",
+   "voice": "Artem Lebedev - Captivating and Engaging",
+   "voice_id": "rQOBu7YxCDxGiFdTm28w",
+   "prompt": "[gasps] Мой торт!",
+   "text": "Мой торт!"
+  },
+  {
+   "id": "fragile_good",
+   "set": "fragile",
+   "key": "good",
+   "voice": "Artem Lebedev - Captivating and Engaging",
+   "voice_id": "rQOBu7YxCDxGiFdTm28w",
+   "prompt": "[happy] Целый! Спасибо вам!",
+   "text": "Целый! Спасибо вам!"
+  },
+  {
+   "id": "fragile_bad",
+   "set": "fragile",
+   "key": "bad",
+   "voice": "Artem Lebedev - Captivating and Engaging",
+   "voice_id": "rQOBu7YxCDxGiFdTm28w",
+   "prompt": "[sad] Эх… был торт.",
+   "text": "Эх… был торт."
+  }
+ ]
+}

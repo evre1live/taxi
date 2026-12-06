@@ -12,7 +12,7 @@ export const UPG_ORDER = ['tires', 'brakes', 'engine', 'susp'];
 
 function fresh() {
   const up = {}; for (const c of CAR_ORDER) up[c] = { tires: 0, brakes: 0, engine: 0, susp: 0 };
-  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, stats: { trips: 0, earned: 0, tips: 0, km: 0 }, set: { zoom: 1, arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
+  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0 }, set: { zoom: 1, arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
 }
 export const S = fresh();
 export function load() {
@@ -25,6 +25,7 @@ export function load() {
     S.car = S.owned.includes(d.car) ? d.car : 'palma';
     for (const c of CAR_ORDER) for (const k of UPG_ORDER) S.up[c][k] = Math.max(0, Math.min(3, (d.up && d.up[c] && d.up[c][k]) | 0));
     Object.assign(S.stats, d.stats || {}); Object.assign(S.set, d.set || {});
+    S.stats.rating = Number.isFinite(S.stats.rating) ? Math.max(1, Math.min(5, S.stats.rating)) : f.stats.rating;
     return true;
   } catch (e) { return false; }
 }

@@ -1,6 +1,7 @@
 // Интерфейс: HUD, карточки заказа, меню, пауза, настройки, магазин и гараж.
 import { CARS, CAR_ORDER } from './vehicles.js';
 import { S, UPG, UPG_ORDER } from './save.js';
+import { KINDS, fmtRating } from './talk.js';
 
 const sv = (vb, body, cls = '') => `<svg viewBox="${vb}" class="${cls}" aria-hidden="true">${body}</svg>`;
 export const ICON = {
@@ -17,6 +18,10 @@ export const ICON = {
   ok: sv('0 0 46 40', '<path d="M5 21l12 12L41 6" fill="none" stroke="#3a1728" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'),
   cam: sv('0 0 58 52', '<rect x="3" y="14" width="36" height="28" rx="6" fill="#f8e8d2"/><path d="M41 24l14-8v24l-14-8z" fill="#f8e8d2"/><rect x="9" y="6" width="14" height="8" rx="3" fill="#f8e8d2"/><circle cx="21" cy="28" r="6" fill="#34142c"/>'),
   nav: sv('0 0 58 52', '<path d="M52 4L6 24l20 5 6 20z" fill="#f8e8d2"/>'),
+  clock: sv('0 0 48 48', '<circle cx="24" cy="26" r="17" fill="none" stroke="currentColor" stroke-width="5"/><path d="M24 15v11l8 5M18 4h12" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>'),
+  camera: sv('0 0 48 48', '<path d="M5 15h9l4-6h12l4 6h9v25H5z" fill="currentColor"/><circle cx="24" cy="27" r="8" fill="#441c2c"/>'),
+  star: sv('0 0 48 48', '<path d="M24 3l6.5 13.5L45 18.5 34.5 29l2.5 15L24 37l-13 7 2.5-15L3 18.5l14.5-2z" fill="currentColor"/>'),
+  box: sv('0 0 48 48', '<path d="M6 16l18-9 18 9v18l-18 9-18-9z" fill="currentColor"/><path d="M6 16l18 9 18-9M24 25v18" fill="none" stroke="#441c2c" stroke-width="3.5"/>'),
   rain: sv('0 0 58 52', '<path d="M16 30a10 10 0 0 1 2-20 13 13 0 0 1 25 3 9 9 0 0 1 1 17z" fill="#f8e8d2"/><path d="M19 36l-3 9M30 36l-3 9M41 36l-3 9" stroke="#f8e8d2" stroke-width="4" stroke-linecap="round"/>'),
   map: sv('0 0 58 52', '<path d="M4 14l14-6 16 6 0 32-16-6-14 6zM18 8v32M34 46l16-6V26" fill="none" stroke="#f8e8d2" stroke-width="4" stroke-linejoin="round"/><path d="M44 2c-5 0-8 4-8 8 0 6 8 13 8 13s8-7 8-13c0-4-3-8-8-8z" fill="#f8e8d2"/><circle cx="44" cy="10" r="3" fill="#34142c"/>'),
   gfx: sv('0 0 58 52', '<path d="M22 6l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM44 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f8e8d2"/>'),
@@ -42,6 +47,8 @@ const PIC = {
   engine: sv('0 0 230 230', '<ellipse cx="115" cy="208" rx="86" ry="11" fill="rgba(0,0,0,.3)"/><rect x="40" y="86" width="150" height="96" rx="12" fill="#9aa3a8"/><rect x="56" y="52" width="118" height="44" rx="8" fill="#e8452f"/><g fill="#3a2f3a"><rect x="68" y="34" width="14" height="24" rx="4"/><rect x="96" y="34" width="14" height="24" rx="4"/><rect x="124" y="34" width="14" height="24" rx="4"/><rect x="152" y="34" width="14" height="24" rx="4"/></g><circle cx="78" cy="140" r="24" fill="#3a2f3a"/><circle cx="78" cy="140" r="12" fill="#cfd6da"/><circle cx="152" cy="150" r="16" fill="#3a2f3a"/><path d="M78 116l74 18M78 164l74 2" stroke="#2a2230" stroke-width="7"/><rect x="186" y="110" width="26" height="30" rx="6" fill="#6d7880"/>'),
   susp: sv('0 0 230 230', '<ellipse cx="115" cy="210" rx="60" ry="10" fill="rgba(0,0,0,.3)"/><rect x="100" y="14" width="30" height="40" rx="8" fill="#6d7880"/><rect x="104" y="170" width="22" height="36" rx="8" fill="#6d7880"/><rect x="108" y="50" width="14" height="124" fill="#cfd6da"/><g fill="none" stroke="#62eeae" stroke-width="13" stroke-linecap="round"><path d="M72 62h86M72 90h86M72 118h86M72 146h86M72 174h86"/></g><g stroke="#3fc48c" stroke-width="8"><path d="M158 62L72 90M158 90L72 118M158 118L72 146M158 146L72 174"/></g>'),
 };
+const KIND_ICON = { rush: 'clock', tourist: 'camera', vip: 'star', fragile: 'box' };
+const KIND_HINT = { rush: 'вовремя — +30%', tourist: 'плавно — чаевые ×2', vip: 'без ударов и рывков', fragile: 'за удары — вычет' };
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 
 export class UI {
@@ -57,21 +64,26 @@ export class UI {
       <div class="line"></div>
       <div class="row route">${ICON.pin}<span id="of-route"></span></div>
       <div class="meta" id="of-meta"></div>
+      <div class="kind hide" id="of-kind"></div>
       <button class="btn-accept" id="of-btn">Принять<span id="of-key">E</span><i id="of-bar"></i></button>
     </div>
     <div class="card done hide" id="done">
       <div class="row"><span class="chk">${ICON.check}</span><span>Заказ выполнен</span></div>
-      <div style="height:calc(var(--h)*12)"></div>
+      <div class="stars" id="dn-stars"></div>
+      <div class="quote hide" id="dn-quote"></div>
       <div class="r2"><span>Поездка</span><span id="dn-fare"></span></div>
+      <div class="r2 hide" id="dn-extra-r"><span id="dn-extra-t"></span><span id="dn-extra"></span></div>
       <div class="r2"><span>Чаевые</span><span id="dn-tip"></span></div>
       <div class="line"></div>
       <div class="total" id="dn-total"></div>
+      <div class="rate" id="dn-rate"></div>
     </div>
   </div>
   <div class="pill money" id="money"><em>$</em><span id="money-v">0</span></div>
   <button class="pill" id="btn-pause" aria-label="Пауза">${ICON.pauseS}</button>
   <canvas id="minimap" width="392" height="396"></canvas>
   <div class="pill" id="toast"></div>
+  <div class="say hide" id="say"><span id="say-t"></span></div>
   <div class="pill hide" id="hint"></div>
   <div id="marks"></div>
   <div id="touch">
@@ -155,6 +167,8 @@ export class UI {
     this.el('done').classList.add('hide');
     this.el('of-route').textContent = `${o.from.short} → ${o.to.short}`;
     this.el('of-meta').innerHTML = `<span><b>${kmText}</b></span><span>≈ <b>$${o.fare}</b>${o.rain ? `<i class="wetfare" title="Дождь: тариф +25%">${ICON.rain}</i>` : ''}</span><span><b>${o.n}</b> ${o.n === 1 ? 'пассажир' : o.n < 5 ? 'пассажира' : 'пассажиров'}${o.lug ? ' · багаж' : ''}</span>`;
+    const K = KINDS[o.kind], kd = this.el('of-kind');
+    if (K && K.name) { kd.className = 'kind k-' + o.kind; kd.innerHTML = `${ICON[KIND_ICON[o.kind]]}<b>${K.name}</b><span>${KIND_HINT[o.kind]}</span>`; } else kd.className = 'kind hide';
     const c = this.el('offer'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL();
   }
   offerTime(k) { this.el('of-bar').style.transform = `scaleX(${Math.max(0, k)})`; }
@@ -164,6 +178,15 @@ export class UI {
   showDone(r) {
     this.el('offer').classList.add('hide');
     this.el('dn-fare').textContent = '$' + r.fare; this.el('dn-tip').textContent = '$' + r.tip; this.el('dn-total').textContent = '+$' + r.total;
+    // оценка пассажира: звёзды, его слова, надбавка за скорость или вычет за груз, рейтинг водителя
+    const st = r.stars || 5; this.el('dn-stars').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= st ? '' : 'off'}">${ICON.star}</i>`).join('');
+    const q = this.el('dn-quote'); if (r.line) { q.textContent = '«' + r.line + '»'; q.classList.remove('hide'); } else q.classList.add('hide');
+    const ex = this.el('dn-extra-r');
+    if (r.bonus) { ex.classList.remove('hide'); this.el('dn-extra-t').textContent = 'За скорость'; this.el('dn-extra').textContent = '+$' + r.bonus; }
+    else if (r.cut) { ex.classList.remove('hide'); this.el('dn-extra-t').textContent = 'Помятый груз'; this.el('dn-extra').textContent = '−$' + r.cut; }
+    else ex.classList.add('hide');
+    const rt = this.el('dn-rate');
+    if (r.rating != null) { const d = Math.round((r.rating - r.ratingWas) * 100) / 100; rt.innerHTML = `Рейтинг <b>★ ${fmtRating(r.rating)}</b>${d ? `<em class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲' : '▼'}</em>` : ''}`; rt.classList.remove('hide'); } else rt.classList.add('hide');
     const c = this.el('done'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL();
   }
   hideDone() { this.el('done').classList.add('hide'); this.syncTL(); }
@@ -173,6 +196,7 @@ export class UI {
     const m = this.el('money'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop');
   }
   tick(dt) {
+    this.sayTick(dt);
     if (this.moneyShown !== this.moneyTarget) {
       const d = this.moneyTarget - this.moneyShown, st = Math.sign(d) * Math.max(1, Math.ceil(Math.abs(d) * dt * 5));
       this.moneyShown = Math.abs(st) >= Math.abs(d) ? this.moneyTarget : this.moneyShown + st;
@@ -180,6 +204,10 @@ export class UI {
     }
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) this.el('toast').classList.remove('on'); }
   }
+  // облачко с репликой пассажира над машиной; место задаёт sayAt каждый кадр
+  say(text, d = 3.2) { const e = this.el('say'); this.el('say-t').textContent = text; e.classList.remove('hide'); e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); this.sayT = d; this.sayText = text; }
+  sayAt(x, y) { if (this.sayT > 0) this.el('say').style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
+  sayTick(dt) { if (this.sayT > 0) { this.sayT -= dt; if (this.sayT <= 0) this.el('say').classList.add('hide'); } }
   toast(t, d = 2.6) { const e = this.el('toast'); e.textContent = t; e.classList.add('on'); this.toastT = d; }
   hint(html) { const e = this.el('hint'); if (!html) { e.classList.add('hide'); return; } e.innerHTML = html; e.classList.remove('hide'); }
   // маркер на экране: kind = person | dest | arrow | null
@@ -194,7 +222,7 @@ export class UI {
   // --- меню
   renderMenu() {
     this.el('m-play').textContent = S.stats.trips > 0 ? 'Продолжить' : 'Играть';
-    this.el('m-stats').innerHTML = S.stats.trips > 0 ? `В кошельке <b>$${S.money}</b> · поездок <b>${S.stats.trips}</b> · заработано <b>$${S.stats.earned}</b>` : 'Развози пассажиров по Пальма-Бэй, копи на новые машины и улучшения.';
+    this.el('m-stats').innerHTML = S.stats.trips > 0 ? `В кошельке <b>$${S.money}</b> · поездок <b>${S.stats.trips}</b> · заработано <b>$${S.stats.earned}</b> · рейтинг <b>★ ${fmtRating(S.stats.rating)}</b>` : 'Развози пассажиров по Пальма-Бэй, копи на новые машины и улучшения.';
   }
   pauseInfo(o, dist) { const c = this.el('curr'); if (!o) { c.classList.add('hide'); return; } c.classList.remove('hide'); this.el('cu-route').textContent = `${o.from.short} → ${o.to.short}`; this.el('cu-dist').textContent = dist; }
   // --- настройки

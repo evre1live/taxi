@@ -19,8 +19,9 @@ export class Sound {
     const get = (f) => fetch(BASE + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); }).catch(e => { console.warn('Звук ' + f + ' не загрузился — играет синтез.', e && e.message); return null; });
     this.raw.sfx = get('sfx.mp3');
     for (const k of FIRST) if (MAN.loops[k]) this.raw[k] = get(MAN.loops[k].file);
-    // фоны ночи, моря и гаража — следом, чтобы не мешать старту
-    Promise.all(Object.values(this.raw)).then(() => { for (const [k, l] of Object.entries(MAN.loops)) if (!this.raw[k]) { this.raw[k] = get(l.file); if (this.ctx) this.decode(k); } });
+    // фоны ночи, моря и гаража, а за ними голоса пассажиров — следом, чтобы не мешать старту
+    Promise.all(Object.values(this.raw)).then(() => { for (const [k, l] of Object.entries(MAN.loops)) if (!this.raw[k]) { this.raw[k] = get(l.file); if (this.ctx) this.decode(k); }
+      if (MAN.voice && !this.raw.voice) { this.raw.voice = get(MAN.voice.file); if (this.ctx) this.decode('voice'); } });
   }
   decode(k) {
     const c = this.ctx, p = this.raw[k]; if (!c || !p || p.done) return; p.done = true;
@@ -30,6 +31,9 @@ export class Sound {
         const d = ab.getChannelData(0), n = Math.min(d.length, Math.floor(ab.sampleRate * 0.3)); let mi = 0, mv = 0; for (let i = 0; i < n; i++) { const v = Math.abs(d[i]); if (v > mv) { mv = v; mi = i; } }
         this.shift = mv > 0.08 ? mi / ab.sampleRate - MAN.sync : 0; this.syncPeak = mv; this.bank = ab;
         if (this.wantStart != null && c.currentTime - this.wantStart < 2.5 && this.one('engine_start')) this.engOn = c.currentTime + 0.5; this.wantStart = null; // «Играть» нажали раньше, чем звук раскодировался
+      } else if (k === 'voice') { // у дорожки голосов та же метка в начале
+        const d = ab.getChannelData(0), n = Math.min(d.length, Math.floor(ab.sampleRate * 0.3)); let mi = 0, mv = 0; for (let i = 0; i < n; i++) { const v = Math.abs(d[i]); if (v > mv) { mv = v; mi = i; } }
+        this.vshift = mv > 0.08 ? mi / ab.sampleRate - MAN.sync : 0; this.vbank = ab;
       } else this.startLoop(k, ab);
     }).catch(e => console.warn('Звук ' + k + ' не раскодирован — играет синтез.', e && e.message));
   }
@@ -43,6 +47,15 @@ export class Sound {
     const c = this.ctx, [o, d, lv = 0.5] = v[(Math.random() * v.length) | 0], s = c.createBufferSource(), g = c.createGain(); s.buffer = this.bank; s.playbackRate.value = rate; g.gain.value = lv * vol; s.connect(g);
     if (pan && c.createStereoPanner) { const sp = c.createStereoPanner(); sp.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(sp); sp.connect(this.sfx); } else g.connect(this.sfx); // звук со стороны — в своё ухо
     s.start(0, Math.max(0, o + this.shift), d);
+    return true;
+  }
+  // реплика пассажира по номеру (art/audio/voice.json); false — голосов нет, останется только облачко с текстом.
+  // Новая реплика обрывает прежнюю: двое разом не говорят.
+  voice(id, vol = 1) {
+    const v = this.vbank && MAN.voice && MAN.voice.lines[id]; if (!v || !this.ctx) return false;
+    const c = this.ctx, [o, d, lv = 0.7] = v, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.vbank; g.gain.value = lv * vol; s.connect(g); g.connect(this.sfx);
+    if (this.vsrc) { try { this.vsrc.g.gain.setTargetAtTime(0, c.currentTime, 0.03); this.vsrc.s.stop(c.currentTime + 0.15); } catch (e) { /* уже доиграла */ } }
+    s.start(0, Math.max(0, o + (this.vshift || 0)), d); this.vsrc = { s, g }; this.voiced = (this.voiced || 0) + 1; this.lastVoice = id;
     return true;
   }
   // фон: город днём и ночью, море рядом, гараж. night 0…1, sea 0…1, place: 'city' | 'garage' | 'shop'

@@ -3,6 +3,8 @@ import { pois, routeTo, poiDistance, CURB } from './map.js';
 import { CARS } from './vehicles.js';
 import { S, save } from './save.js';
 import { rng } from './geom.js';
+import { KINDS, pickKind, kindLook, lineFor, rateTrip, nextRating } from './talk.js';
+import { castOf } from './people.js';
 
 export const KM = 2.5 / 1000; // «игровые» километры: город маленький, поэтому метры ×2,5
 export const fmtKm = m => { const km = m * KM; return km >= 1 ? km.toFixed(1).replace('.', ',') + ' км' : Math.max(10, Math.round(km * 100) * 10) + ' м'; };
@@ -24,23 +26,30 @@ export class Orders {
     for (let k = 0; k < 30; k++) { const c = pois[R.int(0, pois.length - 1)]; if (c === from || R() > c.weight) continue; const l = poiDistance(from, c); if (l > 165 || k > 24) { to = c; len = l; break; } }
     if (!to) { to = pois.find(p => p !== from); len = poiDistance(from, to); }
     const t = R(); let n = t < 0.52 ? 1 : t < 0.82 ? 2 : t < 0.93 ? 3 : R.int(4, 6);
+    let lug = R() < (['pier', 'hotel', 'marina', 'villa', 'light'].includes(from.id) || ['pier', 'hotel'].includes(to.id) ? 0.65 : 0.14);
+    // пассажир с характером: спешит, турист, VIP или хрупкий груз (talk.js); forceKind — для проверок
+    const kind = this.forceKind || pickKind(R, S.stats.rating, from), K = KINDS[kind];
+    if (K.n) n = R.int(K.n[0], K.n[1]);
+    if (K.lug) lug = true; else if (kind === 'rush' || kind === 'vip') lug = false;
     n = Math.min(n, seats);
-    const lug = R() < (['pier', 'hotel', 'marina', 'villa', 'light'].includes(from.id) || ['pier', 'hotel'].includes(to.id) ? 0.65 : 0.14);
-    const fare = Math.round((5 + 12.5 * len * KM) * (1 + 0.2 * (n - 1)) * (this.rain ? 1.25 : 1)); // в дождь такси нужнее — тариф на четверть выше
-    this.offer = { from, to, len, n, lug, fare, rain: !!this.rain, par: len / 9.2 + 12 };
+    const fare = Math.round((5 + 12.5 * len * KM) * (1 + 0.2 * (n - 1)) * (this.rain ? 1.25 : 1) * (K.fareK || 1)); // в дождь такси нужнее — тариф на четверть выше
+    this.offer = { from, to, len, n, lug, fare, rain: !!this.rain, kind, par: (len / 9.2 + 12) * (K.parK || 1) };
     this.set('offer'); this.h.sfx && this.h.sfx('offer');
   }
   accept() {
     if (this.state !== 'offer') return;
-    const o = this.order = { ...this.offer, time: 0, crashes: 0, scares: 0 }; this.offer = null; this.lastFrom = o.from;
+    const o = this.order = { kind: 'normal', ...this.offer, time: 0, crashes: 0, scares: 0, jolts: 0, cargo: 5, said: {}, joltCd: 0 }; this.offer = null; this.lastFrom = o.from; this.sayCd = 0;
     // пассажиры ждут у бордюра
     const st = o.from.stop, ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1;
     this.pax = [];
     for (let i = 0; i < o.n; i++) {
       const k = i - (o.n - 1) / 2;
-      const p = this.people.add({ x: o.from.wait.x + ax * k * 0.75 + st.nx * (i % 2) * 0.5, z: o.from.wait.z + az * k * 0.75 + st.nz * (i % 2) * 0.5, y: CURB, a: Math.atan2(-st.nx, -st.nz), seed: this.R.int(1, 1e9), bag: i === 0 && o.lug ? 'suitcase' : (this.R() < 0.2 ? 'tote' : null) });
+      const p = this.people.add({ x: o.from.wait.x + ax * k * 0.75 + st.nx * (i % 2) * 0.5, z: o.from.wait.z + az * k * 0.75 + st.nz * (i % 2) * 0.5, y: CURB, a: Math.atan2(-st.nx, -st.nz), seed: this.R.int(1, 1e9), bag: i === 0 && o.lug ? 'suitcase' : (this.R() < 0.2 ? 'tote' : null),
+        ...(i === 0 ? kindLook(o.kind, this.R) : o.kind === 'tourist' ? { hat: this.R() < 0.5 ? 'cap' : null, legs: this.R() < 0.5 ? 'shorts' : 'skirt' } : null) });
       if (p) { p.jobs = []; p.wave = 0; p.ride = { host: this.car, i: [2, 3, 1, 4, 5][this.pax.length] }; this.pax.push(p); } // в машине пассажиры сидят сзади, третий — рядом с водителем
     }
+    // чьим голосом говорит обычный пассажир — по тому, кто пришёл первым
+    o.female = o.kind === 'vip' || (o.kind === 'normal' && !!this.pax[0] && ['girl', 'lady', 'beachF'].includes(castOf(this.pax[0].look)));
     this.routeT = 0; this.set('toPickup'); this.h.sfx && this.h.sfx('accept');
   }
   decline() { if (this.state !== 'offer') return; this.offer = null; this.next = this.R.range(2.5, 5); this.set('free'); }
@@ -88,18 +97,27 @@ export class Orders {
     });
     this.set('alight');
   }
+  // реплика пассажира: облачко над машиной и голос. Между репликами — пауза, чтобы не тараторили (force — без неё)
+  say(key, i = 0, force = false) {
+    const o = this.order; if (!o || (!force && this.sayCd > 0)) return null;
+    const l = lineFor(o, key, i); if (!l) return null;
+    this.sayCd = 4.5; o.said[key + i] = true; this.lastLine = l; this.h.onSay && this.h.onSay(l, o);
+    return l;
+  }
   pay() {
-    const o = this.order, sus = S.up[S.car].susp;
-    const late = Math.max(0, o.time - o.par) / o.par, speedK = Math.max(0, 1 - late);
-    const comfort = Math.max(0, 1 - 0.25 * o.crashes - 0.1 * o.scares);
-    const tip = Math.round(o.fare * (0.2 + 0.05 * sus) * (0.3 + 0.7 * speedK) * comfort);
-    const res = this.result = { fare: o.fare, tip, total: o.fare + tip, from: o.from, to: o.to, len: o.len };
-    S.money += res.total; S.stats.trips++; S.stats.earned += res.total; S.stats.tips += tip; S.stats.km += o.len * KM; save();
+    const o = this.order, sus = S.up[S.car].susp, was = S.stats.rating;
+    const r = rateTrip(o, sus, was);
+    const total = Math.max(0, o.fare + r.tip + r.bonus - r.cut);
+    S.stats.rating = nextRating(was, r.stars); S.stats.rated = (S.stats.rated || 0) + 1;
+    const line = this.say(r.good ? 'good' : 'bad', 0, true);
+    const res = this.result = { fare: o.fare, tip: r.tip, bonus: r.bonus, cut: r.cut, total, stars: r.stars, rating: S.stats.rating, ratingWas: was, kind: o.kind, cargo: o.cargo, line: line ? line.text : '', from: o.from, to: o.to, len: o.len };
+    S.money += res.total; S.stats.trips++; S.stats.earned += res.total; S.stats.tips += r.tip; S.stats.km += o.len * KM; save();
     this.h.onPay && this.h.onPay(res); this.h.sfx('cash');
     this.paid = true;
   }
   update(dt) {
     this.t += dt; const c = this.car, o = this.order;
+    if (this.sayCd > 0) this.sayCd -= dt;
     for (const p of this.pax) p.t = (p.t || 0) + dt;
     if (this.state === 'free') { this.next -= dt; if (this.next <= 0) this.makeOffer(); }
     else if (this.state === 'offer') { if (this.t > 14) this.decline(); }
@@ -112,9 +130,19 @@ export class Orders {
     } else if (this.state === 'boarding') {
       let all = true; for (const p of this.pax) { if (!p.inCar) { this.runJobs(p, dt); all = false; } }
       if (all && !this.closing) { this.closing = 0.001; c.doorTarget[0] = c.doorTarget[1] = 0; this.h.sfx('door_close'); }
-      if (this.closing) { this.closing += dt; if (this.closing > 0.5) { this.closing = 0; c.locked = false; this.set('ride'); this.routeT = 0; } }
+      if (this.closing) { this.closing += dt; if (this.closing > 0.5) { this.closing = 0; c.locked = false; this.set('ride'); this.routeT = 0; o.helloT = 0.6; o.r0 = 0; } }
     } else if (this.state === 'ride') {
       o.time += dt;
+      if (o.helloT > 0) { o.helloT -= dt; if (o.helloT <= 0) this.say('hello', 0, true); }
+      // разговор в пути: фраза ближе к середине дороги, у туриста ещё одна; спешащий торопит, если едем медленно
+      if (!o.r0 && this.remain > 1) o.r0 = this.remain;
+      const prog = o.r0 ? 1 - Math.min(1, this.remain / o.r0) : 0;
+      if (prog > 0.4 && !o.said.mid0 && o.time > 6) this.say('mid', 0);
+      if (o.kind === 'tourist' && prog > 0.72 && !o.said.mid1) this.say('mid', 1);
+      if (o.kind === 'rush' && !o.said.slow0 && o.time > o.par * 0.55 && prog < 0.5) this.say('slow', 0);
+      // рывки: занос дольше трети секунды (бордюры приходят событием машины — jolt)
+      if (o.joltCd > 0) o.joltCd -= dt;
+      if (c.skid > 3.6 && c.speed > 4) { o.skidT = (o.skidT || 0) + dt; if (o.skidT > 0.35) { o.skidT = 0; this.jolt(c.skid); } } else o.skidT = 0;
       if (this.inZone(o.to) && c.speed < 0.7) this.startAlight();
     } else if (this.state === 'alight') {
       let away = true;
@@ -136,7 +164,20 @@ export class Orders {
   finish() { for (const p of this.pax) this.people.remove(p); this.pax = []; this.order = null; this.result = null; this.paid = false; this.next = this.R.range(3, 6); this.set('free'); }
   cancel() { for (const p of this.pax) this.people.remove(p); this.pax = []; this.order = null; this.car.locked = false; this.car.doorTarget[0] = this.car.doorTarget[1] = 0; this.car.lidTarget = 0; this.next = 3; this.set('free'); }
   // события езды с пассажиром
-  crash(v) { if (this.state === 'ride' && this.order) { this.order.crashes++; this.h.onToast && this.h.onToast(v > 7 ? 'Ай! Пассажир недоволен' : 'Аккуратнее — чаевые тают'); } }
-  scare() { if (this.state === 'ride' && this.order) { this.order.scares++; } }
+  crash(v) {
+    const o = this.order; if (this.state !== 'ride' || !o) return;
+    o.crashes++;
+    if (o.kind === 'fragile') this.spoil(v > 7 ? 2 : 1);
+    if (!this.say('crash') && o.kind !== 'fragile') this.h.onToast && this.h.onToast(v > 7 ? 'Ай! Пассажир недоволен' : 'Аккуратнее — чаевые тают');
+  }
+  scare() { const o = this.order; if (this.state === 'ride' && o) { o.scares++; this.say('crash'); } }
+  // рывок: бордюр на скорости или занос. Обычному пассажиру всё равно; туристу и VIP — минус к чаевым, торту — вмятина
+  jolt(v = 0) {
+    const o = this.order; if (this.state !== 'ride' || !o || o.joltCd > 0 || !(o.kind === 'tourist' || o.kind === 'vip' || o.kind === 'fragile')) return;
+    o.joltCd = 2.5; o.jolts++;
+    if (o.kind === 'fragile') this.spoil(1);
+    this.say('crash');
+  }
+  spoil(n) { const o = this.order; if (o.cargo <= 0) return; o.cargo = Math.max(0, o.cargo - n); this.h.onToast && this.h.onToast(o.cargo > 0 ? `Торт помят: цел на ${o.cargo} из 5` : 'Торт всмятку'); }
 }
 const _t = {};
