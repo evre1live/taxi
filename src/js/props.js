@@ -12,8 +12,12 @@ const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), sp = Math.sin(CAM.pitch), 
 export const BR = [CR.x, 0, CR.z], BU = [-sy * sp, cp, -cy * sp];
 // ореол (смотрит в камеру)
 export function halo(tb, x, y, z, size, col) {
-  const s = size / 2, r = BR, u = BU;
   wetLight(x, y, z, Math.max(0.9, Math.min(3, size * 0.4)), col);
+  glowQuad(tb, x, y, z, size, col);
+}
+// только ореол, без отражения в асфальте (у моделей зданий отражения берутся из их огней)
+export function glowQuad(tb, x, y, z, size, col) {
+  const s = size / 2, r = BR, u = BU;
   tb.quad([x - r[0] * s - u[0] * s, y - u[1] * s, z - r[2] * s - u[2] * s], [x + r[0] * s - u[0] * s, y - u[1] * s, z + r[2] * s - u[2] * s],
     [x + r[0] * s + u[0] * s, y + u[1] * s, z + r[2] * s + u[2] * s], [x - r[0] * s + u[0] * s, y + u[1] * s, z - r[2] * s + u[2] * s], [0, 0], [1, 0], [1, 1], [0, 1], col);
 }

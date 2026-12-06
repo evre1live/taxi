@@ -136,6 +136,146 @@
       ],
       "concept": "792f9013-e613-436b-b209-1150487f60eb",
       "model": "f3f74e91-c02d-4151-8896-cab98ccb0062"
+    },
+    "lm-cafe": {
+      "concepts": [
+        {
+          "task": "9a9e7815-7a17-4eb1-aa75-481d70aa9fd5",
+          "file": "art/tripo/raw/lm-cafe-concept1.png"
+        }
+      ],
+      "concept": "9a9e7815-7a17-4eb1-aa75-481d70aa9fd5",
+      "model": "8d1bd495-7c37-46a3-b4ca-2b43bd29900a"
+    },
+    "lm-hotel": {
+      "concepts": [
+        {
+          "task": "9f91f197-ec90-4fe0-a654-1d1e656bee62",
+          "file": "art/tripo/raw/lm-hotel-concept1.png"
+        }
+      ],
+      "concept": "9f91f197-ec90-4fe0-a654-1d1e656bee62",
+      "model": "7bd48844-f924-4d12-a21a-c4334ff61370"
+    },
+    "lm-club": {
+      "concepts": [
+        {
+          "task": "a1661e51-8364-44b3-8d6a-433f336f8615",
+          "file": "art/tripo/raw/lm-club-concept1.png"
+        }
+      ],
+      "concept": "a1661e51-8364-44b3-8d6a-433f336f8615",
+      "model": "79b5cd96-44df-4795-b8a9-29675727d2c2"
+    },
+    "lm-pier": {
+      "concepts": [
+        {
+          "task": "c9594f36-4723-4192-9442-bbc66837bcb2",
+          "file": "art/tripo/raw/lm-pier-concept1.png"
+        }
+      ],
+      "concept": "c9594f36-4723-4192-9442-bbc66837bcb2",
+      "model": "e4cfb2fc-cf66-42fb-8900-6b8a89ac14eb"
+    },
+    "lm-laundry": {
+      "concepts": [
+        {
+          "task": "67db2c26-614c-42b6-8777-c37bdd195d7f",
+          "file": "art/tripo/raw/lm-laundry-concept1.png"
+        }
+      ],
+      "concept": "67db2c26-614c-42b6-8777-c37bdd195d7f",
+      "model": "8f298b1b-c10b-4193-a884-51be5d168809"
+    },
+    "lm-hall": {
+      "concepts": [
+        {
+          "task": "69486ff3-b85c-4188-8694-5482d5f81175",
+          "file": "art/tripo/raw/lm-hall-concept1.png"
+        }
+      ],
+      "concept": "69486ff3-b85c-4188-8694-5482d5f81175",
+      "model": "9b2cd310-7fef-483f-a202-e03bc5e5bae8"
+    },
+    "lm-garage": {
+      "concepts": [
+        {
+          "task": "dbeb64e1-522a-45e5-b0ed-2741f86a412b",
+          "file": "art/tripo/raw/lm-garage-concept1.png"
+        }
+      ],
+      "concept": "dbeb64e1-522a-45e5-b0ed-2741f86a412b",
+      "model": "a944c696-8643-4d4f-994c-b8834c60e095"
+    },
+    "lm-villa": {
+      "concepts": [
+        {
+          "task": "2b0ad860-fbc9-4f10-9673-bd9086e24ad9",
+          "file": "art/tripo/raw/lm-villa-concept1.png"
+        }
+      ],
+      "concept": "2b0ad860-fbc9-4f10-9673-bd9086e24ad9",
+      "model": "bad766bf-7161-4188-a66e-dde58268b2ae"
+    },
+    "lm-beach": {
+      "concepts": [
+        {
+          "task": "70aa18ae-8c85-4815-83fb-9f017e0ed554",
+          "file": "art/tripo/raw/lm-beach-concept1.png"
+        }
+      ],
+      "concept": "70aa18ae-8c85-4815-83fb-9f017e0ed554",
+      "model": "e7fae156-6eee-4c2a-98ab-4d09a040b222"
+    },
+    "lm-casino": {
+      "concepts": [
+        {
+          "task": "94e3846a-64d3-4e37-be3c-e59419c5ec49",
+          "file": "art/tripo/raw/lm-casino-concept1.png"
+        }
+      ],
+      "concept": "94e3846a-64d3-4e37-be3c-e59419c5ec49",
+      "model": "2eb56f44-05b9-4051-b005-b0078ca97328"
+    },
+    "lm-marina": {
+      "concepts": [
+        {
+          "task": "0811fefd-591a-4478-895b-184cc2be4258",
+          "file": "art/tripo/raw/lm-marina-concept1.png"
+        }
+      ],
+      "concept": "0811fefd-591a-4478-895b-184cc2be4258",
+      "model": "7a7e8d43-ae98-48ef-8460-798905d7f772"
+    },
+    "lm-light": {
+      "concepts": [
+        {
+          "task": "1b839d6e-34a0-4509-ac79-3c81c614e5b5",
+          "file": "art/tripo/raw/lm-light-concept1.png"
+        }
+      ],
+      "concept": "1b839d6e-34a0-4509-ac79-3c81c614e5b5",
+      "model": "54ba9c29-c26e-47b6-9dfc-6ceeb4c403b9"
+    },
+    "lm-dealer": {
+      "concepts": [
+        {
+          "task": "ae8dd5eb-01bd-467b-9b45-d332d8b02161",
+          "file": "art/tripo/raw/lm-dealer-concept1.png"
+        }
+      ],
+      "concept": "ae8dd5eb-01bd-467b-9b45-d332d8b02161",
+      "model": "e35b3d72-31ac-448d-b18e-d80e04b7d8f6"
+    },
+    "lm-park": {
+      "concepts": [
+        {
+          "task": "e7ee34e0-a416-4b14-b87a-5a81649e58b5",
+          "file": "art/tripo/raw/lm-park-concept1.jpg"
+        }
+      ],
+      "concept": "e7ee34e0-a416-4b14-b87a-5a81649e58b5",
+      "model": "a3bc6fdf-9987-4f35-bc0e-4c18b1cd71eb"
     }
   },
   "ledger": [
@@ -347,6 +487,202 @@
       "label": "lm-rio модель",
       "type": "image_to_model",
       "task": "f1a86da6-27f8-4300-b50e-ba7bb2a4fc19",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:24:33.481Z",
+      "label": "lm-cafe образец",
+      "type": "generate_image",
+      "task": "9a9e7815-7a17-4eb1-aa75-481d70aa9fd5",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:25:22.995Z",
+      "label": "lm-hotel образец",
+      "type": "generate_image",
+      "task": "9f91f197-ec90-4fe0-a654-1d1e656bee62",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:26:28.654Z",
+      "label": "lm-club образец",
+      "type": "generate_image",
+      "task": "a1661e51-8364-44b3-8d6a-433f336f8615",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:29:52.929Z",
+      "label": "lm-pier образец",
+      "type": "generate_image",
+      "task": "c9594f36-4723-4192-9442-bbc66837bcb2",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:31:07.910Z",
+      "label": "lm-laundry образец",
+      "type": "generate_image",
+      "task": "67db2c26-614c-42b6-8777-c37bdd195d7f",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:32:09.835Z",
+      "label": "lm-hall образец",
+      "type": "generate_image",
+      "task": "69486ff3-b85c-4188-8694-5482d5f81175",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:32:29.635Z",
+      "label": "lm-garage образец",
+      "type": "generate_image",
+      "task": "dbeb64e1-522a-45e5-b0ed-2741f86a412b",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:33:27.303Z",
+      "label": "lm-villa образец",
+      "type": "generate_image",
+      "task": "2b0ad860-fbc9-4f10-9673-bd9086e24ad9",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:34:05.652Z",
+      "label": "lm-beach образец",
+      "type": "generate_image",
+      "task": "70aa18ae-8c85-4815-83fb-9f017e0ed554",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:34:31.320Z",
+      "label": "lm-cafe модель",
+      "type": "image_to_model",
+      "task": "8d1bd495-7c37-46a3-b4ca-2b43bd29900a",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:34:36.143Z",
+      "label": "lm-laundry модель",
+      "type": "image_to_model",
+      "task": "8f298b1b-c10b-4193-a884-51be5d168809",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:34:40.555Z",
+      "label": "lm-club модель",
+      "type": "image_to_model",
+      "task": "79b5cd96-44df-4795-b8a9-29675727d2c2",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:34:44.513Z",
+      "label": "lm-hotel модель",
+      "type": "image_to_model",
+      "task": "7bd48844-f924-4d12-a21a-c4334ff61370",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:34:47.793Z",
+      "label": "lm-pier модель",
+      "type": "image_to_model",
+      "task": "e4cfb2fc-cf66-42fb-8900-6b8a89ac14eb",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:37:11.962Z",
+      "label": "lm-casino образец",
+      "type": "generate_image",
+      "task": "94e3846a-64d3-4e37-be3c-e59419c5ec49",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:38:06.375Z",
+      "label": "lm-marina образец",
+      "type": "generate_image",
+      "task": "0811fefd-591a-4478-895b-184cc2be4258",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:45:05.279Z",
+      "label": "lm-light образец",
+      "type": "generate_image",
+      "task": "1b839d6e-34a0-4509-ac79-3c81c614e5b5",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:45:08.419Z",
+      "label": "lm-dealer образец",
+      "type": "generate_image",
+      "task": "ae8dd5eb-01bd-467b-9b45-d332d8b02161",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T12:47:29.758Z",
+      "label": "lm-marina модель",
+      "type": "image_to_model",
+      "task": "7a7e8d43-ae98-48ef-8460-798905d7f772",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:47:33.576Z",
+      "label": "lm-hall модель",
+      "type": "image_to_model",
+      "task": "9b2cd310-7fef-483f-a202-e03bc5e5bae8",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:47:37.899Z",
+      "label": "lm-casino модель",
+      "type": "image_to_model",
+      "task": "2eb56f44-05b9-4051-b005-b0078ca97328",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:47:45.792Z",
+      "label": "lm-garage модель",
+      "type": "image_to_model",
+      "task": "a944c696-8643-4d4f-994c-b8834c60e095",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:47:54.483Z",
+      "label": "lm-villa модель",
+      "type": "image_to_model",
+      "task": "bad766bf-7161-4188-a66e-dde58268b2ae",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:47:57.098Z",
+      "label": "lm-beach модель",
+      "type": "image_to_model",
+      "task": "e7fae156-6eee-4c2a-98ab-4d09a040b222",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:52:17.199Z",
+      "label": "lm-light модель",
+      "type": "image_to_model",
+      "task": "54ba9c29-c26e-47b6-9dfc-6ceeb4c403b9",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T12:52:21.903Z",
+      "label": "lm-dealer модель",
+      "type": "image_to_model",
+      "task": "e35b3d72-31ac-448d-b18e-d80e04b7d8f6",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T13:03:33.635Z",
+      "label": "lm-park образец",
+      "type": "text_to_image",
+      "task": "e7ee34e0-a416-4b14-b87a-5a81649e58b5",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T13:07:56.759Z",
+      "label": "lm-park модель",
+      "type": "image_to_model",
+      "task": "a3bc6fdf-9987-4f35-bc0e-4c18b1cd71eb",
       "credits": 40
     }
   ]

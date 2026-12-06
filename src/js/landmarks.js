@@ -4,7 +4,7 @@ import { C } from './config.js';
 import { CURB, WATER_Y, CANAL, BRIDGES, Z0, addRect, addCircle, poiById, BW } from './map.js';
 import { rng, shade, mixc, roundRect, wetLight } from './geom.js';
 import { building, frameS, frameE, glass, win, door, awning, signQuad, flatRoof, roofStuff, porthole, FF } from './buildings.js';
-import { PROTO, GW, GN, GL, billboard, halo, pool, bougainvillea, crate, lifebuoy, umbrella, fruitTray, BR, BU } from './props.js';
+import { PROTO, GW, GN, GL, billboard, halo, glowQuad, pool, bougainvillea, crate, lifebuoy, umbrella, fruitTray, BR, BU } from './props.js';
 import { lampAt, chainPosts, palmPit } from './street.js';
 import { gardenStrip } from './city.js';
 import { placeModel } from './sites.js';
@@ -53,19 +53,9 @@ export function bust(b, u, v, n, skin = 0xd9a07a, shirt = 0xfff6ea, hair = 0x3a2
   b.box(u, v + 0.5, n, 0.26, 0.28, 0.01, skin, { f: 16 }); b.box(u, v + 0.72, n, 0.28, 0.09, 0.01, hair, { f: 16 });
   if (hat) { b.box(u, v + 0.78, n, 0.3, 0.1, 0.01, hat, { f: 16 }); b.box(u + 0.08, v + 0.76, n, 0.36, 0.04, 0.01, hat, { f: 16 }); }
 }
-export { scooter, stanchion, rope };
+export { scooter, stanchion, rope, stringLights, marketStall };
 
 // ---------- картинки для атласа ----------
-function drawFlamingo(g) {
-  g.beginPath();
-  g.ellipse(140, 205, 80, 50, -0.22, 0, Math.PI * 2);
-  g.moveTo(200, 178); g.bezierCurveTo(268, 150, 262, 66, 212, 50); g.bezierCurveTo(194, 44, 174, 54, 172, 74);
-  g.lineTo(148, 100); g.lineTo(165, 106); g.lineTo(186, 86);
-  g.moveTo(90, 196); g.quadraticCurveTo(140, 238, 198, 204);
-  g.moveTo(138, 256); g.lineTo(138, 404); g.lineTo(170, 412);
-  g.moveTo(160, 252); g.lineTo(198, 318); g.lineTo(160, 350);
-  g.moveTo(64, 188); g.lineTo(40, 172);
-}
 function drawPoster(g, w, h, k) {
   const gr = g.createLinearGradient(0, 0, 0, h);
   const P = [['#3a1c5a', '#ff5a8a', '#ffb84a'], ['#1f4a6a', '#ff8a5a', '#ffe08a'], ['#5a1c3a', '#ff7a4a', '#ffd06a']][k % 3];
@@ -81,78 +71,73 @@ function drawPoster(g, w, h, k) {
 export function makeArt(atlas) {
   const A = {};
   A.panel = ART.panel = atlas.add(96, 48, (g, w, h) => { g.fillStyle = '#3a1c34'; g.beginPath(); g.roundRect ? g.roundRect(1, 1, w - 2, h - 2, 9) : g.rect(1, 1, w - 2, h - 2); g.fill(); g.strokeStyle = '#6a4a62'; g.lineWidth = 2; g.stroke(); });
-  A.flamingo = atlas.neonShape(300, 440, '#ff4f9a', drawFlamingo, 13);
   A.posters = [0, 1, 2].map(k => atlas.add(128, 190, (g, w, h) => drawPoster(g, w, h, k)));
-  A.laundry = letters(atlas, 'ПРАЧЕЧНАЯ', { px: 80 });
-  A.ferry = atlas.board('ПАРОМ', { px: 78, ls: 5, bg: '#fff0d6', fg: '#4a2238', border: '#3f8f86', radius: 18, bw: 6 });
-  A.tickets = atlas.board('БИЛЕТЫ', { px: 44, ls: 3, bg: '#fff6ea', fg: '#4a2238', border: '#ff7f66', radius: 8, bw: 4 });
   return A;
 }
 
 // ---------- прачечная «Фламинго» ----------
+// простая пристройка к зданию-модели: коробка с плоской крышей, цоколем и полосой под карнизом;
+// o.neon — цвета светящихся полос на южной и восточной стенах
+export function annex(world, x0, z0, x1, z1, Hh, wall, o = {}) {
+  const ch = world.at((x0 + x1) / 2, (z0 + z1) / 2), b = ch.main, cream = o.trim || 0xfff0d6;
+  const pts = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  b.poly(pts, CURB - 0.3, CURB + Hh, wall, { smooth: true, cap: false });
+  addRect(x0, z0, x1, z1, 'b');
+  flatRoof(b, pts, CURB + Hh, { cap: o.cap || cream, roof: o.roof || 0xc9b9a8, tb: ch.grain, ph: 0.45 });
+  if (o.stuff !== false) roofStuff(ch, x0 + 1, z0 + 1, x1 - 1, z1 - 1, CURB + Hh, rng(o.seed || 7), {});
+  for (const [M, L] of [[frameS(x0, z1), x1 - x0], [frameE(x1, z1), z1 - z0]]) {
+    b.push(M);
+    b.box(L / 2, 0, 0.05, L, 0.45, 0.1, shade(wall, 0.75), { f: FF });
+    if (o.neon) o.neon.forEach((c, k) => b.box(L / 2, Hh - 0.4 - k * 0.45, 0.04, L - 0.6, 0.12, 0.08, c, { f: FF, g: GN(1) }));
+    else b.box(L / 2, Hh - 0.5, 0.05, L, 0.22, 0.08, cream, { f: FF });
+    b.pop();
+  }
+  return { ch, b, H: CURB + Hh };
+}
+// бельевая верёвка с простынями между двумя столбиками (вдоль X); простыни качаются на ветру
+function clothesline(ch, xa, xb, z, y, R) {
+  const b = ch.main;
+  for (const x of [xa, xb]) { b.cyl(x, CURB, z, 0.05, 0.05, y - CURB + 0.12, 5, 0xfff0d6); b.box(x, y, z, 0.08, 0.06, 1.0, 0xfff0d6); addCircle(x, z, 0.12, 'post'); }
+  for (const dz of [-0.4, 0.4]) {
+    b.tube([[xa, y + 0.03, z + dz], [(xa + xb) / 2, y - 0.1, z + dz], [xb, y + 0.03, z + dz]], 0.012, 3, 0xe9e2d8);
+    let x = xa + R.range(0.3, 0.8);
+    while (x < xb - 1.6) {
+      const wd = R.range(0.7, 1.5), h = R.range(0.8, 1.45), col = R.pick([0xfffaf0, 0xffd9e2, 0xc8f0e0, 0xfff0b8, 0xcfe4ff, 0xfffaf0]), zz = z + dz, y0 = y - 0.06;
+      for (const n of [1, -1]) { // две стороны: простыню видно и спереди, и сзади
+        const P4 = n > 0 ? [[x, y0], [x + wd, y0], [x + wd, y0 - h], [x, y0 - h]] : [[x + wd, y0], [x, y0], [x, y0 - h], [x + wd, y0 - h]];
+        for (const k of [0, 1, 2, 0, 2, 3]) b.v(P4[k][0], P4[k][1], zz, 0, 0.3, n, col, 0, k >= 2 ? 0.5 : 0.03);
+      }
+      x += wd + R.range(0.15, 0.6);
+    }
+  }
+}
+// Прачечная «Фламинго»: мятный павильон с неоновым фламинго на крыше — модель из Tripo; рядом химчистка, во дворе сушится бельё
 export function laundromat(world, A) {
   return (w, x0, z0, x1, z1, R) => {
-    const fx0 = x0, fx1 = Math.min(x1, x0 + 21.5), fz0 = z1 - 15.5, fz1 = z1, rr = 3.6;
-    const ch = world.at((fx0 + fx1) / 2, (fz0 + fz1) / 2), b = ch.main, tb = ch.sign;
-    const wall = 0x74bba9, pinkC = 0xffa3b4, cream = 0xfff0d6, Hh = 5.5, H = CURB + Hh;
-    const pts = roundRect(fx0, fz0, fx1, fz1, rr, 6, 4);
-    b.poly(pts, CURB - 0.3, H, wall, { smooth: true, cap: false });
-    addRect(fx0, fz0, fx1, fz1, 'b');
-    const washers = (u0, u1) => {
-      const n = Math.max(2, Math.floor((u1 - u0) / 1.0)), st = (u1 - u0) / n;
-      for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) {
-        const u = u0 + (i + 0.5) * st, v = 0.72 + r * 1.22;
-        b.box(u, v, 0.035, st - 0.12, 1.1, 0.01, r ? 0xfdf8ee : 0xf2ece2, { f: 16, g: GN(0.12) });
-        porthole(b, u, v + 0.5, 0.27, C.chrome, 0, 0.045, { rim: 0.07, c0: 0x2f4f7a, c1: 0x4f86b8, n: 8 });
-        b.box(u, v + 0.95, 0.045, st - 0.3, 0.07, 0.01, 0x8fd9bb, { f: 16 });
-      }
-    };
-    const bay = (M, u0, u1, withDoor) => {
-      b.push(M); tb.setM(M);
-      const Wd = u1 - u0, uc = (u0 + u1) / 2;
-      b.box(uc, 0, 0.05, Wd, 0.5, 0.1, shade(wall, 0.78), { f: FF });
-      const nb = Math.max(1, Math.round(Wd / 5.2)), bw = Wd / nb;
-      for (let k = 0; k < nb; k++) {
-        const u = u0 + (k + 0.5) * bw, ww = bw - 1.0;
-        if (withDoor && k === nb - 1) { door(b, u, 2.0, 2.7, { double: true, col: 0xfff6ea, frame: cream }); glass(b, u - 1.0, 2.86, u + 1.0, 3.3, 0.02, GW[4]); continue; }
-        b.qn([u - ww / 2, 0.6, 0.02], [u + ww / 2, 0.6, 0.02], [u + ww / 2, 3.3, 0.02], [u - ww / 2, 3.3, 0.02], 0, 0, 1, 0xffe6b0, GN(0.3));
-        washers(u - ww / 2 + 0.15, u + ww / 2 - 0.15);
-        b.box(u - ww / 2 - 0.07, 0.5, 0.06, 0.14, 2.9, 0.12, cream, { f: FF }); b.box(u + ww / 2 + 0.07, 0.5, 0.06, 0.14, 2.9, 0.12, cream, { f: FF });
-        b.box(u, 3.3, 0.06, ww + 0.28, 0.14, 0.12, cream, { f: FF }); b.box(u, 0.5, 0.07, ww + 0.28, 0.1, 0.14, cream, { f: FF });
-      }
-      stripes3(b, uc, Wd, Hh, pinkC, cream);
-      b.pop(); tb.setM(null);
-    };
-    const MS = frameS(fx0, fz1), ME = frameE(fx1, fz1);
-    bay(MS, 0.4, fx1 - fx0 - rr, true); bay(ME, rr, fz1 - fz0 - 0.4, false);
-    tb.setM(MS); signQuad(tb, A.laundry, (fx1 - fx0 - rr) / 2, 3.62, 0.86, 0.09); tb.setM(null);
-    // скруглённый угол: стекло и полосы
-    const ccx = fx1 - rr, ccz = fz1 - rr, n = 6;
-    for (let i = 0; i < n; i++) {
-      const a0 = Math.PI / 2 * i / n, a1 = Math.PI / 2 * (i + 1) / n, r2 = rr + 0.03;
-      const p0 = [ccx + Math.cos(a0) * r2, ccz + Math.sin(a0) * r2], p1 = [ccx + Math.cos(a1) * r2, ccz + Math.sin(a1) * r2];
-      b.quad([p1[0], CURB + 0.6, p1[1]], [p0[0], CURB + 0.6, p0[1]], [p0[0], CURB + 3.3, p0[1]], [p1[0], CURB + 3.3, p1[1]], 0xffe6b0, GN(0.3));
+    const P = poiById('laundry'), cx = P.stop.x;
+    const S = placeModel(world, 'lm-laundry', 0, cx, z1 - 0.25);
+    if (!S) return;
+    const [hx0, hz0, hx1] = S.rect, ch = world.at(cx, z1 - 6), b = ch.main, fz0 = z1 - 15.5;
+    if (hx0 - x0 > 5.5) building(world, x0, z1 - 12, hx0 - 0.8, z1, { seed: 772, floors: 2, shopS: true, facE: false, sign: 'ХИМЧИСТКА', wall: 0xffe9c8, trim: 0xff7f66, acc: 0xff7f66, frame: 0xff7f66, awn: [0xff8fa8, 0xfff6ea], roof: 'flat', pent: false });
+    if (fz0 - z0 > 9) building(world, x0, z0, x0 + 12.9, fz0 - 3.4, { seed: 771, floors: 1, shopS: false, shopE: false, roof: 'hip', wall: 0xffd9a0, trim: 0xfff6ea, acc: 0x5fb3a1, frame: 0xffffff });
+    // двор за прачечной: бельё на верёвках
+    clothesline(ch, hx0 + 0.6, hx1 - 0.6, hz0 - 2.2, CURB + 2.25, R); clothesline(ch, hx0 + 1.4, hx1 - 1.8, hz0 - 4.6, CURB + 2.25, R);
+    b.stamp(PROTO.plants[4], hx0 - 0.1, CURB, hz0 - 1.0, 1, 1.1); b.box(hx1 - 1.0, CURB, hz0 - 0.9, 0.9, 0.7, 0.6, 0xfff6ea, { top: 0xcfe4ff }); addCircle(hx1 - 1.0, hz0 - 0.9, 0.55, 'crate');
+    // у входа с восточной стороны: вазоны, человек на скамейке модели
+    b.stamp(PROTO.plants[5], hx1 + 0.9, CURB, z1 - 0.9, 2, 1.2); addCircle(hx1 + 0.9, z1 - 0.9, 0.5, 'pot');
+    b.stamp(PROTO.plants[4], hx0 - 0.9, CURB, z1 + 0.5, 1, 1.2);
+    world.person(cx - 3.2, z1 + 0.9, 0.2, { top: 0xfff6ea, bottom: 0x6a8fd0, hat: 'straw', bag: 'tote' });
+    // площадка справа: пальма, мопеды клиентов, зелёная полоса вдоль прохода
+    const ex1 = Math.min(x1, x0 + 21.5);
+    if (ex1 - hx1 > 3.2) {
+      palmPit(world, ex1 - 1.4, z1 - 2.2, R);
+      scooter(b, hx1 + 1.5, CURB, hz0 + 2.6, 1.9, 0xff8fa8); scooter(b, hx1 + 1.6, CURB, hz0 + 4.0, 1.7, 0xffd27a); addCircle(hx1 + 1.5, hz0 + 3.3, 1.0, 'scooter');
+      gardenStrip(world, ex1 - 2.2, hz0 - 5.5, ex1 - 0.5, z1 - 5.0, R, { palms: false });
     }
-    b.cyl(ccx, CURB + 3.3, ccz, rr + 0.12, rr + 0.12, 0.14, n, cream, { a0: 0, a1: Math.PI / 2 });
-    b.cyl(ccx, CURB, ccz, rr + 0.1, rr + 0.1, 0.6, n, shade(wall, 0.78), { a0: 0, a1: Math.PI / 2 });
-    for (let i = 0; i < 3; i++) b.cyl(ccx, H - 0.5 - i * 0.3, ccz, rr + 0.045, rr + 0.045, 0.2, n, i === 1 ? cream : pinkC, { a0: 0, a1: Math.PI / 2, cap: false });
-    flatRoof(b, pts, H, { cap: 0xffc9c2, roof: 0xbfaab8, tb: ch.grain, ph: 0.6 });
-    roofStuff(ch, fx0 + 1, fz0 + 1, fx1 - 9, fz1 - 1.5, H, R, { hut: false });
-    // неоновый фламинго на раме
-    const sx = fx1 - 5.2, sz = fz1 - 5.0, sy = H + 0.6;
-    for (const dx of [-1.1, 1.1]) { b.box(sx + dx - 0.5, H, sz - 0.6, 0.12, 4.6, 0.12, 0x5a4a5a); b.tube([[sx + dx - 0.5, H, sz - 2.2], [sx + dx - 0.5, H + 3.2, sz - 0.6]], 0.05, 4, 0x5a4a5a); }
-    for (const yy of [1.2, 2.6, 4.0]) b.box(sx - 0.5, H + yy, sz - 0.6, 2.4, 0.1, 0.1, 0x5a4a5a);
-    b.box(sx - 0.5, H, sz - 0.6, 3.0, 0.25, 1.0, 0x6a5a6a);
-    neonBB(ch, A.flamingo, sx, sy - 0.3, sz, 5.8, false);
-    halo(ch.halo, sx, sy + 2.6, sz, 9, 0x4a1230);
-    pool(ch.halo, sx - 2, sz - 2, 13, 0x50142e, H + 0.05);
-    // пристройка и двор за прачечной
-    if (fz0 - z0 > 9) building(world, x0, z0, x0 + (fx1 - fx0) * 0.6, fz0 - 3.4, { seed: 771, floors: 1, shopS: false, shopE: false, roof: 'hip', wall: 0xffd9a0, trim: 0xfff6ea, acc: 0x5fb3a1, frame: 0xffffff });
-    if (x1 - fx1 > 4.5) building(world, fx1 + 0.03, fz1 - 12, x1, fz1, { seed: 772, floors: 2, shopS: true, facE: false, sign: 'ХИМЧИСТКА', wall: 0xffe9c8, trim: 0xff7f66, acc: 0xff7f66, frame: 0xff7f66, awn: [0xff8fa8, 0xfff6ea], roof: 'flat', pent: false });
-    b.stamp(PROTO.bench, fx0 + 6, CURB, fz1 + 0.75, Math.PI); addCircle(fx0 + 6, fz1 + 0.75, 0.7, 'bench');
-    world.person(fx0 + 6.3, fz1 + 0.78, 0, { pose: 'sit', top: 0xfff6ea, bottom: 0x6a8fd0, hat: 'straw' });
-    b.stamp(PROTO.plants[4], fx0 + 1.2, CURB, fz1 + 0.7, 1, 1.2); b.stamp(PROTO.plants[5], fx1 - rr - 0.5, CURB, fz1 + 0.75, 2, 1.2);
-    const p = poiById('laundry'); p.door = { x: fx0 + (fx1 - fx0 - rr) * 0.86, z: fz1 + 0.4 };
+    // розовое зарево фламинго
+    const fl = S.light(0); if (fl) glowQuad(ch.halo, fl[0], fl[1], fl[2], 9, 0x4a1230);
+    pool(ch.halo, cx, z1 + 2.6, 12, 0x6a4a30);
+    P.door = { x: cx + 1.5, z: z1 + 0.5 };
   };
 }
 
@@ -302,7 +287,7 @@ export function rioTheatre(world, A) {
     // садик слева от входа
     if (hx0 - x0 > 3.4) gardenStrip(world, x0 + 0.6, az1 + 0.8, hx0 - 1.0, z1 - 1.4, R);
     // свет: розовое зарево вывески и тёплое пятно у входа
-    halo(ch.halo, cxw, CURB + 11, z1 + 1.4, 13, 0x3a0c22);
+    glowQuad(ch.halo, cxw, CURB + 11, z1 + 1.4, 13, 0x3a0c22);
     pool(ch.halo, cxw, z1 + 3.4, 17, 0x8a5a30);
     // красная дорожка, швейцар, очередь
     const zc = z1 + 0.3, zc1 = z1 + 4.6;
@@ -372,26 +357,10 @@ export function buildPier(world, A) {
   const gz = fz + 1.2;
   b.box2(-50.6, CURB - 0.05, gz - 0.8, dx0 + 0.3, CURB + 0.06, gz + 0.8, 0xd9d2cc, {});
   for (const zz of [gz - 0.8, gz + 0.8]) { b.tube([[-50.6, CURB + 0.95, zz], [dx0 + 0.3, CURB + 0.95, zz]], 0.04, 4, 0xfff8ee); for (const xx of [-50.5, -49.3, dx0 + 0.2]) b.box(xx, CURB, zz, 0.05, 0.95, 0.05, 0xfff8ee); }
-  // касса «ПАРОМ»
+  // касса «ПАРОМ» — модель из Tripo по картинке заказчика
   const kx = -26.2, kz = Z0 + 2.2, K = world.at(kx, kz), kb = K.main;
-  kb.box(kx, CURB, kz, 3.4, 2.9, 2.6, 0xff9a8a, { top: 0xf2c7b8 }); kb.box(kx, CURB, kz, 3.5, 0.7, 2.7, 0x8fd9bb, { f: 51 });
-  kb.box(kx, CURB + 2.9, kz, 3.8, 0.16, 3.0, 0xfff0d6);
-  addRect(kx - 1.7, kz - 1.3, kx + 1.7, kz + 1.3, 'b');
-  const MK = frameS(kx - 1.7, kz + 1.3);
-  kb.push(MK); K.sign.setM(MK);
-  kb.qn([0.5, 1.0, 0.02], [2.9, 1.0, 0.02], [2.9, 2.15, 0.02], [0.5, 2.15, 0.02], 0, 0, 1, 0xffe0a0, GN(0.35));
-  bust(kb, 1.5, 1.0, 0.03, 0xd9a07a, 0x3f8f86, 0x3a2a24, 0xfff6ea);
-  kb.box(1.7, 0.92, 0.2, 2.7, 0.08, 0.4, 0xfff0d6, { f: 31 });
-  for (const u of [0.42, 2.98]) kb.box(u, 1.0, 0.05, 0.12, 1.25, 0.1, 0xfff0d6, { f: FF });
-  awning(kb, 1.7, 2.75, 3.3, 1.1, 0.42, 0x8fd9bb, 0xfff6ea, { stripe: 0.42 });
-  signQuad(K.sign, A.tickets, 1.7, 0.2, 0.58, 0.07);
-  kb.pop(); K.sign.setM(null);
-  // арка-вывеска на крыше
-  kb.box(kx, CURB + 3.06, kz + 1.0, 3.5, 1.15, 0.2, 0xff9a8a, { f: 63 });
-  const arcp = []; for (let i = 0; i <= 8; i++) { const a = Math.PI * i / 8; arcp.push([kx + Math.cos(a) * 1.75, CURB + 4.2 + Math.sin(a) * 0.5, kz + 1.0]); }
-  kb.tube(arcp, 0.1, 4, 0xfff0d6);
-  K.sign.setM(new THREE.Matrix4().makeTranslation(kx, CURB + 3.2, kz + 1.11)); signQuad(K.sign, A.ferry, 0, 0, 0.88, 0); K.sign.setM(null);
-  bougainvillea(kb, kx + 1.5, CURB + 2.9, kz - 0.2, 1.8, 0.9, 2.2, 55, { hang: 3 });
+  const KS = placeModel(world, 'lm-pier', 0, kx, kz + 1.6);
+  if (KS) { const kl = KS.light(0); if (kl) glowQuad(K.halo, kl[0], kl[1], kl[2], 2.2, 0xffd9a0); pool(K.halo, kx, kz + 3.2, 7, 0x6a4a28); world.person(kx + 0.4, kz + 2.5, Math.PI, { top: 0xffc94a, bottom: 0x3a4a6a, bag: 'backpack' }); }
   kb.stamp(PROTO.benchW, kx + 4.4, CURB, kz + 0.2, 0); addCircle(kx + 4.4, kz + 0.2, 0.7, 'bench');
   lampAt(world, dx1 + 1.2, qz + 1.3, 0, 1);
   // ожидающие с багажом на причале

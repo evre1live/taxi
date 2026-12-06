@@ -13,7 +13,9 @@
    "lead": "A single building, 3D game asset concept, isometric three-quarter view from above, whole building in frame with margin.",
    "from": "Redraw the building from the picture alone as a clean 3D game asset concept, keeping its design, colors and signs. Show the whole building complete and free-standing: full roof, all walls down to the ground, nothing cropped. Remove people, cars, street lamps, palm trees, the road and all interface elements. Isometric three-quarter view from above, main entrance facing the viewer. The building is",
    "style": "Stylized 3D render, 1980s Miami, warm sunset light, hand-painted textures, rich detail, clean readable shapes, no outlines",
-   "concept": "Plain light grey background, soft even light, no long shadows, no people, no cars, no extra text"
+   "concept": "Plain light grey background, soft even light, no long shadows, no people, no cars, no extra text",
+   "edit": "Draw a completely different building in exactly the same art style, the same isometric camera angle and the same lighting as this picture. Do not copy the cinema, its sign or its marquee. The new building is",
+   "editTail": "The whole building complete and free-standing: full roof, all walls down to the ground, nothing cropped, main entrance facing the viewer. Stylized 3D render, hand-painted textures, rich detail. No text and no letters anywhere, sign boards are blank. Plain light grey background, no people, no cars, no street"
   }
  },
  "groupDefaults": {
@@ -625,6 +627,482 @@
      "k": 1
     }
    ]
+  },
+  {
+   "id": "lm-laundry",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Прачечная «Фламинго»",
+   "poi": "laundry",
+   "from": "art/tripo/raw/ref/laundry.png",
+   "prompt": "a small 1950s streamline moderne laundromat on a street corner: mint green rounded walls with coral and cream horizontal bands, big curved glass windows showing a row of white washing machines inside, a glass entrance door under a small canopy, a flat roof with an air conditioner unit and a large pink neon flamingo sign standing on a metal frame on the roof",
+   "w": 13.8,
+   "yaw": 90,
+   "glow": [
+    {
+     "hue": [
+      295,
+      352
+     ],
+     "sat": 0.32,
+     "val": 0.86,
+     "k": 1,
+     "core": 3
+    },
+    {
+     "hue": [
+      24,
+      62
+     ],
+     "sat": 0.25,
+     "val": 0.6,
+     "y": [
+      0.4,
+      4.6
+     ],
+     "face": "side",
+     "k": 0.45,
+     "min": 4
+    }
+   ]
+  },
+  {
+   "id": "lm-cafe",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Кафе «Бриз»",
+   "poi": "cafe",
+   "from": "art/tripo/raw/ref/cafe.png",
+   "prompt": "a two-storey seaside cafe on a street corner: coral pink walls with cream art deco trim and a sunburst ornament, a mint and white striped awning over big cafe windows and a glass door, a balcony with a white railing covered in pink bougainvillea flowers, tall windows with mint shutters, a flat roof with a parapet. No text",
+   "w": 12.8,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      26,
+      58
+     ],
+     "sat": 0.5,
+     "val": 0.75,
+     "k": 0.5,
+     "min": 4,
+     "face": "side"
+    }
+   ]
+  },
+  {
+   "id": "lm-pier",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Касса парома",
+   "poi": "pier",
+   "from": "art/tripo/raw/ref/kiosk.png",
+   "prompt": "a small ferry ticket kiosk: coral pink walls with a teal tiled base, a mint and white striped awning, a rounded sign on top with a little ship and the word ПАРОМ, a ticket window with a small sign БИЛЕТЫ, a wall lantern, pink bougainvillea growing over the roof",
+   "w": 5.7,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      30,
+      62
+     ],
+     "sat": 0.45,
+     "val": 0.85,
+     "k": 1,
+     "min": 2
+    }
+   ]
+  },
+  {
+   "id": "lm-hotel",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Отель «Пальма»",
+   "poi": "hotel",
+   "from": "lm-rio#1",
+   "prompt": "a five-storey 1930s Miami Beach art deco hotel: wide pale peach and coral facade with mint green vertical fins and cream horizontal eyebrows over the windows, rounded corners, rows of windows with small balconies, a grand glass entrance with a curved cream canopy on two columns, potted palms beside the doors, a flat roof with a small penthouse and an empty rooftop sign frame",
+   "w": 19,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      26,
+      58
+     ],
+     "sat": 0.5,
+     "val": 0.7,
+     "k": 0.5,
+     "min": 4,
+     "face": "side"
+    },
+    {
+     "hue": [
+      40,
+      100
+     ],
+     "sat": 0.3,
+     "val": 0.85,
+     "y": [
+      3.5,
+      7.5
+     ],
+     "k": 1,
+     "min": 3
+    }
+   ]
+  },
+  {
+   "id": "lm-club",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Клуб «Неон»",
+   "poi": "club",
+   "from": "lm-rio#1",
+   "prompt": "a night club in a two-storey art deco building: glossy dark purple and navy walls, glowing cyan and magenta neon tube stripes along the roof edge and around the entrance, a recessed double door under a round canopy with small bulbs, a red velvet rope on golden posts, round porthole windows, a flat roof with air conditioner units",
+   "w": 16.7,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      300,
+      350
+     ],
+     "sat": 0.5,
+     "val": 0.62,
+     "k": 1,
+     "core": 3
+    },
+    {
+     "hue": [
+      165,
+      200
+     ],
+     "sat": 0.45,
+     "val": 0.85,
+     "k": 1,
+     "core": 3
+    },
+    {
+     "hue": [
+      26,
+      58
+     ],
+     "sat": 0.5,
+     "val": 0.7,
+     "k": 0.65,
+     "min": 4,
+     "face": "side"
+    },
+    {
+     "hue": [
+      36,
+      62
+     ],
+     "sat": 0.45,
+     "val": 0.93,
+     "k": 0.9,
+     "min": 3
+    }
+   ]
+  },
+  {
+   "id": "lm-casino",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Казино «Фортуна»",
+   "poi": "casino",
+   "from": "lm-rio#1",
+   "prompt": "a glamorous 1950s casino, wide two-storey building: cream and gold facade, a broad pink entrance canopy on golden columns with rows of warm light bulbs, tall arched windows, golden star and playing card suit ornaments, golden double doors with a red carpet, planters with small palms, a flat roof with an empty sign frame",
+   "w": 19,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      24,
+      62
+     ],
+     "sat": 0.5,
+     "val": 0.72,
+     "k": 0.55,
+     "min": 4,
+     "face": "side"
+    },
+    {
+     "hue": [
+      300,
+      350
+     ],
+     "sat": 0.5,
+     "val": 0.62,
+     "k": 1,
+     "core": 3,
+     "y": [
+      9.9,
+      14.5
+     ]
+    },
+    {
+     "hue": [
+      36,
+      62
+     ],
+     "sat": 0.45,
+     "val": 0.93,
+     "k": 0.9,
+     "min": 3
+    }
+   ]
+  },
+  {
+   "id": "lm-hall",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Мэрия",
+   "poi": "hall",
+   "from": "lm-rio#1",
+   "prompt": "a small town hall in Spanish colonial revival style: white stucco walls, terracotta tile roofs, a square clock tower with a round clock face and a small dome on top, an arcade of three arches at the entrance, wide stone steps, tall windows with mint shutters, a flagpole",
+   "w": 17.3,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      40,
+      100
+     ],
+     "sat": 0.3,
+     "val": 0.85,
+     "k": 1,
+     "min": 3
+    }
+   ]
+  },
+  {
+   "id": "lm-dealer",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Автосалон",
+   "poi": "dealer",
+   "from": "lm-rio#1",
+   "prompt": "a 1960s car dealership showroom: a long low building with floor-to-ceiling curved glass walls, two shiny pastel cars displayed inside on a polished floor, a flat cantilevered roof with a mint green edge and a row of small bulbs, cream stone walls at the back, a tall pylon with an empty sign board, strings of small colorful flags",
+   "w": 17,
+   "yaw": 0,
+   "glow": [
+    {
+     "hue": [
+      24,
+      62
+     ],
+     "sat": 0.5,
+     "val": 0.7,
+     "k": 0.45,
+     "min": 4,
+     "face": "side",
+     "y": [
+      0.2,
+      4.8
+     ]
+    },
+    {
+     "hue": [
+      36,
+      62
+     ],
+     "sat": 0.45,
+     "val": 0.93,
+     "k": 0.9,
+     "min": 3
+    }
+   ]
+  },
+  {
+   "id": "lm-garage",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Гараж",
+   "poi": "garage",
+   "from": "lm-rio#1",
+   "prompt": "a small car repair garage: coral and mint painted brick building with two wide roller doors, one door open showing a car lift and a red tool chest inside, a stack of tyres and an oil drum by the wall, a small office door with a window, a flat roof with an empty sign board and a hanging lamp over the doors",
+   "w": 12.2,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      24,
+      62
+     ],
+     "sat": 0.5,
+     "val": 0.72,
+     "k": 0.55,
+     "min": 4,
+     "face": "side",
+     "y": [
+      0.2,
+      4.6
+     ]
+    },
+    {
+     "hue": [
+      40,
+      100
+     ],
+     "sat": 0.3,
+     "val": 0.85,
+     "k": 1,
+     "min": 3
+    }
+   ]
+  },
+  {
+   "id": "lm-light",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Маяк",
+   "poi": "light",
+   "from": "lm-rio#1",
+   "prompt": "a seaside lighthouse: a tall round tapering white tower with wide red horizontal stripes, a black iron gallery with railing and a glass lantern room with a red cap on top, attached to a small white keeper cottage with a terracotta tile roof and a mint door, standing on a low round stone base",
+   "w": 17.1,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      24,
+      62
+     ],
+     "sat": 0.5,
+     "val": 0.72,
+     "k": 0.55,
+     "min": 4,
+     "face": "side"
+    },
+    {
+     "hue": [
+      30,
+      65
+     ],
+     "sat": 0.3,
+     "val": 0.75,
+     "k": 1,
+     "min": 2,
+     "y": [
+      11.5,
+      15.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lm-villa",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Вилла",
+   "poi": "villa",
+   "from": "lm-rio#1",
+   "prompt": "a luxury two-storey Miami modern villa: white smooth walls with rounded corners, large glass sliding doors, a balcony with glass railing, a flat roof terrace with a wooden pergola and two loungers, mint green shutters, a wide front door with steps, potted palms",
+   "w": 12,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      24,
+      62
+     ],
+     "sat": 0.5,
+     "val": 0.72,
+     "k": 0.55,
+     "min": 4,
+     "face": "side"
+    }
+   ]
+  },
+  {
+   "id": "lm-marina",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Яхт-клуб",
+   "poi": "marina",
+   "from": "lm-rio#1",
+   "prompt": "a small yacht club house on a quay: white wooden building with navy blue trim, a hexagonal lookout tower with a red roof and a flagpole, a covered veranda with white railing, red and white life rings on the wall, strings of nautical signal flags, big windows",
+   "w": 11,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      28,
+      62
+     ],
+     "sat": 0.38,
+     "val": 0.75,
+     "k": 0.5,
+     "min": 4,
+     "face": "side"
+    }
+   ]
+  },
+  {
+   "id": "lm-beach",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Пляжный бар",
+   "poi": "beach",
+   "from": "lm-rio#1",
+   "prompt": "a beach bar: an open round tiki hut with a thick straw thatched conical roof on bamboo posts, a round wooden bar counter with stools all around, bottles on a central shelf, colorful surfboards leaning on one side, strings of small bulbs under the roof, a cooler box",
+   "w": 8,
+   "yaw": 0,
+   "glow": [
+    {
+     "hue": [
+      36,
+      62
+     ],
+     "sat": 0.45,
+     "val": 0.93,
+     "k": 0.9,
+     "min": 3
+    },
+    {
+     "hue": [
+      30,
+      62
+     ],
+     "sat": 0.35,
+     "val": 0.85,
+     "k": 1,
+     "min": 2,
+     "y": [
+      2.2,
+      4.2
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lm-park",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Карусель в парке",
+   "poi": "park",
+   "from": "lm-rio#1",
+   "prompt": "a vintage carousel merry-go-round: a round platform with painted horses on golden poles, a red and cream striped conical tent roof with a golden finial, rows of warm light bulbs along the roof edge, ornate mint and gold panels around the central column, two low steps around the platform",
+   "yaw": 0,
+   "w": 8.6,
+   "glow": [
+    {
+     "hue": [
+      28,
+      64
+     ],
+     "sat": 0.12,
+     "satMax": 0.42,
+     "val": 0.8,
+     "k": 1,
+     "y": [
+      3.9,
+      6.3
+     ]
+    }
+   ],
+   "slab": false,
+   "deskew": false
   }
  ]
 }

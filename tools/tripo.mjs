@@ -137,9 +137,14 @@ async function concept(id) {
   // образ по картинке: --from файл, либо в описании модели "from": "taxi-palma#3" (образ другой модели) и "edit": что нарисовать
   let from = flag('from', null), edit = flag('prompt', null);
   if (!from && m.from && !args.includes('--text')) { // --text — рисовать по описанию, без картинки-образца
-    const [rid, rn] = m.from.split('#'); const rc = (state.models[rid] || {}).concepts || [];
-    if (!rc[rn - 1]) throw new Error(`${id}: нет образа ${m.from}`);
-    from = path.join(ROOT, rc[rn - 1].file); edit = edit || `${spec.leads.car.edit} ${m.edit}. ${spec.leads.car.editTail}`;
+    if (/\.(png|jpe?g|webp)$/i.test(m.from)) from = path.join(ROOT, m.from); // своя картинка-образец (вырезка из картинки заказчика)
+    else {
+      // образ другой модели как образец стиля: «нарисуй другое в том же стиле»
+      const [rid, rn] = m.from.split('#'); const rc = (state.models[rid] || {}).concepts || [];
+      if (!rc[rn - 1]) throw new Error(`${id}: нет образа ${m.from}`);
+      const L0 = spec.leads[m.lead || 'car'];
+      from = path.join(ROOT, rc[rn - 1].file); edit = edit || `${L0.edit} ${m.edit || m.prompt}. ${L0.editTail}`;
+    }
   }
   let body;
   // по картинке-образцу: у старого адреса API это задача generate_image (модель flux.1_kontext_pro), 5 кредитов

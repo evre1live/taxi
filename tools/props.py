@@ -105,20 +105,37 @@ def build(m, spec, mask=False):
     # стены (всё, что заметно выше земли): по ним столкновения и место на участке; середина стен — начало координат
     tri = P[IDX]; cen = tri.mean(1)
     wq = (np.abs(un[:, 1]) < 0.3) & (cen[:, 1] > CURB + 0.6) & (cen[:, 1] < CURB + max(3.0, H * 0.3))
-    def span(v, wt):
-        o = np.argsort(v); cw = np.cumsum(wt[o]); cw /= cw[-1]
-        return float(v[o][np.searchsorted(cw, 0.004)]), float(v[o][np.searchsorted(cw, 0.996)])
-    # стена — там, где много площади смотрит в одну сторону: крайние плоскости по каждой оси
+    # стены — самый большой связный кусок модели в поясе от 0,6 до 3,2 м над тротуаром: отдельно стоящие столбы, вазоны
+    # и колонны крыльца в него не входят, козырьки и карнизы выше пояса — тоже
+    band = (cen[:, 1] > CURB + 0.6) & (cen[:, 1] < CURB + min(3.2, max(2.0, H * 0.3)))
+    tb_ = tri[band]; pts = np.concatenate([tb_.reshape(-1, 3), tb_.mean(1), (tb_[:, 0] + tb_[:, 1]) / 2, (tb_[:, 1] + tb_[:, 2]) / 2, (tb_[:, 2] + tb_[:, 0]) / 2])[:, [0, 2]]
+    cs = 0.3; cell = np.floor(pts / cs).astype(int); occ = {tuple(c) for c in cell}; seen = set(); comps = []
+    for k0 in occ:
+        if k0 in seen: continue
+        comp, stack = [], [k0]; seen.add(k0)
+        while stack:
+            c = stack.pop(); comp.append(c)
+            for dx in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    n = (c[0] + dx, c[1] + dz)
+                    if n in occ and n not in seen: seen.add(n); stack.append(n)
+        comps.append(np.array(comp))
+    # здание бывает из нескольких кусков (раскрытые ворота гаража делят контур, у маяка башня и домик стоят рядом): берём все крупные
+    big = max(len(c) for c in comps); a = np.concatenate([c for c in comps if len(c) >= 0.25 * big])
+    inb = np.isin(cell[:, 0] * 100003 + cell[:, 1], a[:, 0] * 100003 + a[:, 1]); mp = pts[inb]
+    cb = [float(np.percentile(mp[:, 0], 0.4)), float(np.percentile(mp[:, 1], 0.4)), float(np.percentile(mp[:, 0], 99.6)), float(np.percentile(mp[:, 1], 99.6))]
+    # уточнение: если по оси есть две большие плоские стены (главный фасад и задняя стена), берём их — крыльцо и пристройки
+    # тогда остаются снаружи; у стеклянных и круглых зданий таких плоскостей нет — остаётся рамка связного куска
     def face_line(axis, sign):
         q = wq & (un[:, axis] * sign > 0.8)
         if not q.any(): return None
         v = cen[q, axis]; hist, edges = np.histogram(v, bins=200, weights=area[q]); thr = hist.max() * 0.25
         idx = np.nonzero(hist > thr)[0]; i = idx[-1] if sign > 0 else idx[0]
         return float((edges[i] + edges[i + 1]) / 2)
-    lo = P[P[:, 1] > CURB + 0.6]
-    wb = [face_line(0, -1), face_line(2, -1), face_line(0, 1), face_line(2, 1)]
-    fb = [float(np.percentile(lo[:, 0], 1)), float(np.percentile(lo[:, 2], 1)), float(np.percentile(lo[:, 0], 99)), float(np.percentile(lo[:, 2], 99))]
-    wb = [fb[i] if wb[i] is None else wb[i] for i in range(4)]
+    wb = list(cb)
+    for ax_, (i0, i1) in ((0, (0, 2)), (2, (1, 3))):
+        a0, a1 = face_line(ax_, -1), face_line(ax_, 1)
+        if a0 is not None and a1 is not None and a1 - a0 >= 0.6 * (cb[i1] - cb[i0]) and a0 > cb[i0] - 0.5 and a1 < cb[i1] + 0.5: wb[i0], wb[i1] = a0, a1
     ox, oz = (wb[0] + wb[2]) / 2, (wb[1] + wb[3]) / 2
     P[:, 0] -= ox; P[:, 2] -= oz; wb = [wb[0] - ox, wb[1] - oz, wb[2] - ox, wb[3] - oz]
     tri = P[IDX]; cen = tri.mean(1)
@@ -129,7 +146,7 @@ def build(m, spec, mask=False):
     for bx in m.get('cut', []): drop |= (cen[:, 0] >= bx[0]) & (cen[:, 1] >= bx[1]) & (cen[:, 2] >= bx[2]) & (cen[:, 0] <= bx[3]) & (cen[:, 1] <= bx[4]) & (cen[:, 2] <= bx[5])
     if drop.any(): print(f'  у стен и по списку убрано треугольников: {int(drop.sum())}'); IDX = IDX[~drop]; un = un[~drop]; area = area[~drop]; tri = P[IDX]; cen = tri.mean(1)
     # столбы и столбики, стоящие отдельно у здания (фонарь, стойки ограждения, вазоны), — круглые препятствия
-    posts = []
+    posts, rects = [], []
     if m.get('posts', True) is not False:
         PU = P[np.unique(IDX)]
         lowv = PU[(PU[:, 1] > CURB + 0.25) & (PU[:, 1] < CURB + 1.1) & ((PU[:, 0] < wb[0] - 0.3) | (PU[:, 0] > wb[2] + 0.3) | (PU[:, 2] < wb[1] - 0.3) | (PU[:, 2] > wb[3] + 0.3))]
@@ -147,8 +164,10 @@ def build(m, spec, mask=False):
                 q = np.isin(cell[:, 0] * 100003 + cell[:, 1], [c[0] * 100003 + c[1] for c in comp]); pts = lowv[q][:, [0, 2]]
                 c0 = (pts.min(0) + pts.max(0)) / 2; r = float(np.linalg.norm(pts - c0, axis=1).max())
                 if len(pts) >= 6 and r <= 1.3: posts.append([round(float(c0[0]), 2), round(float(c0[1]), 2), round(max(0.18, r), 2)])
-            posts = posts[:14]
+                elif len(pts) >= 12 and np.prod(np.ptp(pts, axis=0)) < 70: rects.append([round(float(v), 2) for v in (*pts.min(0), *pts.max(0))])
+            posts = posts[:14]; rects = rects[:6]
             if posts: print('  столбики у здания:', posts)
+            if rects: print('  отдельные части (крыльцо, пристройки):', rects)
     if isinstance(m.get('posts'), list): posts = m['posts']
     # высота основной крыши и цвета — для заглушки, которая стоит на месте модели, пока та грузится
     T = int(m.get('tex', 1024))
@@ -160,7 +179,13 @@ def build(m, spec, mask=False):
         c_roof = (ccol[rq] * area[rq][:, None]).sum(0) / area[rq].sum()
     else: roof_y, c_roof = H * 0.7, np.array([200, 180, 180.0])
     sq = (np.abs(un[:, 1]) < 0.3) & (cen[:, 1] > CURB + 0.5)
-    c_wall = (ccol[sq] * area[sq][:, None]).sum(0) / area[sq].sum() if sq.any() else np.array([220, 150, 130.0])
+    c_wall = np.array([220, 150, 130.0])
+    if sq.any():
+        # главный цвет стен: самый «тяжёлый» по площади оттенок среди освещённых стен (среднее по всем стенам темнее и грязнее)
+        cc, aa = ccol[sq], area[sq]; lum = cc.max(1); keep = lum >= np.percentile(lum, 45); cc, aa = cc[keep], aa[keep]
+        key = (cc // 24).astype(int); kk = key[:, 0] * 10000 + key[:, 1] * 100 + key[:, 2]
+        uk, inv = np.unique(kk, return_inverse=True); wsum = np.bincount(inv.reshape(-1), weights=aa); top = int(np.argmax(wsum)); q = inv.reshape(-1) == top
+        c_wall = (cc[q] * aa[q][:, None]).sum(0) / aa[q].sum()
     hexc = lambda c: '%02x%02x%02x' % tuple(int(round(float(v))) for v in np.clip(c, 0, 255))
     # маска свечения и огни для отражений
     glow = np.zeros((T, T), np.uint8); lights = []
@@ -231,6 +256,7 @@ def build(m, spec, mask=False):
     for k2 in ('name', 'poi'):
         if k2 in m: meta[k2] = m[k2]
     if posts: meta['posts'] = posts
+    if rects: meta['rects'] = rects
     if rules: meta['glow'] = True
     if lights: meta['lights'] = lights
     return meta

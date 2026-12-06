@@ -21,10 +21,11 @@ await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 9
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
 ok('модели такси загружены', await ev(`return ['taxi-palma', 'taxi-marina', 'taxi-costa'].every(k => d.model(k) && d.model(k).geo.index.count > 9000)`));
 ok('машина игрока — модель из Tripo', await ev(`return d.car.model`) === 'taxi-palma');
-ok('знаковые места: модели зданий встали вместо заглушек', await ev(`const s = d.world.sites; return s.length >= 2 && s.every(x => x.mesh && !x.ph && x.mesh.parent === d.world.group && x.mesh.geometry.index.count > 30000)`), await ev(`return JSON.stringify(d.world.sites.map(x => [x.id, !!x.mesh, !!x.ph]))`));
+ok('знаковые места: модели зданий встали вместо заглушек', await ev(`const s = d.world.sites; return s.length === 16 && s.every(x => x.mesh && !x.ph && x.mesh.parent === d.world.group && x.mesh.geometry.index.count > 30000)`), await ev(`return JSON.stringify(d.world.sites.map(x => [x.id, !!x.mesh, !!x.ph]))`));
 ok('стены модели — препятствие, вход — у остановки', await ev(`const s = d.world.sites.find(x => x.id === 'lm-rio'), p = d.poiById('rio'), r = s.rect; const hit = d.queryColliders((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 4, []).some(c => c.tag === 'b' && Math.abs(c.x0 - r[0]) < 0.01 && Math.abs(c.z1 - r[3]) < 0.01); return hit && Math.abs((r[0] + r[2]) / 2 - p.stop.x) < 0.5 && r[3] < p.stop.z && p.stop.z - r[3] < 8`));
 await page.waitForFunction(() => window.__dbg.G.aoN >= 2, null, { timeout: 20000 }).catch(() => {});
 ok('тени в углах пересняты с моделями зданий', await ev(`return d.G.aoN >= 2 && !!d.G.ao && d.U.uAo.value === d.G.ao.rt.texture`), 'съёмок: ' + await ev(`return d.G.aoN || 1`));
+ok('у каждого адреса города своя модель', await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)); return d.pois.every(p => have.has(p.id))`), await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)); return d.pois.filter(p => !have.has(p.id)).map(p => p.id).join(',')`));
 ok('огни модели светят вечером и отражаются в асфальте', await ev(`const m = d.model('lm-rio'); return m.meta.glow && m.meta.lights.length >= 3 && m.mat.map === m.tex && m.tex.image.width === 1024`));
 ok('поток — из моделей, кузова перекрашены', await ev(`return d.traffic.protos.length >= 10 && d.traffic.protos.every(p => p.model) && new Set(d.traffic.protos.map(p => p.tex.uuid)).size === d.traffic.protos.length`));
 ok('в магазине миниатюры трёх машин', await ev(`return ['palma', 'marina', 'costa'].every(k => (d.ui.thumbs[k] || '').length > 2000)`));
@@ -131,6 +132,10 @@ await page.click('[data-up="engine"]'); await page.click('#g-btn'); await frames
 ok('на двигатель денег не хватает', await ev(`return d.S.up.marina.engine === 0 && d.S.money === 40`));
 await page.click('#s-garage [data-a="back"]'); await frames(page, 2);
 
+// 7а. карусель в парке крутится, когда машина рядом
+await ev(`if (d.G.state !== 'play') d.setState('play'); d.tp('park'); d.sim(0.2);`); await frames(page, 2);
+const spin0 = await ev(`return d.world.sites.find(x => x.id === 'lm-park').mesh.rotation.y`); await frames(page, 5);
+ok('карусель в парке крутится', await ev(`const s = d.world.sites.find(x => x.id === 'lm-park'); return s.spin > 0 && s.mesh.rotation.y`) !== spin0, 'состояние: ' + await ev(`return d.G.state`));
 // 8. сохранение переживает перезагрузку
 // сторож тишины: плеер «играет», но звука нет — игра сама уходит на музыку из кода
 await ev(`const s = d.sound; s.mprobe.getFloatTimeDomainData = (b) => b.fill(0); s.scene = null; s.setScene('menu');`);
@@ -179,7 +184,7 @@ page = await fctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs
 await page.goto(URL0); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
 ok('без моделей: игра запускается на машинах из кода', await ev(`return d.car.model === null && d.car.wheels.length === 4 && d.traffic.protos.every(p => !p.model)`));
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 30000 }).catch(() => {});
-ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length >= 2 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
+ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 16 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
 await page.click('#m-play'); await frames(page, 2); await page.click('[data-a="helpok"]'); await frames(page, 2);
 await page.keyboard.down('KeyW'); await ev(`d.sim(1.5)`); await page.keyboard.up('KeyW');
 await frames(page, 2);

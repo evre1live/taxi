@@ -30,7 +30,7 @@ import { Input } from './input.js';
 import { S, load, save, UPG } from './save.js';
 import { Autopilot } from './autopilot.js';
 import { loadModels, loadModel, model, TAXI_MODEL, TRAFFIC_MODELS, MODELS, TEXQ } from './models.js';
-import { attachModel } from './sites.js';
+import { attachModel, spinSites } from './sites.js';
 
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -119,7 +119,7 @@ async function boot() {
   });
   // знаковые места: модели зданий встают на свои места по мере загрузки, ближние к машине — первыми (по две сразу);
   // тени в углах после этого снимаются заново — у модели другие очертания, чем у заглушки
-  const reAO = () => { clearTimeout(G.aoT); G.aoT = setTimeout(() => { if (!G.ao) return; try { const old = G.ao; G.ao = bakeAO(engine.renderer, world.group, engine.post.ok); G.aoN = (G.aoN || 1) + 1; if (old.rt) old.rt.dispose(); } catch (e) { console.warn('Тени в углах не пересняты.', e && e.message); } }, 250); };
+  const reAO = () => { clearTimeout(G.aoT); G.aoT = setTimeout(() => { if (!G.ao) return; try { const old = G.ao, t0 = performance.now(); G.ao = bakeAO(engine.renderer, world.group, engine.post.ok); G.aoN = (G.aoN || 1) + 1; G.aoAt = performance.now(); G.aoMs = G.aoAt - t0; if (old.rt) old.rt.dispose(); } catch (e) { console.warn('Тени в углах не пересняты.', e && e.message); } }, Math.max(250, 4000 - (performance.now() - (G.aoAt || -1e9)))); }; // не чаще раза в четыре секунды: на медленной сети модели приходят по одной
   const siteQ = [...world.sites].sort((a, b) => Math.hypot(a.x - car.x, a.z - car.z) - Math.hypot(b.x - car.x, b.z - car.z));
   const siteRun = async () => { for (let S; (S = siteQ.shift());) { if (attachModel(world, S, await loadModel(S.id))) reAO(); } };
   Promise.all([lateCars, siteRun(), siteRun()]).then(() => { G.modelsDone = true; });
@@ -200,6 +200,7 @@ async function boot() {
     const shx = G.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * G.shake * 0.5 : 0;
     engine.look(G.cam.x + shx, G.cam.z + shx * 0.6, G.zoom);
     dfx.update(st === 'play' ? dt * n : 0, car, engine, ng, st === 'play');
+    if (st !== 'pause') spinSites(world, dt * n, G.cam.x, G.cam.z);
     fx.update(dt * n, st === 'play' ? orders.route : null, S.set.arrows && (orders.state === 'toPickup' || orders.state === 'ride'), G.time);
     if (st === 'settings') { engine.renderer.setScissorTest(false); engine.renderer.setViewport(0, 0, engine.width, engine.height); engine.renderer.setClearColor(0x34142c, 1); engine.renderer.clear(); engine.renderer.setClearColor(0x157f78, 1); }
     engine.render();
