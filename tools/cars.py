@@ -5,12 +5,12 @@
 
 Читает art/tripo/raw/<id>.glb, разворачивает машину носом к +Z, ставит колёсами на землю, подгоняет длину
 под кузов из игры и пишет в assets/models/:
-    <id>.bin   — сетка (вершины в 16 битах, нормали в 8, координаты текстуры в 16)
+    <id>.mesh.json — сетка (вершины в 16 битах, нормали в 8, координаты текстуры в 16; двоичные данные в base64)
     <id>.webp  — текстура цвета; в альфа-канале — маска фар, фонарей и таблички (светятся ночью)
     manifest.json — размеры, колёса, капот: игра читает его при сборке
 Нужны numpy и Pillow.
 """
-import io, json, os, struct, sys
+import base64, io, json, os, struct, sys
 import numpy as np
 from PIL import Image
 
@@ -258,7 +258,10 @@ def build(m, spec):
     buf += uniq[:, 0:3].astype('<u2').tobytes() + uniq[:, 3:5].astype('<u2').tobytes() + uniq[:, 5:8].astype(np.int8).tobytes()
     buf += b'\0' * (-len(buf) % 4)
     buf += idx.astype('<u4' if wide else '<u2').tobytes()
-    open(os.path.join(OUT, mid + '.bin'), 'wb').write(buf)
+    # сетка едет в JSON (двоичные данные в base64): такие файлы раздаёт любой хостинг, включая страницу-артефакт
+    json.dump({'format': 'TXC1', 'bytes': len(buf), 'data': base64.b64encode(bytes(buf)).decode('ascii')}, open(os.path.join(OUT, mid + '.mesh.json'), 'w'))
+    old = os.path.join(OUT, mid + '.bin')
+    if os.path.exists(old): os.remove(old)
     tb = os.path.getsize(os.path.join(OUT, mid + '.webp'))
     print(f'  {mid}: {len(idx)} треугольников, {nv} вершин, сетка {len(buf) // 1024} КБ, текстура {T}px {tb // 1024} КБ; ширина {Wm:.2f}→{Wm * fit:.2f} (кузов игры {W}), высота {H:.2f}, колесо r={wr}, оси {wheels[2][2]} и {wheels[0][2]}')
     meta = {'id': mid, 'group': m['group'], 'kind': kind, 'tris': int(len(idx)), 'verts': int(nv), 'bin': len(buf), 'tex': T, 'webp': tb,

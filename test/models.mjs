@@ -17,7 +17,7 @@ const srv = createServer(async (req, res) => {
   try {
     if (p === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><body style="margin:0;background:#222"><canvas id="c"></canvas><script src="/view.js"></script>'); }
     else if (p === '/view.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(js); }
-    else if (p.startsWith('/models/') && !p.includes('..')) { const d = await readFile(join(root, 'assets', p)); res.writeHead(200, { 'content-type': p.endsWith('.webp') ? 'image/webp' : 'application/octet-stream' }); res.end(d); }
+    else if (p.startsWith('/models/') && !p.includes('..')) { const d = await readFile(join(root, 'assets', p)); res.writeHead(200, { 'content-type': p.endsWith('.webp') ? 'image/webp' : 'application/json' }); res.end(d); }
     else { res.writeHead(404); res.end(); }
   } catch { res.writeHead(404); res.end(); }
 });

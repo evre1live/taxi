@@ -52,7 +52,7 @@ writeFileSync(join(out, 'index.html'), html);
 
 // модели машин из Tripo: сетки и текстуры (готовит tools/cars.py)
 const md = join(root, 'assets/models');
-if (existsSync(md)) { mkdirSync(join(out, 'models'), { recursive: true }); for (const f of readdirSync(md)) if (/\.(bin|webp)$/.test(f)) copyFileSync(join(md, f), join(out, 'models', f)); }
+if (existsSync(md)) { mkdirSync(join(out, 'models'), { recursive: true }); for (const f of readdirSync(md)) if (/\.(mesh\.json|webp)$/.test(f)) copyFileSync(join(md, f), join(out, 'models', f)); }
 
 // статические файлы (если есть)
 const st = join(root, 'src/static');

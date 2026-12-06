@@ -1,4 +1,4 @@
-// Модели машин из Tripo: сетка — models/<id>.bin, текстура — models/<id>.webp (готовит tools/cars.py).
+// Модели машин из Tripo: сетка — models/<id>.mesh.json, текстура — models/<id>.webp (готовит tools/cars.py).
 // Если файл не пришёл (нет сети, страница открыта с диска), игра рисует прежние машины из кода.
 import * as THREE from 'three';
 import MAN from '../../assets/models/manifest.json';
@@ -11,6 +11,8 @@ for (const m of Object.values(MODELS)) { if (m.car) TAXI_MODEL[m.car] = m.id; el
 const BASE = 'models/';
 const cache = new Map(), done = new Map();
 
+// двоичные данные сетки лежат в JSON строкой base64
+function unpack(j) { const s = atob(j.data), n = s.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = s.charCodeAt(i); return u.buffer; }
 // сетка: заголовок 40 байт, затем вершины (u16×3), координаты текстуры (u16×2), нормали (i8×3), индексы
 export function parseMesh(buf) {
   const dv = new DataView(buf);
@@ -82,7 +84,7 @@ export function loadModel(id) {
   if (!MODELS[id]) return Promise.resolve(null);
   if (!cache.has(id)) cache.set(id, (async () => {
     try {
-      const [buf, tex] = await Promise.all([fetch(BASE + id + '.bin').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.arrayBuffer(); }), loadTex(BASE + id + '.webp')]);
+      const [buf, tex] = await Promise.all([fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }).then(unpack), loadTex(BASE + id + '.webp')]);
       const m = { id, meta: MODELS[id], geo: parseMesh(buf), tex };
       m.mat = carMat(tex);
       done.set(id, m);
