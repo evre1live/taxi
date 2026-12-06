@@ -1,5 +1,5 @@
 {
- "about": "Записи ElevenLabs для игры: холст «Такси — звуки и музыка». Промпты — на холсте.",
+ "about": "Записи ElevenLabs для игры: холст «Такси — звуки и музыка». Промпты — на холсте. lufs — громкость звука в игре (чем ближе к нулю, тем громче); use — какие дубли брать; cut, hp, notch, flat, xfade, search — обработка петель (см. tools/audio.py).",
  "flow": "3XgWca8fLnklfO3q7d7P",
  "sfx": [
   {
@@ -10,7 +10,8 @@
    "gens": [
     "9TyKdd6a5aozYfI88iIr",
     "Uo54nPKSWbqL6t46Gt79"
-   ]
+   ],
+   "lufs": -25
   },
   {
    "name": "ui_deny",
@@ -20,7 +21,8 @@
    "gens": [
     "3YxLzgh1Q6y8HWtTx3vE",
     "95Wbs7OOoKCsYNhap7dp"
-   ]
+   ],
+   "lufs": -23
   },
   {
    "name": "offer",
@@ -30,7 +32,8 @@
    "gens": [
     "2cWHFEyXzqnG6h9DpBPN",
     "YbozPiBJYmN1aXc9wUm3"
-   ]
+   ],
+   "lufs": -18
   },
   {
    "name": "accept",
@@ -40,7 +43,8 @@
    "gens": [
     "uFHt79ikCwrDTuaFZVgx",
     "CZJpjEOpvKqGfM4Kpj1c"
-   ]
+   ],
+   "lufs": -21
   },
   {
    "name": "cash",
@@ -50,7 +54,8 @@
    "gens": [
     "BIoELHJKuAqCHGWwGOEA",
     "10RKa1KdIisLv7vB09AW"
-   ]
+   ],
+   "lufs": -18
   },
   {
    "name": "fanfare",
@@ -60,7 +65,8 @@
    "gens": [
     "vu87ZatxzL2KcvKjIYMg",
     "XTu2mEtpfq5PNPyH5EuX"
-   ]
+   ],
+   "lufs": -19
   },
   {
    "name": "upgrade",
@@ -70,7 +76,8 @@
    "gens": [
     "7Bh6mTZGNUMoO8uR6cRy",
     "SYDxhoasNourBiK0wu5b"
-   ]
+   ],
+   "lufs": -18
   },
   {
    "name": "door_open",
@@ -80,7 +87,8 @@
    "gens": [
     "EnHzli9w2r0Ra98KqBMo",
     "RzYyeB4PvcMspzvgapde"
-   ]
+   ],
+   "lufs": -22
   },
   {
    "name": "door_close",
@@ -90,7 +98,8 @@
    "gens": [
     "HzNnQdkQ3Q46WMb8ilsU",
     "VAO05ISRhOj13ZoTNMkl"
-   ]
+   ],
+   "lufs": -21
   },
   {
    "name": "trunk_open",
@@ -103,7 +112,8 @@
    ],
    "use": [
     2
-   ]
+   ],
+   "lufs": -22
   },
   {
    "name": "trunk_close",
@@ -113,7 +123,8 @@
    "gens": [
     "deQDgC9zhlSmYhY3PMKc",
     "6I1aQEeCKOc5fFNkMGu4"
-   ]
+   ],
+   "lufs": -21
   },
   {
    "name": "horn",
@@ -123,7 +134,8 @@
    "gens": [
     "wpZLFTEbpeuR5KuI2fp1",
     "RoNpNlHziOYA1S1lX59q"
-   ]
+   ],
+   "lufs": -14
   },
   {
    "name": "honk",
@@ -140,7 +152,8 @@
    "use": [
     3,
     4
-   ]
+   ],
+   "lufs": -17
   },
   {
    "name": "crash_light",
@@ -150,7 +163,8 @@
    "gens": [
     "gZ6x2sxj5mlCgv90tWuq",
     "CX0x5gHm5rSBC6ikuMby"
-   ]
+   ],
+   "lufs": -17
   },
   {
    "name": "crash_heavy",
@@ -160,7 +174,8 @@
    "gens": [
     "ao7pufyD8ojcknR2HktU",
     "LlZFvO0J2lCEDe1WO1A6"
-   ]
+   ],
+   "lufs": -13
   },
   {
    "name": "curb",
@@ -173,7 +188,8 @@
    ],
    "use": [
     1
-   ]
+   ],
+   "lufs": -20
   },
   {
    "name": "hey_man",
@@ -183,7 +199,8 @@
    "gens": [
     "YgitKB7XB0IIAmlkZQr8",
     "SKuverF0EFc85cktgBd3"
-   ]
+   ],
+   "lufs": -17
   },
   {
    "name": "hey_woman",
@@ -193,7 +210,8 @@
    "gens": [
     "LGuhiTRqf8FUHT7S1Q5M",
     "eAuAcF6exRQVXQHIsG2O"
-   ]
+   ],
+   "lufs": -17
   },
   {
    "name": "splash",
@@ -203,7 +221,8 @@
    "gens": [
     "5bAm2aRaukV0Hvth5r6U",
     "nT4WCR3TDf9kpTbMjoNW"
-   ]
+   ],
+   "lufs": -16
   },
   {
    "name": "engine_start",
@@ -215,7 +234,8 @@
     "QMWL2MSxHEcjWRSTQPaK"
    ],
    "tail": 0.15,
-   "fade": 0.25
+   "fade": 0.25,
+   "lufs": -20
   }
  ],
  "loops": [
@@ -228,7 +248,10 @@
     "dClEG6fo2LY19DDbRrdi"
    ],
    "ch": 1,
-   "rms": -20
+   "lufs": -22,
+   "xfade": 0.06,
+   "search": 0.4,
+   "match": 0.15
   },
   {
    "name": "engine_run",
@@ -239,7 +262,10 @@
     "pENO92WBN3hOfDuOuu7F"
    ],
    "ch": 1,
-   "rms": -18
+   "lufs": -20,
+   "xfade": 0.06,
+   "search": 0.4,
+   "match": 0.15
   },
   {
    "name": "skid",
@@ -250,7 +276,17 @@
     "S8FHOyCo9k26cIYxixI5"
    ],
    "ch": 1,
-   "rms": -18
+   "lufs": -20,
+   "cut": [
+    1.45,
+    3.95
+   ],
+   "flat": 0.85,
+   "xfade": 0.2,
+   "search": 0.25,
+   "head": 0.0,
+   "tail": 0.0,
+   "match": 0.2
   },
   {
    "name": "amb_day",
@@ -261,7 +297,11 @@
     "wf0CmqJgbRP22pZMR1gX"
    ],
    "ch": 2,
-   "rms": -24
+   "lufs": -26,
+   "xfade": 1.0,
+   "notch": [
+    117.2
+   ]
   },
   {
    "name": "amb_night",
@@ -272,7 +312,12 @@
     "pw5rgUC19PyA8tkgOjIV"
    ],
    "ch": 2,
-   "rms": -24
+   "lufs": -26,
+   "xfade": 1.0,
+   "notch": [
+    117.2
+   ],
+   "flat": 0.4
   },
   {
    "name": "sea",
@@ -283,7 +328,10 @@
     "Tc4JnTrjSTVG0Az7mMEg"
    ],
    "ch": 2,
-   "rms": -24
+   "lufs": -26,
+   "xfade": 1.0,
+   "hp": 150,
+   "ceil": -9
   },
   {
    "name": "garage",
@@ -294,7 +342,8 @@
     "unDti9eNusnyPNK8bBD9"
    ],
    "ch": 2,
-   "rms": -26
+   "lufs": -28,
+   "xfade": 0.8
   }
  ],
  "music": [
@@ -305,7 +354,8 @@
    "takes": 1,
    "gens": [
     "I5cHe7Ull6Ix0pxDxCr8"
-   ]
+   ],
+   "lufs": -15
   },
   {
    "name": "radio_day_2",
@@ -314,7 +364,9 @@
    "takes": 1,
    "gens": [
     "pFwy4PsmsX71LUTE35uJ"
-   ]
+   ],
+   "lufs": -15,
+   "end": 78.0
   },
   {
    "name": "radio_night",
@@ -323,7 +375,9 @@
    "takes": 1,
    "gens": [
     "Tb12uCnZsa5kDfHgcOAm"
-   ]
+   ],
+   "lufs": -15,
+   "end": 78.6
   },
   {
    "name": "menu",
@@ -332,7 +386,9 @@
    "takes": 1,
    "gens": [
     "o3kbQLRVkr55D6bLvo7h"
-   ]
+   ],
+   "lufs": -15,
+   "end": 47.6
   }
  ],
  "spent": {

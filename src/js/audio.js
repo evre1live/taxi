@@ -1,10 +1,10 @@
 // Звук: записи из ElevenLabs — короткие звуки одной дорожкой, петли мотора, шин и города, музыка «по радио».
+// Громкость каждой записи выровнена при сборке (tools/audio.py) и лежит в манифесте; здесь — только сведение между собой.
 // Пока записи грузятся или если браузер их не прочёл, звучит прежний синтез: мотор, сигналы, касса и музыка из кода.
 import MAN from '../../assets/audio/manifest.json';
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 const BASE = 'audio/';
-// громкость записей относительно друг друга
-const VOL = { ui_click: 0.45, ui_deny: 0.5, offer: 0.7, accept: 0.6, cash: 0.7, fanfare: 0.55, upgrade: 0.7, door_open: 0.7, door_close: 0.8, trunk_open: 0.7, trunk_close: 0.8, horn: 0.8, honk: 0.6, crash_light: 0.8, crash_heavy: 0.9, curb: 0.7, hey_man: 0.6, hey_woman: 0.6, splash: 0.9, engine_start: 0.6 };
+const MUS = 1.1; // громкость музыки при ползунке на 100 %
 const FIRST = ['engine_idle', 'engine_run', 'skid', 'amb_day']; // эти петли нужны сразу, остальные догружаются
 
 export class Sound {
@@ -29,7 +29,7 @@ export class Sound {
       if (k === 'sfx') { // щелчок-метка в начале дорожки показывает, на сколько раскодировщик сдвинул звук
         const d = ab.getChannelData(0), n = Math.min(d.length, Math.floor(ab.sampleRate * 0.3)); let mi = 0, mv = 0; for (let i = 0; i < n; i++) { const v = Math.abs(d[i]); if (v > mv) { mv = v; mi = i; } }
         this.shift = mv > 0.08 ? mi / ab.sampleRate - MAN.sync : 0; this.syncPeak = mv; this.bank = ab;
-        if (this.wantStart != null && c.currentTime - this.wantStart < 2.5) this.one('engine_start'); this.wantStart = null; // «Играть» нажали раньше, чем звук раскодировался
+        if (this.wantStart != null && c.currentTime - this.wantStart < 2.5 && this.one('engine_start')) this.engOn = c.currentTime + 0.5; this.wantStart = null; // «Играть» нажали раньше, чем звук раскодировался
       } else this.startLoop(k, ab);
     }).catch(e => console.warn('Звук ' + k + ' не раскодирован — играет синтез.', e && e.message));
   }
@@ -40,51 +40,67 @@ export class Sound {
   // одна запись из дорожки коротких звуков; false — записи нет, нужен синтез
   one(name, vol = 1, rate = 1, pan = 0) {
     const v = this.bank && MAN.sfx[name]; if (!v) return false;
-    const c = this.ctx, [o, d] = v[(Math.random() * v.length) | 0], s = c.createBufferSource(), g = c.createGain(); s.buffer = this.bank; s.playbackRate.value = rate; g.gain.value = (VOL[name] || 0.7) * vol; s.connect(g);
+    const c = this.ctx, [o, d, lv = 0.5] = v[(Math.random() * v.length) | 0], s = c.createBufferSource(), g = c.createGain(); s.buffer = this.bank; s.playbackRate.value = rate; g.gain.value = lv * vol; s.connect(g);
     if (pan && c.createStereoPanner) { const sp = c.createStereoPanner(); sp.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(sp); sp.connect(this.sfx); } else g.connect(this.sfx); // звук со стороны — в своё ухо
     s.start(0, Math.max(0, o + this.shift), d);
     return true;
   }
   // фон: город днём и ночью, море рядом, гараж. night 0…1, sea 0…1, place: 'city' | 'garage' | 'shop'
   ambient(night, sea, place) {
-    this.nightK = night; const c = this.ctx; if (!c || c.currentTime < this.ambNext) return; this.ambNext = c.currentTime + 0.2;
+    if (place === 'city') this.nightK = night; const c = this.ctx; if (!c || c.currentTime < this.ambNext) return; this.ambNext = c.currentTime + 0.2;
     const t = c.currentTime, L = this.L, city = place === 'city' ? 1 : 0, set = (k, v) => { if (L[k]) L[k].g.gain.setTargetAtTime(v, t, 0.5); };
-    set('amb_day', city * (1 - night) * 0.3); set('amb_night', city * night * 0.32); set('sea', city * sea * 0.4); set('garage', place === 'garage' ? 0.4 : 0);
+    set('amb_day', city * (1 - night) * 0.8); set('amb_night', city * night * 0.8); set('sea', city * sea); set('garage', place === 'garage' ? 1 : 0);
     if (this.ag) this.ag.gain.setTargetAtTime(L.amb_day || L.sea ? 0 : 0.02, t, 0.5); // синтезированное море — только пока нет записей
   }
   // музыка: в меню, салоне и гараже — своя тема, за рулём — «радио»: дневные темы по очереди, ночью — ночная.
   // Записи играет обычный плеер браузера (файл не держим в памяти целиком), а громкость ведёт общий микшер.
   setScene(scene) {
-    this.wantScene = scene; if (!this.ctx || !this.recMusic || scene === this.scene) return; this.scene = scene;
+    this.wantScene = scene; if (!this.ctx || !this.recMusic || scene === this.scene) return;
+    // вышли из машины в салон или гараж — радио запоминает, где остановилось, и потом продолжит с того же места
+    if (this.scene === 'drive' && this.mel && this.track && this.track !== 'menu') this.radioAt = { name: this.track, t: this.mel.currentTime };
+    this.scene = scene;
     if (!this.mel) {
       const c = this.ctx, a = this.mel = new Audio(); a.preload = 'auto';
       this.mfade = c.createGain(); this.mfade.gain.value = 0; this.mfade.connect(this.mus);
-      try { c.createMediaElementSource(a).connect(this.mfade); } catch (e) { this.recMusic = false; return; }
+      try {
+        const src = c.createMediaElementSource(a); src.connect(this.mfade);
+        // сторож тишины: в чужом окне браузер может молча заглушить плеер — тогда пробуем запасной путь
+        this.mprobe = c.createAnalyser(); this.mprobe.fftSize = 256; src.connect(this.mprobe); this.mbuf = this.mprobe.getFloatTimeDomainData ? new Float32Array(256) : null;
+      } catch (e) { this.recMusic = false; return; }
       a.addEventListener('ended', () => this.nextTrack());
       a.addEventListener('timeupdate', () => this.musicTime());
-      a.addEventListener('loadedmetadata', () => { const m = this.tm; if (m && m.start > 0.3 && a.currentTime < m.start) { try { a.currentTime = m.start; } catch (e) { /* начнём с нуля */ } } });
+      a.addEventListener('loadedmetadata', () => { const m = this.tm, t0 = m ? Math.max(this.seekTo || 0, m.start > 0.3 ? m.start : 0) : 0; if (t0 > 0 && a.currentTime < t0) { try { a.currentTime = t0; } catch (e) { /* начнём с нуля */ } } });
       a.addEventListener('error', () => this.musicError());
       this.nextTrack(); return;
     }
-    this.fadeTo(0, 0.12); clearTimeout(this.sw); this.sw = setTimeout(() => this.nextTrack(), 450);
+    this.fadeTo(0, 0.12); clearTimeout(this.sw); this.sw = setTimeout(() => this.nextTrack(true), 450);
   }
   fadeTo(v, tau) { const g = this.mfade.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, tau); }
-  nextTrack() {
+  nextTrack(back) {
     const a = this.mel; if (!a || !this.recMusic) return; clearTimeout(this.sw);
-    let name = 'menu';
-    if (this.scene === 'drive') name = this.nightK > 0.5 && MAN.music.radio_night ? 'radio_night' : (this.dayFlip++ % 2 && MAN.music.radio_day_2 ? 'radio_day_2' : 'radio_day_1');
+    let name = 'menu'; this.seekTo = 0;
+    if (this.scene === 'drive') {
+      const r = back && this.radioAt, rm = r && MAN.music[r.name];
+      if (rm && r.t > 1 && r.t < rm.end - 6) { name = r.name; this.seekTo = r.t; } // вернулись за руль — та же тема с того же места
+      else name = this.nightK > 0.5 && MAN.music.radio_night ? 'radio_night' : (this.dayFlip++ % 2 && MAN.music.radio_day_2 ? 'radio_day_2' : 'radio_day_1');
+    }
     const m = MAN.music[name] || MAN.music.menu; if (!m) { this.recMusic = false; return; }
     this.track = name; this.tm = m; this.viaBlob = false; this.setSrc(BASE + m.file);
   }
   setSrc(url) {
-    const a = this.mel, g = this.mfade.gain, t = this.ctx.currentTime; this.ending = false;
+    const a = this.mel, g = this.mfade.gain, t = this.ctx.currentTime; this.ending = false; this.heard = false; this.mute0 = 0;
     a.src = url; g.cancelScheduledValues(t); g.setValueAtTime(0.0001, t); g.setTargetAtTime(this.tm.gain || 1, t, 0.25);
     this.playMusic();
   }
   playMusic() { const a = this.mel; if (!a || !this.recMusic || !this.musicOn || this.muted || document.hidden) return; const p = a.play(); if (p && p.catch) p.catch(() => {}); }
   // за секунду с небольшим до конца записи — плавный уход и следующая тема
   musicTime() {
-    const a = this.mel, m = this.tm; if (!m || this.ending || !(m.end > 2) || a.currentTime < m.end - 1.3) return;
+    const a = this.mel, m = this.tm; if (!m) return;
+    if (!this.heard && this.mbuf && !a.paused && a.currentTime > Math.max(m.start, this.seekTo || 0) + 1 && this.ctx.state === 'running') { // запись идёт — а звук есть?
+      this.mprobe.getFloatTimeDomainData(this.mbuf); let any = false; for (let i = 0; i < 256; i++) if (Math.abs(this.mbuf[i]) > 1e-6) { any = true; break; }
+      if (any) this.heard = true; else if (++this.mute0 > 14) { this.mute0 = 0; this.musicError(); return; }
+    }
+    if (this.ending || !(m.end > 2) || a.currentTime < m.end - 1.3) return;
     this.ending = true; this.fadeTo(0, 0.35); clearTimeout(this.sw); this.sw = setTimeout(() => this.nextTrack(), 1300);
   }
   // плеер не взял файл напрямую (так бывает, если сервер не отдаёт его по частям) — качаем целиком и играем из памяти
@@ -98,7 +114,7 @@ export class Sound {
       this.blobUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' })); this.setSrc(this.blobUrl);
     }).catch(() => { if (this.tm === tok) this.musicOff(); });
   }
-  musicOff() { if (this.recMusic) { this.recMusic = false; console.warn('Музыка не загрузилась — играет музыка из кода.'); } }
+  musicOff() { if (this.recMusic) { this.recMusic = false; if (this.mel) this.mel.pause(); console.warn('Музыка не загрузилась — играет музыка из кода.'); } }
   // вкладку свернули — тишина; вернулись или нажали что-нибудь — звук продолжается
   watch() {
     document.addEventListener('visibilitychange', () => {
@@ -117,12 +133,16 @@ export class Sound {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try {
       const c = this.ctx = new AC();
-      this.master = c.createDynamicsCompressor(); this.master.threshold.value = -14; this.master.ratio.value = 4; this.master.connect(c.destination);
+      this.master = c.createDynamicsCompressor(); this.master.threshold.value = -14; this.master.ratio.value = 4;
+      // ограничитель на самом выходе: несколько громких звуков разом не должны хрипеть
+      this.lim = c.createDynamicsCompressor(); this.lim.threshold.value = -4; this.lim.knee.value = 0; this.lim.ratio.value = 20; this.lim.attack.value = 0.001; this.lim.release.value = 0.12;
+      this.master.connect(this.lim); this.lim.connect(c.destination);
       this.sfx = c.createGain(); this.sfx.gain.value = this.sv; this.sfx.connect(this.master);
-      this.mus = c.createGain(); this.mus.gain.value = this.mv * 0.6; this.mus.connect(this.master);
+      this.mus = c.createGain(); this.mus.gain.value = this.mv * MUS; this.mus.connect(this.master);
+      this.syn = c.createGain(); this.syn.gain.value = 0.55; this.syn.connect(this.mus); // музыка из кода (запас) звучит тише записанной
       // эхо для музыки
       this.delay = c.createDelay(1.5); this.delay.delayTime.value = 0.45; this.fb = c.createGain(); this.fb.gain.value = 0.33; const dl = c.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 2600;
-      this.delay.connect(dl); dl.connect(this.fb); this.fb.connect(this.delay); const dw = c.createGain(); dw.gain.value = 0.3; dl.connect(dw); dw.connect(this.mus);
+      this.delay.connect(dl); dl.connect(this.fb); this.fb.connect(this.delay); const dw = c.createGain(); dw.gain.value = 0.3; dl.connect(dw); dw.connect(this.syn);
       // шум
       const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noiseBuf = nb;
       // мотор
@@ -142,7 +162,7 @@ export class Sound {
       this.setScene(this.wantScene); this.watch();
     } catch (e) { this.ctx = null; }
   }
-  setVol(m, s) { this.mv = m; this.sv = s; if (!this.ctx) return; this.sfx.gain.setTargetAtTime(this.muted ? 0 : s, this.ctx.currentTime, 0.05); this.mus.gain.setTargetAtTime(this.muted || !this.musicOn ? 0 : m * 0.6, this.ctx.currentTime, 0.05); }
+  setVol(m, s) { this.mv = m; this.sv = s; if (!this.ctx) return; this.sfx.gain.setTargetAtTime(this.muted ? 0 : s, this.ctx.currentTime, 0.05); this.mus.gain.setTargetAtTime(this.muted || !this.musicOn ? 0 : m * MUS, this.ctx.currentTime, 0.05); }
   toggleMusic() {
     this.musicOn = !this.musicOn; this.setVol(this.mv, this.sv);
     if (this.mel && this.recMusic) { if (this.musicOn) this.playMusic(); else this.mel.pause(); }
@@ -160,12 +180,14 @@ export class Sound {
     if (!on) { this.eg.gain.setTargetAtTime(0, t, 0.1); this.sg.gain.setTargetAtTime(0, t, 0.1); for (const x of [run, idle, sk]) if (x) x.g.gain.setTargetAtTime(0, t, 0.1); return; }
     const s = Math.min(0.999, Math.max(0, sf)), gear = Math.floor(s * 4), g = s * 4 - gear, rpm = gear === 0 ? 0.18 + 0.82 * g : 0.42 + 0.58 * g;
     const skv = Math.max(0, Math.min(1, (skid - 2.4) / 5));
-    if (sk) { sk.g.gain.setTargetAtTime(skv * 0.4, t, 0.05); this.sg.gain.setTargetAtTime(0, t, 0.05); } else this.sg.gain.setTargetAtTime(skv * 0.13, t, 0.05);
+    if (sk) { sk.g.gain.setTargetAtTime(skv * 0.9, t, 0.05); this.sg.gain.setTargetAtTime(0, t, 0.05); } else this.sg.gain.setTargetAtTime(skv * 0.13, t, 0.05);
     if (run) { // записанный мотор: холостые плавно сменяются ходом, высота — по оборотам
       const mix = Math.min(1, s * 6 + Math.max(0, thr) * 0.6);
-      run.s.playbackRate.setTargetAtTime(0.7 + rpm * 0.85 + gear * 0.05, t, 0.07);
-      run.g.gain.setTargetAtTime(mix * (0.14 + Math.max(0, thr) * 0.14 + s * 0.05), t, 0.08);
-      if (idle) { idle.g.gain.setTargetAtTime((1 - mix) * 0.22, t, 0.1); idle.s.playbackRate.setTargetAtTime(1 + mix * 0.3, t, 0.1); } // трогаемся — холостые чуть подхватывают обороты
+      // запись «на ходу» сделана примерно на 3900 об/мин; скорость проигрывания 0,65…1,33 — это около 2500…5200 об/мин
+      run.s.playbackRate.setTargetAtTime(0.52 + rpm * 0.72 + gear * 0.03, t, 0.07);
+      const live = this.engOn ? Math.max(0, Math.min(1, (t - this.engOn) / 0.6)) : 1; // после запуска мотор «схватывает» не сразу
+      run.g.gain.setTargetAtTime(live * mix * (0.44 + Math.max(0, thr) * 0.52 + s * 0.16), t, 0.08); // под газом мотор громче, накатом — тише
+      if (idle) { idle.g.gain.setTargetAtTime(live * (1 - mix) * 0.56, t, 0.1); idle.s.playbackRate.setTargetAtTime(1 + mix * 0.3, t, 0.1); } // трогаемся — холостые чуть подхватывают обороты
       this.eg.gain.setTargetAtTime(0, t, 0.05); return;
     }
     const f = 44 + rpm * 78 + gear * 5;
@@ -191,7 +213,7 @@ export class Sound {
       case 'honk': if (R('honk', Math.min(1, 0.25 + k), 0.9 + Math.random() * 0.25, pan)) return; break;
       case 'eh': if (R(Math.random() < 0.5 ? 'hey_man' : 'hey_woman', 1, jit(0.1), pan)) return; break;
       case 'splash': if (R('splash')) return; this.noise(t, 0.5, 0.3, 'lowpass', 900); return;
-      case 'engine_start': if (!R('engine_start') && !this.bank && this.raw.sfx) this.wantStart = c.currentTime; return;
+      case 'engine_start': if (R('engine_start')) this.engOn = c.currentTime + 0.5; else if (!this.bank && this.raw.sfx) this.wantStart = c.currentTime; return; // пока крутит стартер, гул мотора выжидает
     }
     switch (name) {
       case 'click': this.tone('sine', 900, 620, t, 0.05, 0.12); break;
@@ -218,7 +240,7 @@ export class Sound {
   seq(st, t, S) {
     const CH = [[41, [65, 69, 72, 76]], [43, [67, 71, 74, 79]], [40, [64, 67, 71, 74]], [45, [64, 69, 72, 76]]]; // Fmaj7 G Em7 Am7
     const bar = Math.floor(st / 16), s = st % 16, ch = CH[Math.floor(bar / 2) % 4], sect = Math.floor(bar / 8) % 4;
-    const M = this.mus, drums = bar >= 4 && !(sect === 3 && bar % 8 >= 6), full = bar >= 8;
+    const M = this.syn, drums = bar >= 4 && !(sect === 3 && bar % 8 >= 6), full = bar >= 8;
     // пэд
     if (s === 0 && bar % 2 === 0) for (const n of ch[1].slice(0, 3)) for (const det of [-6, 7]) { const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = mtof(n - 12); o.detune.value = det; f.type = 'lowpass'; f.frequency.value = 900; const L = S * 32; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.028, t + 0.5); g.gain.setValueAtTime(0.028, t + L - 0.6); g.gain.linearRampToValueAtTime(0.0001, t + L); o.connect(f); f.connect(g); g.connect(M); o.start(t); o.stop(t + L + 0.05); }
     // бас восьмыми

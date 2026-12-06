@@ -3,14 +3,16 @@
 
     python3 tools/audio.py split     склейки из art/audio/in разрезать на записи (art/audio/raw) и сверить md5
     python3 tools/audio.py stats     длина, пик и средняя громкость каждой записи
-    python3 tools/audio.py build     собрать assets/audio: sfx.mp3, loop-*.mp3, music-*.mp3 и manifest.json
+    python3 tools/audio.py build     собрать assets/audio: sfx.mp3, loop-*.mp3, music-*.mp3 и manifest.json (с -v — громкость каждой записи)
+    python3 tools/audio.py check     проверить собранное: разметку дорожки, тишину между звуками, швы петель
     python3 tools/audio.py fake      записи-заглушки для проверок (тон и шум вместо настоящих звуков)
 
 Список звуков, номера записей на холсте ElevenLabs и настройки обработки — art/audio/sounds.json.
-Нужны numpy и ffmpeg с libmp3lame.
+Нужны numpy, scipy и ffmpeg с libmp3lame.
 """
 import hashlib, json, os, shutil, subprocess, sys
 import numpy as np
+from scipy import signal
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 A = os.path.join(ROOT, 'art', 'audio')
@@ -31,6 +33,59 @@ def encode(x, path, kbps, extra=()):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', str(ch), '-ar', str(SR), '-i', '-', *extra, '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-ac', str(ch), path],
                    input=np.clip(x, -1, 1).astype(np.float32).tobytes(), check=True)
     return os.path.getsize(path)
+
+
+def kweight(x):
+    """Взвешивание K (ITU-R BS.1770): подъём верхов и срез самого низа — так громкость ближе к слышимой."""
+    out = x.astype(np.float64)
+    for kind, fc, q, g in (('shelf', 1681.9744509555319, 0.7071752369554193, 3.99984385397), ('hp', 38.13547087613982, 0.5003270373253953, 0.0)):
+        a_ = 10 ** (g / 40); w0 = 2 * np.pi * fc / SR; al = np.sin(w0) / (2 * q); c = np.cos(w0)
+        if kind == 'shelf':
+            b = [a_ * ((a_ + 1) + (a_ - 1) * c + 2 * np.sqrt(a_) * al), -2 * a_ * ((a_ - 1) + (a_ + 1) * c), a_ * ((a_ + 1) + (a_ - 1) * c - 2 * np.sqrt(a_) * al)]
+            a = [(a_ + 1) - (a_ - 1) * c + 2 * np.sqrt(a_) * al, 2 * ((a_ - 1) - (a_ + 1) * c), (a_ + 1) - (a_ - 1) * c - 2 * np.sqrt(a_) * al]
+        else:
+            b = [(1 + c) / 2, -(1 + c), (1 + c) / 2]; a = [1 + al, -2 * c, 1 - al]
+        out = signal.lfilter(np.array(b) / a[0], np.array(a) / a[0], out, axis=0)
+    return out
+
+
+def two(x): return x if x.shape[1] == 2 else np.repeat(x, 2, axis=1)  # моно звучит из обоих динамиков
+
+
+def loud(x, min_sec=0.0):
+    """Громкость записи целиком, LUFS. Короткий звук считается так, будто длится не меньше min_sec: ухо копит громкость около четверти секунды."""
+    k = kweight(two(x))
+    return -0.691 + 10 * np.log10(max((k ** 2).sum() / max(len(k), int(min_sec * SR)), 1e-12))
+
+
+def loud_gated(x):
+    """Громкость музыки по BS.1770: тихие места (вступление, пауза, затухание) в счёт не идут."""
+    k = kweight(two(x)); w = int(0.4 * SR); h = w // 4
+    c = np.cumsum(np.concatenate([[0.0], (k ** 2).sum(1)]))
+    ms = (c[w::h] - c[:-w:h]) / w
+    lk = -0.691 + 10 * np.log10(np.maximum(ms, 1e-12))
+    keep = lk > -70
+    rel = -0.691 + 10 * np.log10(ms[keep].mean()) - 10
+    keep &= lk > rel
+    return -0.691 + 10 * np.log10(ms[keep].mean())
+
+
+def seam(x, xf, search=0.0, match=0.0, head=0.25, tail=0.1):
+    """Петля без щелчка и без провала громкости: конец плавно переходит в то, что звучало перед началом.
+    Края записи (там бывает короткий наплыв и уход звука) в петлю не берутся. Для ровного гула (мотор) место склейки
+    ищется там, где волны совпадают на отрезке match; закон перехода держит мощность при любой схожести концов."""
+    n = len(x) - int(tail * SR); m = x.mean(1).astype(np.float64)
+    a = max(xf, int(head * SR)); mt = min(a, max(xf, int(match * SR))); ref = m[a - mt: a]
+    if search > 0:
+        lo = n - int(search * SR); seg = m[lo - mt: n]
+        num = np.correlate(seg, ref, 'valid'); c2 = np.cumsum(np.concatenate([[0.0], seg ** 2])); en = c2[mt:] - c2[:-mt]
+        cc = num / np.sqrt(np.maximum(en * (ref ** 2).sum(), 1e-20)); k = int(np.argmax(cc)); b = lo + k
+    else: b = n
+    p, q = m[b - xf: b], m[a - xf: a]
+    c = min(1.0, max(0.0, float((p * q).sum() / np.sqrt(max((p ** 2).sum() * (q ** 2).sum(), 1e-20)))))
+    y = x[a: b].copy(); th = np.linspace(0, np.pi / 2, xf)[:, None]; go, gi = np.cos(th), np.sin(th)
+    y[-xf:] = (x[b - xf: b] * go + x[a - xf: a] * gi) / np.sqrt(1 + 2 * c * go * gi)
+    return y, c
 
 
 def raw_dir(): return os.path.join(A, 'raw-fake' if '--fake' in sys.argv else 'raw')
@@ -104,7 +159,7 @@ def build():
     track = [np.zeros((int(0.3 * SR), 1), np.float32)]
     n0 = int(man['sync'] * SR); mk = np.arange(-22, 23)
     track[0][n0 - 22: n0 + 23, 0] = 0.9 * np.cos(2 * np.pi * 4000 * mk / SR) * np.hanning(45)  # метка: 1 мс тона, пик ровно в отметке
-    pos = len(track[0])
+    pos = len(track[0]); rows = []; GMAX = 1.0  # громче полного размаха короткие звуки не играем: пик записи в дорожке — −1 дБ
     for s in cfg['sfx']:
         files = takes(s['name'])
         use = s.get('use')
@@ -119,52 +174,107 @@ def build():
             a = max(0, a - int(0.004 * SR)); b = min(len(x), b + int(s.get('tail', 0.05) * SR))
             if s.get('maxDur'): b = min(b, a + int(s['maxDur'] * SR))
             x = fade(x[a:b], int(0.002 * SR), int(s.get('fade', 0.03) * SR))
-            x *= amp(s.get('peak', -2.0)) / max(np.abs(x).max(), 1e-6)
+            x *= amp(-1.0) / max(np.abs(x).max(), 1e-6)  # в дорожке — в полный размах: так меньше шума сжатия
+            # громкость при проигрывании: до заданной для этого звука, но не громче, чем позволяет запас по пикам
+            lk = loud(x, 0.25); want = s.get('lufs', -22.0); drive = 1.0
+            if lk + db(GMAX) < want - 0.4:
+                # удар или всплеск с острым пиком: до нужной громкости не хватает запаса — пик мягко скругляется (как в студийном «клиппере»)
+                lo_, hi_ = 1.0, 8.0
+                for _ in range(18):
+                    drive = (lo_ + hi_) / 2; y = np.tanh(x * drive); y *= amp(-1.0) / np.abs(y).max()
+                    if loud(y, 0.25) + db(GMAX) < want: lo_ = drive
+                    else: hi_ = drive
+                x = y.astype(np.float32); lk = loud(x, 0.25)
+            g = min(amp(want - lk), GMAX)
             track.append(x); track.append(np.zeros((gap, 1), np.float32))
-            var.append([round(pos / SR, 4), round(len(x) / SR, 4)]); pos += len(x) + gap
+            var.append([round(pos / SR, 4), round(len(x) / SR, 4), round(float(g), 3)]); pos += len(x) + gap
+            rows.append(f"    {f:20s} {len(x) / SR:4.2f} с  в дорожке {lk:6.1f} LUFS → усиление {g:4.2f} → {lk + db(g):6.1f} (цель {want:.0f})" + (f'  пик скруглён ×{drive:.1f}' if drive > 1 else '') + ('  упёрлось в запас по пикам' if lk + db(g) < want - 0.5 else ''))
         if var: man['sfx'][s['name']] = var
         else: print(f"  {s['name']}: нет записей")
     tr = np.concatenate(track)
     n = encode(tr, os.path.join(OUT, 'sfx.mp3'), 128)
     print(f"  sfx.mp3: {len(man['sfx'])} звуков, {sum(len(v) for v in man['sfx'].values())} записей, {len(tr) / SR:.1f} с, {n // 1024} КБ")
-    # ---- петли: шов с перекрёстным затуханием, по краям запас из другого конца петли
+    if '-v' in sys.argv: print('\n'.join(rows))
+    # ---- петли: нужный отрезок записи, чистка, шов без щелчка, по краям запас из другого конца петли
     pad = int(0.25 * SR)
     for s in cfg['loops']:
         files = takes(s['name'])
         if not files: print(f"  {s['name']}: нет записи"); continue
         ch = s.get('ch', 2)
-        x = decode(os.path.join(raw_dir(), files[(s.get('use') or [1])[0] - 1]), ch)
+        x = decode(os.path.join(raw_dir(), files[(s.get('use') or [1])[0] - 1]), ch).astype(np.float64)
         nom = int(round(s['sec'] * SR))
         if len(x) > nom: x = x[:nom]
-        jump = float(np.abs(x[0] - x[-1]).max() / max(np.abs(np.diff(x, axis=0)).mean(), 1e-9))
+        if s.get('cut'): x = x[int(s['cut'][0] * SR): int(s['cut'][1] * SR)]           # только ровная часть записи
+        if s.get('hp'): x = signal.sosfiltfilt(signal.butter(6, s['hp'], 'high', fs=SR, output='sos'), x, axis=0)   # срез низа
+        for f0 in s.get('notch', []):                                                    # узкая вырезка постороннего гула
+            b_, a_ = signal.iirnotch(f0, 12, fs=SR); x = signal.filtfilt(b_, a_, x, axis=0)
+        if s.get('flat'):                                                                # выровнять громкость по ходу записи
+            w = int(0.05 * SR); m = x.mean(1); e = np.sqrt(np.convolve(m ** 2, np.ones(w) / w, 'same')); k = int(0.3 * SR)
+            e = np.convolve(np.pad(e, k, mode='reflect'), np.hanning(2 * k + 1) / np.hanning(2 * k + 1).sum(), 'same')[k:-k]
+            x *= (np.clip(np.median(e) / np.maximum(e, 1e-6), 0.4, 3.0) ** s['flat'])[:, None]
         xf = int(s.get('xfade', 0.04) * SR)
-        y = x[xf:].copy(); t = np.linspace(0, np.pi / 2, xf)[:, None]
-        y[-xf:] = y[-xf:] * np.cos(t) + x[:xf] * np.sin(t)
-        y *= amp(s.get('rms', -22.0)) / max(np.sqrt((y ** 2).mean()), 1e-6)
+        y, corr = seam(x, xf, s.get('search', 0.0), s.get('match', 0.0), s.get('head', 0.25), s.get('tail', 0.1))
+        y *= amp(s.get('lufs', -24.0) - loud(y))
+        if s.get('ceil') is not None:                                                    # редкие острые всплески мягко прижать
+            cl = amp(s['ceil']); y = cl * np.tanh(y / cl); y *= amp(s.get('lufs', -24.0) - loud(y))
         pk = np.abs(y).max()
-        if pk > 0.95: y *= 0.95 / pk
+        if pk > 0.9: y *= 0.9 / pk
         z = np.concatenate([y[-pad:], y, y[:pad]])
         n = encode(z, os.path.join(OUT, f"loop-{s['name']}.mp3"), s.get('kbps', 128 if ch == 2 else 96))
         man['loops'][s['name']] = {'file': f"loop-{s['name']}.mp3", 'start': round(pad / SR, 4), 'end': round((pad + len(y)) / SR, 4)}
-        print(f"  loop-{s['name']}.mp3: {len(y) / SR:.2f} с, шов до склейки {jump:.1f}, пик {db(np.abs(y).max()):.1f} дБ, {n // 1024} КБ")
+        print(f"  loop-{s['name']}.mp3: {len(y) / SR:.2f} с, схожесть концов на шве {corr:.2f}, громкость {loud(y):.1f} LUFS, пик {db(np.abs(y).max()):.1f} дБ, {n // 1024} КБ")
     # ---- музыка: запись кладётся как есть, без второго сжатия; игра сама пропускает тишину в начале,
-    #      выравнивает громкость (gain) и плавно уводит звук перед концом (end)
+    #      выравнивает громкость тем между собой (gain) и плавно уводит звук перед концом (end)
     for s in cfg['music']:
         files = takes(s['name'])
         if not files: print(f"  {s['name']}: нет записи"); continue
         src = os.path.join(raw_dir(), files[(s.get('use') or [1])[0] - 1])
         x = decode(src, 2); m = x.mean(1)
         a, b = active(m, -50)
-        if s.get('end'): b = min(b, int(s['end'] * SR))
-        rms = db(np.sqrt((x[a:b] ** 2).mean()))
-        gain = float(np.clip(amp(s.get('rms', -17.0) - rms), 0.4, 2.0))
+        end = min(len(x), b + int(0.25 * SR)) / SR
+        if s.get('end'): end = min(end, s['end'])
+        lk = loud_gated(x[a: int(end * SR)])
+        gain = float(np.clip(amp(s.get('lufs', -15.0) - lk), 0.3, 1.0))
         f = f"music-{s['name']}.mp3"
         shutil.copyfile(src, os.path.join(OUT, f)); n = os.path.getsize(os.path.join(OUT, f))
-        man['music'][s['name']] = {'file': f, 'dur': round(len(x) / SR, 2), 'start': round(max(0, a / SR - 0.02), 2), 'end': round(min(len(x), b + int(0.25 * SR)) / SR, 2), 'gain': round(gain, 3)}
-        print(f"  {f}: {len(x) / SR:.1f} с, звучит {a / SR:.2f}–{b / SR:.2f}, средн. {rms:.1f} дБ → усиление {gain:.2f}, {n // 1024} КБ")
+        man['music'][s['name']] = {'file': f, 'dur': round(len(x) / SR, 2), 'start': round(max(0, a / SR - 0.02), 2), 'end': round(end, 2), 'gain': round(gain, 3)}
+        print(f"  {f}: {len(x) / SR:.1f} с, играет {a / SR:.2f}–{end:.2f}, громкость {lk:.1f} LUFS → усиление {gain:.2f} → {lk + db(gain):.1f}, {n // 1024} КБ")
     json.dump(man, open(os.path.join(OUT, 'manifest.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     tot = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith('.mp3'))
     print(f"манифест: assets/audio/manifest.json; всего {tot / 1e6:.2f} МБ")
+
+
+def check():
+    """Проверка собранных файлов после сжатия в MP3: тишина между звуками дорожки, метка, швы петель."""
+    man = json.load(open(os.path.join(OUT, 'manifest.json'), encoding='utf8')); bad = 0
+    x = decode(os.path.join(OUT, 'sfx.mp3'), 1)[:, 0]
+    mk = int(np.argmax(np.abs(x[: int(0.3 * SR)]))); d = mk / SR - man['sync']
+    print(f"  метка дорожки: {mk / SR:.4f} с (сдвиг {d * 1000:+.1f} мс), высота {np.abs(x[mk]):.2f}"); bad += abs(d) > 0.004
+    worst_gap = -200.0; low = []
+    spans = sorted((o, o + du, n) for n, v in man['sfx'].items() for o, du, *_ in v)
+    for i, (a, b, n) in enumerate(spans):
+        pk = db(np.abs(x[int(a * SR): int(b * SR)]).max())
+        if pk < -4 or pk > 1.5: low.append(f'{n} {pk:.1f}')
+        nxt = spans[i + 1][0] if i + 1 < len(spans) else len(x) / SR
+        g = x[int((b + 0.03) * SR): int((nxt - 0.02) * SR)]
+        if len(g): worst_gap = max(worst_gap, db(np.abs(g).max()))
+    print(f"  дорожка: {len(spans)} записей; самый громкий остаток между ними {worst_gap:.0f} дБ; пики вне нормы: {low or 'нет'}"); bad += worst_gap > -45 or bool(low)
+    for n, l in man['loops'].items():
+        z = decode(os.path.join(OUT, l['file']), 2).mean(1); a, b = int(l['start'] * SR), int(l['end'] * SR); y = z[a:b]
+        two_ = np.concatenate([y, y]); j = len(y)
+        dif = np.abs(np.diff(two_)); typ = np.percentile(dif[: j - 2000], 99.9); jump = dif[j - 3: j + 3].max()
+        w = int(0.02 * SR); e = lambda q: db(np.sqrt((q ** 2).mean()))
+        body = np.array([e(y[k: k + w]) for k in range(0, len(y) - w, w)])
+        around = [e(two_[j - 2 * w: j - w]), e(two_[j - w: j]), e(two_[j: j + w]), e(two_[j + w: j + 2 * w])]
+        step = max(abs(around[1] - around[2]), abs(around[0] - around[1]), abs(around[2] - around[3])); typ_step = np.percentile(np.abs(np.diff(body)), 95)
+        big = np.percentile(np.abs(np.diff(body)), 99.5)
+        ok = jump <= typ * 1.5 and step <= max(big, 3.0)
+        print(f"  петля {n:12s} {len(y) / SR:5.2f} с: скачок на шве {jump / max(typ, 1e-9):.2f} от обычного наибольшего, ступенька громкости {step:.1f} дБ (в самой записи обычно до {typ_step:.1f}, изредка до {big:.1f}) — {'норма' if ok else 'ПРОВЕРИТЬ'}"); bad += not ok
+    for n, m in man['music'].items():
+        ok = os.path.exists(os.path.join(OUT, m['file'])) and 0 <= m['start'] < m['end'] <= m['dur'] + 0.01 and 0.3 <= m['gain'] <= 1.0
+        if not ok: print('  музыка: непорядок в описании', n, m); bad += 1
+    print('проверка пройдена' if not bad else f'замечаний: {bad}')
+    return bad
 
 
 def fake():
@@ -188,5 +298,6 @@ if __name__ == '__main__':
     if cmd == 'split': sys.exit(1 if split() else 0)
     elif cmd == 'stats': stats()
     elif cmd == 'build': build()
+    elif cmd == 'check': sys.exit(1 if check() else 0)
     elif cmd == 'fake': fake()
     else: print(__doc__)

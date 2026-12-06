@@ -174,7 +174,7 @@ async function boot() {
     ui.tick(dt);
     if (st === 'shop' || st === 'garage') { sound.ambient(st === 'garage' ? 1 : 0.35, 0, st); show.update(dt); show.render(); window.__frames = (window.__frames || 0) + 1; return; }
     const n = G.steps || 1; for (let i = 0; i < n; i++) step(dt);
-    if (st === 'play') { sound.engine(car.speed / car.P.vmax, G.auto ? 0.5 : input.abs ? input.abs.mag : Math.abs(input.thr), car.skid, true); hud(dt); }
+    if (st === 'play') { sound.engine(car.speed / car.P.vmax, G.auto ? 0.5 : input.abs ? input.abs.mag : (Math.abs(car.speed) < 1 || input.thr * car.speed > 0 ? Math.abs(input.thr) : 0), car.skid, true); hud(dt); }
     if (st !== 'load') sound.tick();
     const ng = G.forceNight != null ? G.forceNight : nightAt(G.time);
     // море слышно, когда вода рядом: считаем долю воды вокруг машины три раза в секунду

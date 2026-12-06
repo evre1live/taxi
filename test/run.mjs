@@ -95,6 +95,8 @@ await page.click('#sh-btn'); await frames(page, 2);
 ok('покупка Marina S', await ev(`return d.S.owned.includes('marina') && d.S.car === 'marina' && d.S.money === 100 && d.car.id === 'marina' && d.car.model === 'taxi-marina'`));
 await page.click('#s-shop [data-a="back"]'); await frames(page, 2);
 ok('из магазина возвращаемся в игру', await ev(`return d.G.state`) === 'play');
+await page.waitForFunction(() => { const q = window.__dbg.sound; return q.scene === 'drive' && /^radio_/.test(q.track) && !q.mel.paused && q.mel.currentTime > 0.5; }, null, { timeout: 15000 }).catch(() => {});
+ok('радио продолжает ту же тему с того же места', await ev(`const q = d.sound; return q.track === q.radioAt.name && q.mel.currentTime >= q.radioAt.t - 0.5 && q.radioAt.t > 1`), await ev(`const q = d.sound; return q.track + ': было ' + q.radioAt.t.toFixed(1) + ' с, стало ' + q.mel.currentTime.toFixed(1) + ' с'`));
 
 // 7. гараж и улучшение
 await ev(`d.tp('garage'); d.sim(0.5);`); await frames(page, 2); await page.keyboard.press('KeyE'); await frames(page, 3);
@@ -107,6 +109,10 @@ ok('на двигатель денег не хватает', await ev(`return d.
 await page.click('#s-garage [data-a="back"]'); await frames(page, 2);
 
 // 8. сохранение переживает перезагрузку
+// сторож тишины: плеер «играет», но звука нет — игра сама уходит на музыку из кода
+await ev(`const s = d.sound; s.mprobe.getFloatTimeDomainData = (b) => b.fill(0); s.scene = null; s.setScene('menu');`);
+await page.waitForFunction(() => !window.__dbg.sound.recMusic, null, { timeout: 30000 }).catch(() => {});
+ok('плеер молчит — включается музыка из кода', await ev(`return d.sound.recMusic === false && d.sound.viaBlob === true`));
 await page.waitForTimeout(400); const errs1 = page.logs.slice(); await page.close(); page = await mk();
 ok('сохранение загружено', await ev(`return d.S.money === 40 && d.S.car === 'marina' && d.S.up.marina.tires === 1 && d.S.stats.trips === 1 && d.S.set.mapRot === true`));
 ok('в меню «Продолжить»', await ev(`return document.querySelector('#m-play').textContent`) === 'Продолжить');
