@@ -8,7 +8,8 @@ export class Weather {
   constructor(seed = 20261206) {
     this.R = rng(seed); this.rain = 0; this.wet = 0; this.on = true; this.force = null;
     this.raining = false; this.left = 95 + this.R() * 60; this.peak = 0; // первый дождь — через полторы-две с половиной минуты игры
-    this.events = []; // 'start' | 'stop' — для подсказки игроку
+    this.events = []; // 'start' | 'stop' — для подсказки игроку; 'thunder' — раскат грома (звук)
+    this.thunder = 9 + this.R() * 14; this.TR = rng(seed ^ 0x51ed); // гром считает свой счётчик случайных чисел: расписание дождя от него не меняется
   }
   update(dt) {
     let want = 0;
@@ -24,6 +25,8 @@ export class Weather {
     if (this.rain > 0.04) this.wet = Math.min(1, this.wet + dt * this.rain / 5); else this.wet = Math.max(0, this.wet - dt / 70);
     const is = this.rain > 0.3;
     if (is !== was) this.events.push(is ? 'start' : 'stop');
+    // в сильный дождь время от времени гремит гром
+    if (this.rain > 0.55) { this.thunder -= dt; if (this.thunder <= 0) { this.thunder = 16 + this.TR() * 30; this.events.push('thunder'); } }
     U.uRain.value = this.rain; U.uWet.value = this.wet;
   }
 }

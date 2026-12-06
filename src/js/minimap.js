@@ -24,7 +24,8 @@ export class Minimap {
     }
     void CANAL; void BRIDGES;
   }
-  draw(car, route, pickup, dest, rotate, t) {
+  // extra: { fuel: [остановки заправок], low: мало топлива, cops: [{ x, z, hot }], nav: маршрут к заправке }
+  draw(car, route, pickup, dest, rotate, t, extra) {
     const g = this.g, c = this.c, w = c.width, h = c.height;
     const view = 150, k = w / (view * PX);
     const th = rotate ? car.a - Math.PI : CAM.yaw;
@@ -34,6 +35,24 @@ export class Minimap {
     if (route && route.pts.length > 1) {
       g.strokeStyle = '#62eeae'; g.lineWidth = 5.5 / k * 1.4; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath();
       route.pts.forEach((p, i) => { const x = (p[0] - X0) * PX, y = (p[1] - Z0) * PX; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
+    }
+    if (extra) {
+      const P = (x, z) => [(x - X0) * PX, (z - Z0) * PX];
+      if (extra.nav && extra.nav.pts.length > 1 && !(route && route.pts.length > 1)) { // маршрут к заправке — янтарный
+        g.strokeStyle = '#ffc24a'; g.lineWidth = 5.5 / k * 1.4; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath();
+        extra.nav.pts.forEach((p, i) => { const q = P(p[0], p[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.stroke();
+      }
+      // заправки: янтарный кружок с каплей; когда топлива мало — пульсирует
+      for (const st of extra.fuel || []) {
+        const q = P(st.x, st.z), r = (extra.low ? 12 + Math.sin(t * 6) * 2.5 : 10) / k;
+        g.fillStyle = '#ffc24a'; g.strokeStyle = '#441c2c'; g.lineWidth = 3 / k; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = '#441c2c'; g.beginPath(); g.arc(q[0], q[1] + r * 0.12, r * 0.4, 0, 7); g.fill();
+      }
+      // патрульные машины: синие точки; та, что гонится, мигает красным и синим
+      for (const c of extra.cops || []) {
+        const q = P(c.x, c.z), hot = c.hot, r = (hot ? 9 : 6.5) / k;
+        g.fillStyle = hot ? (Math.floor(t * 4) % 2 ? '#ff5a4a' : '#5a9aff') : '#6fa8ff'; g.strokeStyle = '#f6e6cf'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke();
+      }
     }
     // цель: если за краем — прижать к рамке
     const tgt = dest || pickup;

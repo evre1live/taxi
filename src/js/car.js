@@ -6,6 +6,7 @@ import { CARS, SPEC, buildCar } from './vehicles.js';
 import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, carSeats } from './models.js';
 import { queryColliders, surfaceR, nodes, CURB } from './map.js';
 import { makeMain, TEX, addKeepA } from './gfx.js';
+import { DMG } from './rules.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const DYN = 2; // порядок отрисовки подвижных объектов
@@ -62,7 +63,8 @@ export class PlayerCar {
     this._col = [];
     this.dents = []; this.damage = 0; this.sigU = null; this.dentU = null; this.blinkL = 0; this.blinkR = 0; this.steerT = 0; this.inThr = 0; this.inHand = false; this.hit = null;
   }
-  setModel(id, up) {
+  // dents — сохранённые вмятины этой машины (после перезагрузки страницы кузов остаётся битым, пока не починят)
+  setModel(id, up, dents) {
     if (up) this.up = up;
     const M = carMaterials();
     this.id = id; const spec = this.spec = CARS[id]; this.cutU = null; this.doorZ = -0.55; this.sigU = null; this.dentU = null; this.dents = []; this.damage = 0;
@@ -137,10 +139,11 @@ export class PlayerCar {
     const sg = new THREE.PlaneGeometry(S.W + 1.5, this.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0, (S.L0 + S.L1) / 2);
     this.blob = new THREE.Mesh(sg, M.blobMat); this.blob.renderOrder = 1; this.blob.userData.own = true; this.group.add(this.blob);
     this.recalc();
+    if (dents && dents.length) { this.dents = dents.slice(0, 4).map(d => ({ ...d })); this.applyDents(); }
   }
   recalc() {
     const s = this.spec, u = this.up;
-    this.P = { vmax: s.vmax * (1 + 0.06 * u.engine), acc: s.acc * (1 + 0.13 * u.engine), brake: s.brake * (1 + 0.2 * u.brakes), grip: s.grip * (1 + 0.16 * u.tires), wb: this.S.ax1 - this.S.ax0, rollK: 1 - 0.2 * u.susp };
+    this.P = { vmax: s.vmax * (1 + 0.06 * u.engine) * (1 - DMG.speed * (this.damage || 0)), acc: s.acc * (1 + 0.13 * u.engine), brake: s.brake * (1 + 0.2 * u.brakes), grip: s.grip * (1 + 0.16 * u.tires), wb: this.S.ax1 - this.S.ax0, rollK: 1 - 0.2 * u.susp };
   }
   place(x, z, a) { this.x = x; this.z = z; this.a = a; this.vx = this.vz = 0; this.speed = 0; this.sync(0); }
   // in: { thr:-1..1, steer:-1..1 (вправо +), hand:bool, abs:{x,z,mag}|null }
@@ -159,6 +162,8 @@ export class PlayerCar {
         thr = -inp.abs.mag; st = clamp(d2 * 2.2, -1, 1);
       } else { st = clamp(-d * 2.0, -1, 1); thr = inp.abs.mag * clamp(1.25 - Math.abs(d) * 0.5, 0.4, 1); if (Math.abs(d) > 2.25) thr = -1; }
     }
+    // бак пуст: мотор молчит — можно только катиться и тормозить
+    if (this.noFuel) { const v0 = this.vx * fx + this.vz * fz; thr = (thr < 0 && v0 > 0.5) || (thr > 0 && v0 < -0.5) ? thr : 0; }
     const sub = Math.max(1, Math.ceil(dt / 0.009)), h = dt / sub;
     this.impact = 0; this.hit = null; this.inThr = thr; this.inHand = !!inp.hand && !this.locked;
     for (let k = 0; k < sub; k++) {
@@ -255,30 +260,31 @@ export class PlayerCar {
       }
       if (dyn) for (const c of dyn) {
         const dx = cx - c.x, dz = cz - c.z, rr = R + c.r, d2 = dx * dx + dz * dz;
-        if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2); hit(dx / d, dz / d, rr - d, 'car'); if (c.owner) c.owner.bumped = 1.2; }
+        if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2); hit(dx / d, dz / d, rr - d, 'car'); if (c.owner) { c.owner.bumped = 1.2; c.owner.hitBy = 1; } }
       }
     }
   }
   // вмятина от удара: место на кузове и глубина — по силе; рядом со старой — старая углубляется
   dent(hit, v) {
-    if (!this.dentU) return;
     const fx = Math.sin(this.a), fz = Math.cos(this.a), dx = hit.x - this.x, dz = hit.z - this.z, S = this.S, hw = S.W / 2;
     const lx = clamp(dx * fz - dz * fx, -hw, hw), lz = clamp(dx * fx + dz * fz, S.L0, S.L1), nxl = hit.nx * fz - hit.nz * fx, nzl = hit.nx * fx + hit.nz * fz;
     const depth = clamp((v - 2.6) * 0.055, 0.07, 0.3);
     let d = null; for (const o of this.dents) if (Math.hypot(o.x - lx, o.z - lz) < 0.7) { d = o; break; }
     if (d) { d.depth = Math.min(0.38, d.depth + depth * 0.6); d.nx = (d.nx + nxl) / 2; d.nz = (d.nz + nzl) / 2; }
     else { d = { x: lx, z: lz, nx: nxl, nz: nzl, depth }; if (this.dents.length < 4) this.dents.push(d); else { let m = 0; for (let i = 1; i < 4; i++) if (this.dents[i].depth < this.dents[m].depth) m = i; this.dents[m] = d; } }
-    this.applyDents();
+    this.applyDents(); this.events.push({ t: 'dent' });
   }
   applyDents() {
-    if (!this.dentU) return;
     let sum = 0;
     for (let i = 0; i < 4; i++) {
-      const d = this.dents[i], P = this.dentU.uDentP.value[i], D = this.dentU.uDentD.value[i];
+      const d = this.dents[i]; if (d) sum += d.depth;
+      if (!this.dentU) continue; // машина из кода: вмятин не видно, но счёт им идёт
+      const P = this.dentU.uDentP.value[i], D = this.dentU.uDentD.value[i];
       if (!d) { P.set(0, 0, 0, 0); D.set(0, 0, 0); continue; }
-      const l = Math.hypot(d.nx, d.nz) || 1; P.set(d.x, 0.62, d.z, 0.55 + d.depth * 2.4); D.set(d.nx / l * d.depth, -d.depth * 0.12, d.nz / l * d.depth); sum += d.depth;
+      const l = Math.hypot(d.nx, d.nz) || 1; P.set(d.x, 0.62, d.z, 0.55 + d.depth * 2.4); D.set(d.nx / l * d.depth, -d.depth * 0.12, d.nz / l * d.depth);
     }
     this.damage = Math.min(1, sum / 0.85);
+    if (this.spec) this.recalc(); // повреждения режут скорость
   }
   repair() { const had = this.dents.length > 0; this.dents = []; this.applyDents(); return had; }
   rescue() {

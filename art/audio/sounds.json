@@ -1,5 +1,5 @@
 {
- "about": "Записи ElevenLabs для игры: холст «Такси — звуки и музыка». Промпты — на холсте. lufs — громкость звука в игре (чем ближе к нулю, тем громче); use — какие дубли брать; cut, hp, notch, flat, xfade, search — обработка петель (см. tools/audio.py).",
+ "about": "Записи ElevenLabs для игры: холст «Такси — звуки и музыка». Промпты — на холсте. lufs — громкость звука в игре (чем ближе к нулю, тем громче); use — какие дубли брать; cut, hp, notch, flat, xfade, search — обработка петель (см. tools/audio.py). Звуки «города с правилами» и дождя записаны на втором холсте (поле flow у записи): «Такси — звуки этапа 6 и дождь».",
  "flow": "3XgWca8fLnklfO3q7d7P",
  "sfx": [
   {
@@ -236,6 +236,111 @@
    "tail": 0.15,
    "fade": 0.25,
    "lufs": -20
+  },
+  {
+   "name": "whistle",
+   "node": "5TkIV1kEbkLoThWls1MO",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 1.2,
+   "takes": 2,
+   "gens": [
+    "8DTRhBskbyJaCAVQVKxt",
+    "eY3jl24J3ezxgOvneqFN"
+   ],
+   "lufs": -17
+  },
+  {
+   "name": "ticket",
+   "node": "zG1iuhOCrqxifYJ06RL8",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 1.2,
+   "takes": 1,
+   "gens": [
+    "zdsXEEz8pkkGWzxW3wFk"
+   ],
+   "lufs": -20,
+   "trim": -28,
+   "note": "в записи полсекунды тихого шороха до самого звука — берётся только сам отрыв квитанции"
+  },
+  {
+   "name": "nozzle",
+   "node": "McYtQMxDhqUwSAcK0LEQ",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 1.5,
+   "takes": 1,
+   "gens": [
+    "uHBNcaVFr5UQoMhCX22T"
+   ],
+   "lufs": -19,
+   "trim": -36
+  },
+  {
+   "name": "pump_ding",
+   "node": "un8yCC3zSlJQt9rOW6sH",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 1.5,
+   "takes": 1,
+   "gens": [
+    "OmzjKJTnD9j5QPVRBxox"
+   ],
+   "lufs": -19,
+   "tail": 0.3,
+   "fade": 0.25
+  },
+  {
+   "name": "stall",
+   "node": "ocCaJKPKXnsqRP1uvmVp",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 3.0,
+   "takes": 1,
+   "gens": [
+    "2JVQNjOznOVaCfRT0KnX"
+   ],
+   "lufs": -18,
+   "tail": 0.1,
+   "fade": 0.2
+  },
+  {
+   "name": "tow",
+   "node": "LM6uzLrztPr4Mcgh5tnG",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 3.0,
+   "takes": 1,
+   "gens": [
+    "e9qbPfGl95iZD0ODXO8g"
+   ],
+   "lufs": -19,
+   "fade": 0.15
+  },
+  {
+   "name": "repair",
+   "node": "Zc1nFNGitTt8J7SJL23P",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 2.0,
+   "takes": 2,
+   "gens": [
+    "O3NWER16kcLvgJIxjGko",
+    "ZO5kIB1qDcwpPtvCXTQB"
+   ],
+   "lufs": -18,
+   "trim": -36,
+   "tail": 0.1,
+   "fade": 0.1
+  },
+  {
+   "name": "thunder",
+   "node": "tdfDzO00KO6WDYZHNNcJ",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 5.0,
+   "takes": 2,
+   "gens": [
+    "GrzGUr0LUXzx4Lr1YXPH",
+    "fSassKa1h2EQIFmD2S5U"
+   ],
+   "lufs": -21,
+   "trim": -46,
+   "tail": 0.2,
+   "fade": 0.6
   }
  ],
  "loops": [
@@ -344,6 +449,70 @@
    "ch": 2,
    "lufs": -28,
    "xfade": 0.8
+  },
+  {
+   "name": "rain",
+   "node": "0RymOUbNiGOBifjEy4MP",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 12,
+   "takes": 1,
+   "gens": [
+    "RYVnwNMRMYJRJVvuJ6pV"
+   ],
+   "ch": 2,
+   "lufs": -22,
+   "xfade": 1.0,
+   "hp": 100
+  },
+  {
+   "name": "wet",
+   "node": "P5fij1vBqLjOQ8YTuOw7",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 6,
+   "takes": 1,
+   "gens": [
+    "3Ok4pbcXwN7zzYuV7FV6"
+   ],
+   "ch": 1,
+   "lufs": -24,
+   "xfade": 0.5,
+   "hp": 200
+  },
+  {
+   "name": "siren",
+   "node": "aAY6sxzjeZy3WJDQgPhD",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 6,
+   "takes": 1,
+   "gens": [
+    "UjS8g8vs7f4IWAM5CZkE"
+   ],
+   "ch": 1,
+   "lufs": -17,
+   "cut": [
+    0.03,
+    3.58
+   ],
+   "head": 0.0,
+   "tail": 0.0,
+   "xfade": 0.03,
+   "search": 0.05,
+   "match": 0.03,
+   "flat": 0.5,
+   "note": "в записи один долгий вой с провалом громкости в середине подъёма; в петлю взяты спад и быстрый подъём до той же высоты тона — обычный «вой» сирены"
+  },
+  {
+   "name": "pump",
+   "node": "Q4jALbYtDJ4ynlya3ri5",
+   "flow": "lSevm94rh7yr9VcTUqoj",
+   "sec": 4,
+   "takes": 1,
+   "gens": [
+    "Vn4rJvjnmLfZYcUmgJHy"
+   ],
+   "ch": 1,
+   "lufs": -23,
+   "xfade": 0.3
   }
  ],
  "music": [
@@ -397,9 +566,12 @@
   "music_menu": 750,
   "music_radio": 3600,
   "sandbox": 38,
-  "total": 5671,
-  "note": "по счётчику аккаунта: было 6 832 свободных, после звуков и музыки 1 996, после голосов (835) — 1 161",
-  "voice": 835
+  "total": 6981,
+  "note": "по счётчику аккаунта: было 6 832 свободных, после звуков и музыки 1 996, после голосов (835) — 1 161, после звуков этапа 6, дождя и восьми служебных реплик (475) — 686",
+  "voice": 835,
+  "sfx6": 90,
+  "loops6": 93,
+  "voice6": 292
  },
  "voice": {
   "lufs": -17.5,
@@ -407,6 +579,6 @@
   "tail": 0.09,
   "fade": 0.05,
   "kbps": 80,
-  "note": "реплики пассажиров: список и голоса — art/audio/voice.json, записи — art/audio/raw/v_<имя>-1.mp3"
+  "note": "реплики пассажиров и служебные (патруль, заправщик, механик): список и голоса — art/audio/voice.json, записи — art/audio/raw/v_<имя>-1.mp3; у реплик с \"fx\": \"megaphone\" — обработка «рупор»"
  }
 }

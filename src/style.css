@@ -89,7 +89,24 @@ svg{display:block}
 /* сенсорное управление */
 #touch{position:absolute;inset:0;display:none;z-index:1}
 /* карточки и кнопки интерфейса — поверх сенсорной зоны стика, иначе «Принять» не нажать */
-.tl,.money,#btn-pause,#minimap,#hint,#toast{z-index:3}
+.tl,.money,#btn-pause,#minimap,#hint,#toast,.fuel,.cop,.wanted{z-index:3}
+/* топливо, значок полиции, плашка «остановитесь» */
+.fuel{position:absolute;right:calc(var(--h)*87);top:calc(var(--h)*94);height:calc(var(--h)*56);padding:0 calc(var(--h)*14) 0 calc(var(--h)*12);gap:calc(var(--h)*9);border-radius:calc(var(--h)*15)}
+.fuel svg{width:calc(var(--h)*24);height:calc(var(--h)*26);flex:none;color:var(--cream)}
+.fuel .fbar{width:calc(var(--h)*62);height:calc(var(--h)*14);border-radius:calc(var(--h)*7);background:#6c4454;overflow:hidden}
+.fuel .fbar i{display:block;height:100%;width:100%;background:var(--mint);transform-origin:left center}
+.fuel.low svg{color:#ff7d6b}.fuel.low .fbar i{background:#ff7d6b}.fuel.low{animation:lowf 1s ease-in-out infinite}
+@keyframes lowf{50%{border-color:#ff7d6b}}
+.cop{position:absolute;right:calc(var(--h)*222);top:calc(var(--h)*94);width:calc(var(--h)*56);height:calc(var(--h)*56);padding:0;justify-content:center;border-radius:calc(var(--h)*15)}
+.cop svg{width:calc(var(--h)*28);height:calc(var(--h)*30);color:#8fb8ff}
+.cop.hot{animation:copf .5s steps(2,jump-none) infinite}
+@keyframes copf{0%{background:#2a4a9a;border-color:#8fb8ff}100%{background:#9a2a2a;border-color:#ff9a8a}}
+.wanted{position:absolute;left:50%;top:calc(var(--h)*152);transform:translateX(-50%);height:auto;flex-direction:column;align-items:stretch;gap:calc(var(--h)*6);padding:calc(var(--h)*9) calc(var(--h)*22) calc(var(--h)*11);font-size:calc(var(--h)*26);border-color:#ff9a8a;text-align:center}
+.wanted .wbar{height:calc(var(--h)*7);border-radius:calc(var(--h)*4);background:#6c4454;overflow:hidden}
+.wanted .wbar i{display:block;height:100%;background:#ff7d6b;transform-origin:left center}
+#toast.bad{border-color:#ff9a8a;color:#ffe0d8}
+#toast.good{border-color:var(--mint)}
+.g-item.warn small{color:#ff9a8a;opacity:1}.g-item.warn.on small{color:#8a2a1a}
 .touch #touch{display:block}
 .scr #touch,.scr #hint,.scr #marks,.scr #say{display:none!important}
 .touch #hint{pointer-events:auto;cursor:pointer;border-color:var(--mint);bottom:calc(var(--h)*34)}
@@ -216,7 +233,7 @@ svg{display:block}
 .carc>div{position:relative;z-index:1}
 .g-name{position:absolute;left:calc(var(--s)*26);top:calc(var(--s)*108);padding:calc(var(--s)*14) calc(var(--s)*40) calc(var(--s)*18);font-size:calc(var(--s)*60);white-space:nowrap}
 .g-name .mu{margin-top:calc(var(--s)*4)}
-.g-list{position:absolute;left:calc(var(--s)*14);top:calc(var(--s)*258);width:calc(var(--s)*360);padding:calc(var(--s)*52) calc(var(--s)*10);display:flex;flex-direction:column;gap:calc(var(--s)*16)}
+.g-list{position:absolute;left:calc(var(--s)*14);top:calc(var(--s)*258);width:calc(var(--s)*360);padding:calc(var(--s)*30) calc(var(--s)*10);display:flex;flex-direction:column;gap:calc(var(--s)*12)}
 .g-item{display:flex!important;align-items:center;gap:calc(var(--s)*24);height:calc(var(--s)*98);border-radius:calc(var(--s)*20)!important;padding:0 calc(var(--s)*22) 0 calc(var(--s)*26)!important;font-weight:700!important;font-size:calc(var(--s)*40)!important;width:100%}
 .g-item svg.i{width:calc(var(--s)*64);height:calc(var(--s)*64);flex:none}
 .g-item .bar{background:var(--coral);height:calc(var(--s)*44);width:calc(var(--s)*3)}
@@ -248,7 +265,10 @@ svg{display:block}
 /* ---------- портрет ---------- */
 @media (orientation:portrait){
   .touch #hint{bottom:calc(var(--h)*262)}
-  #toast{top:30%} /* в портрете подсказка не должна ложиться на карточку заказа и строку пути вверху */
+  #toast{top:36%} /* в портрете подсказка не должна ложиться на карточку заказа, строку пути и указатель топлива */
+  .wanted{top:29.5%}
+  .touch .fuel{top:calc(var(--h)*342);right:calc(var(--h)*17)} .touch .cop{top:calc(var(--h)*342);right:calc(var(--h)*152)}
+  .g-item{font-size:calc(var(--s)*25)!important}
   .menu-col{left:50%;top:auto;bottom:calc(var(--s)*90);transform:translateX(-50%);width:calc(var(--s)*560)}
   #s-menu{background:linear-gradient(180deg,rgba(52,20,44,.1) 0%,rgba(52,20,44,.78) 46%,rgba(52,20,44,.95) 100%)}
   .pausebox{left:50%;top:calc(var(--s)*300);transform:translateX(-50%);width:calc(var(--s)*520)}

@@ -179,7 +179,7 @@ function stopV(i, z, side) {
   return { x: VX[i] + s * (hw - 1.45), z, ang: side === 'W' ? 0 : Math.PI, nx: s, nz: 0, kind: 'v', i, curb: VX[i] + s * hw };
 }
 export function addPoi(id, name, stop, o = {}) {
-  const p = { id, name, short: o.short || name, stop, door: o.door || { x: stop.x + stop.nx * 4.6, z: stop.z + stop.nz * 4.6 }, wait: { x: stop.x + stop.nx * 2.9, z: stop.z + stop.nz * 2.9 }, func: o.func || null, weight: o.weight || 1 };
+  const p = { id, name, short: o.short || name, stop, door: o.door || { x: stop.x + stop.nx * 4.6, z: stop.z + stop.nz * 4.6 }, wait: { x: stop.x + stop.nx * 2.9, z: stop.z + stop.nz * 2.9 }, func: o.func || null, weight: o.weight || 1, svc: !!o.svc, model: o.model || null }; // svc — служебное место (заправка): пассажиры туда не ездят
   // ребро дороги, на котором стоит остановка
   for (const e of edges) {
     const a = nodes[e.a], b = nodes[e.b];
@@ -206,6 +206,10 @@ addPoi('dealer', 'Автосалон', stopH(2, -112, 'N'), { func: 'shop' });
 addPoi('garage', 'Гараж «У Рауля»', stopH(3, 112, 'N'), { func: 'garage', short: 'Гараж' });
 addPoi('light', 'Маяк', stopH(0, 325, 'N'), { weight: 0.7 });
 addPoi('villa', 'Вилла «Лайм»', stopV(1, 78, 'W'), { weight: 0.7, short: 'Вилла «Лайм»' });
+// заправки: по одной на остров
+addPoi('gas', 'Заправка «Океан»', stopH(2, 112, 'N'), { func: 'fuel', short: 'Заправка', svc: true, model: 'gas' });
+addPoi('gas2', 'Заправка «Пляж»', stopH(1, 316, 'N'), { func: 'fuel', short: 'Заправка', svc: true, model: 'gas' });
+export const rides = pois.filter(p => !p.svc); // адреса, между которыми ездят пассажиры
 
 // ---------- маршруты ----------
 function projectOnEdge(e, x, z) {
@@ -323,3 +327,19 @@ export function poiDistance(p, q) {
   const r = routeTo(p.stop.x, p.stop.z, Math.sin(p.stop.ang), Math.cos(p.stop.ang), q);
   return r.len;
 }
+// сколько светофоров на пути (узлы со светофором, через которые проходит ломаная маршрута)
+export function routeSignals(pts) {
+  const seen = new Set();
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 3));
+    for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n; for (const nd of nodes) if (nd.sig && Math.abs(x - nd.x) < nd.bx && Math.abs(z - nd.z) < nd.bz) seen.add(nd.id); }
+  }
+  return seen.size;
+}
+// поездка между двумя адресами: длина и число светофоров (для запаса времени)
+export function poiTrip(p, q) {
+  const r = routeTo(p.stop.x, p.stop.z, Math.sin(p.stop.ang), Math.cos(p.stop.ang), q);
+  return { len: r.len, sig: routeSignals(r.pts) };
+}
+// запас времени на поездку, секунд: 9,2 м/с в среднем, 12 с на посадку и разгон, по 4,5 с на каждый светофор
+export const parTime = (len, sig = 0) => len / 9.2 + 12 + 4.5 * sig;

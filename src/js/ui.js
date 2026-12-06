@@ -22,6 +22,9 @@ export const ICON = {
   camera: sv('0 0 48 48', '<path d="M5 15h9l4-6h12l4 6h9v25H5z" fill="currentColor"/><circle cx="24" cy="27" r="8" fill="#441c2c"/>'),
   star: sv('0 0 48 48', '<path d="M24 3l6.5 13.5L45 18.5 34.5 29l2.5 15L24 37l-13 7 2.5-15L3 18.5l14.5-2z" fill="currentColor"/>'),
   box: sv('0 0 48 48', '<path d="M6 16l18-9 18 9v18l-18 9-18-9z" fill="currentColor"/><path d="M6 16l18 9 18-9M24 25v18" fill="none" stroke="#441c2c" stroke-width="3.5"/>'),
+  fuel: sv('0 0 48 52', '<path d="M6 48V10a6 6 0 016-6h14a6 6 0 016 6v38z" fill="currentColor"/><rect x="11" y="10" width="16" height="12" rx="2" fill="#441c2c"/><path d="M32 20h4a5 5 0 015 5v13a3.5 3.5 0 007 0V18l-7-8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="46" width="32" height="5" rx="2" fill="currentColor"/>'),
+  cop: sv('0 0 48 52', '<path d="M24 3l19 7v14c0 13-8 21-19 26C13 45 5 37 5 24V10z" fill="currentColor"/><path d="M24 14l3.3 6.8 7.5 1-5.4 5.2 1.3 7.4L24 30.9l-6.7 3.5 1.3-7.4-5.4-5.2 7.5-1z" fill="#441c2c"/>'),
+  repair: sv('0 0 64 64', '<path d="M41 6a15 15 0 00-14 20L6 47a6 6 0 008 9l21-21a15 15 0 0020-14l-9 9-9-3-3-9 9-9a15 15 0 00-3-3z" fill="currentColor"/><circle cx="12" cy="52" r="3" fill="var(--bgc,#3c1a2b)"/>', 'i'),
   rain: sv('0 0 58 52', '<path d="M16 30a10 10 0 0 1 2-20 13 13 0 0 1 25 3 9 9 0 0 1 1 17z" fill="#f8e8d2"/><path d="M19 36l-3 9M30 36l-3 9M41 36l-3 9" stroke="#f8e8d2" stroke-width="4" stroke-linecap="round"/>'),
   map: sv('0 0 58 52', '<path d="M4 14l14-6 16 6 0 32-16-6-14 6zM18 8v32M34 46l16-6V26" fill="none" stroke="#f8e8d2" stroke-width="4" stroke-linejoin="round"/><path d="M44 2c-5 0-8 4-8 8 0 6 8 13 8 13s8-7 8-13c0-4-3-8-8-8z" fill="#f8e8d2"/><circle cx="44" cy="10" r="3" fill="#34142c"/>'),
   gfx: sv('0 0 58 52', '<path d="M22 6l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM44 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f8e8d2"/>'),
@@ -42,6 +45,7 @@ export const ICON = {
   susp: sv('0 0 64 64', '<g transform="rotate(35 32 32)"><rect x="27" y="2" width="10" height="12" rx="3" fill="currentColor"/><rect x="27" y="50" width="10" height="12" rx="3" fill="currentColor"/><path d="M20 16h24M20 24h24M20 32h24M20 40h24M20 48h24" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M44 16L20 24M44 24L20 32M44 32L20 40M44 40L20 48" stroke="currentColor" stroke-width="3"/></g>', 'i'),
 };
 const PIC = {
+  repair: sv('0 0 230 230', '<ellipse cx="115" cy="206" rx="84" ry="12" fill="rgba(0,0,0,.3)"/><path d="M30 150c0-22 10-30 28-32l22-36c5-8 12-10 20-10h46c10 0 16 4 22 12l22 30c14 2 20 12 20 28v22c0 6-4 10-10 10H40c-6 0-10-4-10-10z" fill="#f7b731"/><path d="M92 86h30v30H74zM132 86h20l20 30h-40z" fill="#441c2c"/><path d="M60 136l14 12-10 14 16 10" fill="none" stroke="#b8791a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="72" cy="176" r="20" fill="#2a2230"/><circle cx="72" cy="176" r="9" fill="#cfd6da"/><circle cx="164" cy="176" r="20" fill="#2a2230"/><circle cx="164" cy="176" r="9" fill="#cfd6da"/><g transform="translate(150 22) rotate(38)"><rect x="-7" y="18" width="14" height="60" rx="5" fill="#cfd6da"/><path d="M-16 0a16 16 0 0132 0v10l-9 8h-14l-9-8z" fill="#cfd6da"/><rect x="-6" y="-4" width="12" height="12" fill="#3c1a2b"/></g>'),
   tires: sv('0 0 230 230', '<ellipse cx="115" cy="205" rx="80" ry="12" fill="rgba(0,0,0,.3)"/><circle cx="115" cy="110" r="96" fill="#2a2230"/><circle cx="115" cy="110" r="96" fill="none" stroke="#4a3f50" stroke-width="10" stroke-dasharray="6 9"/><circle cx="115" cy="110" r="62" fill="#cfd6da"/><circle cx="115" cy="110" r="50" fill="#eef2f4"/><g fill="#8c949a"><circle cx="115" cy="76" r="9"/><circle cx="147" cy="99" r="9"/><circle cx="135" cy="137" r="9"/><circle cx="95" cy="137" r="9"/><circle cx="83" cy="99" r="9"/></g><circle cx="115" cy="110" r="14" fill="#6d7880"/>'),
   brakes: sv('0 0 230 230', '<ellipse cx="115" cy="205" rx="80" ry="12" fill="rgba(0,0,0,.3)"/><circle cx="115" cy="110" r="92" fill="#cfd6da"/><circle cx="115" cy="110" r="92" fill="none" stroke="#9aa3a8" stroke-width="5" stroke-dasharray="3 14"/><circle cx="115" cy="110" r="40" fill="#8c949a"/><circle cx="115" cy="110" r="16" fill="#3a2f3a"/><path d="M150 26a92 92 0 0152 70l-34 8a58 58 0 00-30-44z" fill="#e8452f"/><g fill="#3a2f3a"><circle cx="115" cy="84" r="6"/><circle cx="141" cy="110" r="6"/><circle cx="115" cy="136" r="6"/><circle cx="89" cy="110" r="6"/></g>'),
   engine: sv('0 0 230 230', '<ellipse cx="115" cy="208" rx="86" ry="11" fill="rgba(0,0,0,.3)"/><rect x="40" y="86" width="150" height="96" rx="12" fill="#9aa3a8"/><rect x="56" y="52" width="118" height="44" rx="8" fill="#e8452f"/><g fill="#3a2f3a"><rect x="68" y="34" width="14" height="24" rx="4"/><rect x="96" y="34" width="14" height="24" rx="4"/><rect x="124" y="34" width="14" height="24" rx="4"/><rect x="152" y="34" width="14" height="24" rx="4"/></g><circle cx="78" cy="140" r="24" fill="#3a2f3a"/><circle cx="78" cy="140" r="12" fill="#cfd6da"/><circle cx="152" cy="150" r="16" fill="#3a2f3a"/><path d="M78 116l74 18M78 164l74 2" stroke="#2a2230" stroke-width="7"/><rect x="186" y="110" width="26" height="30" rx="6" fill="#6d7880"/>'),
@@ -80,6 +84,9 @@ export class UI {
     </div>
   </div>
   <div class="pill money" id="money"><em>$</em><span id="money-v">0</span></div>
+  <div class="pill fuel" id="fuel" title="Топливо">${ICON.fuel}<div class="fbar"><i id="fuel-v"></i></div></div>
+  <div class="pill cop hide" id="cop" title="Патруль рядом">${ICON.cop}</div>
+  <div class="pill wanted hide" id="wanted"><span id="wn-t"></span><div class="wbar"><i id="wn-b"></i></div></div>
   <button class="pill" id="btn-pause" aria-label="Пауза">${ICON.pauseS}</button>
   <canvas id="minimap" width="392" height="396"></canvas>
   <div class="pill" id="toast"></div>
@@ -139,7 +146,7 @@ export class UI {
     this.el('of-btn').addEventListener('click', () => H.accept());
     this.el('btn-pause').addEventListener('click', () => H.pause());
     this.el('sh-btn').addEventListener('click', () => this.shopAction());
-    this.el('g-btn').addEventListener('click', () => { H.upgrade(this.garSel); });
+    this.el('g-btn').addEventListener('click', () => { if (this.garSel === 'repair') H.repair(); else H.upgrade(this.garSel); });
     this.scale(); addEventListener('resize', () => this.scale());
     this.setMoney(S.money, false);
   }
@@ -208,7 +215,14 @@ export class UI {
   say(text, d = 3.2) { const e = this.el('say'); this.el('say-t').textContent = text; e.classList.remove('hide'); e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); this.sayT = d; this.sayText = text; }
   sayAt(x, y) { if (this.sayT > 0) this.el('say').style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
   sayTick(dt) { if (this.sayT > 0) { this.sayT -= dt; if (this.sayT <= 0) this.el('say').classList.add('hide'); } }
-  toast(t, d = 2.6) { const e = this.el('toast'); e.textContent = t; e.classList.add('on'); this.toastT = d; }
+  // cls: 'bad' — штраф и прочие неприятности, 'good' — удача
+  toast(t, d = 2.6, cls = '') { const e = this.el('toast'); e.textContent = t; e.className = 'pill on' + (cls ? ' ' + cls : ''); this.toastT = d; }
+  // указатель топлива: доля бака; мало — краснеет и мигает
+  setFuel(k, low) { const key = Math.round(k * 100) + (low ? 'L' : ''); if (key === this.fuelKey) return; this.fuelKey = key; this.el('fuel-v').style.transform = `scaleX(${Math.max(0.02, Math.min(1, k)).toFixed(3)})`; this.el('fuel').classList.toggle('low', !!low); }
+  // значок полиции: '' — никого, 'near' — патруль рядом и всё видит, 'hot' — требуют остановиться или гонятся
+  setCop(mode) { if (mode === this.copMode) return; this.copMode = mode; const e = this.el('cop'); e.classList.toggle('hide', !mode); e.classList.toggle('hot', mode === 'hot'); }
+  // плашка «остановитесь» или «погоня»: текст и полоска (сколько осталось)
+  wanted(text, k = 1) { const e = this.el('wanted'); if (!text) { if (this.wantedOn) { this.wantedOn = false; e.classList.add('hide'); } return; } if (!this.wantedOn) { this.wantedOn = true; e.classList.remove('hide'); } if (text !== this.wantedText) { this.wantedText = text; this.el('wn-t').textContent = text; } this.el('wn-b').style.transform = `scaleX(${Math.max(0, Math.min(1, k)).toFixed(3)})`; }
   hint(html) { const e = this.el('hint'); if (!html) { e.classList.add('hide'); return; } e.innerHTML = html; e.classList.remove('hide'); }
   // маркер на экране: kind = person | dest | arrow | null
   mark(id, kind, x, y, rot = 0, bob = false) {
@@ -272,9 +286,24 @@ export class UI {
   // --- гараж
   renderGarage() {
     const car = S.car, up = S.up[car], k = this.garSel, U = UPG[k], lv = up[k];
+    const rp = this.H.repairInfo ? this.H.repairInfo() : { n: 0, damage: 0, price: 0, speed: 0, tips: 0 }; // кузов: вмятины, цена ремонта, чем он мешает
     this.el('g-car').textContent = CARS[car].name;
-    this.el('g-list').innerHTML = UPG_ORDER.map(q => `<button class="g-item ${q === k ? 'on' : ''}" data-up="${q}" style="--bgc:${q === k ? '#62eeae' : '#3c1a2b'}">${ICON[q]}<i class="bar"></i><div>${UPG[q].name}<small>ур. ${up[q] + 1} из 4</small></div>${ICON.chev}</button>`).join('');
+    this.el('g-list').innerHTML = UPG_ORDER.map(q => `<button class="g-item ${q === k ? 'on' : ''}" data-up="${q}" style="--bgc:${q === k ? '#62eeae' : '#3c1a2b'}">${ICON[q]}<i class="bar"></i><div>${UPG[q].name}<small>ур. ${up[q] + 1} из 4</small></div>${ICON.chev}</button>`).join('')
+      + `<button class="g-item ${k === 'repair' ? 'on' : ''}${rp.n ? ' warn' : ''}" data-up="repair" style="--bgc:${k === 'repair' ? '#62eeae' : '#3c1a2b'}">${ICON.repair}<i class="bar"></i><div>Ремонт<small>${rp.n ? 'вмятин: ' + rp.n : 'кузов цел'}</small></div>${ICON.chev}</button>`;
     for (const el of this.el('g-list').querySelectorAll('[data-up]')) el.onclick = () => { this.garSel = el.dataset.up; this.H.click && this.H.click(); this.renderGarage(); this.H.garageShow(this.garSel); };
+    this.el('g-dots').classList.toggle('hide', k === 'repair');
+    if (k === 'repair') { // ремонт кузова: платный, цена — по повреждению
+      this.el('g-title').textContent = 'Ремонт кузова'; this.el('g-pic').innerHTML = PIC.repair;
+      this.el('g-lv').textContent = rp.n ? `Вмятин: ${rp.n}` : 'Кузов цел';
+      this.el('g-stat').textContent = rp.n ? `Скорость\u00a0−${rp.speed}% · чаевые\u00a0−${rp.tips}%` : 'Скорость и чаевые — в норме';
+      this.el('g-pct').textContent = rp.n ? `$${rp.price}` : '✓';
+      const b = this.el('g-btn'); b.className = 'btn';
+      if (!rp.n) { b.textContent = 'Чинить нечего'; b.classList.add('lock'); }
+      else if (S.money >= rp.price) { b.textContent = `Починить за $${rp.price}`; b.classList.add('mint'); }
+      else { b.innerHTML = `${ICON.lock}<i class="bar c"></i>Нужно $${rp.price}`; b.classList.add('lock'); }
+      for (const e of this.root.querySelectorAll('.wal-v')) e.textContent = '$' + this.moneyShown;
+      return;
+    }
     this.el('g-title').textContent = U.levels[Math.min(3, lv + (lv < 3 ? 1 : 0))];
     this.el('g-pic').innerHTML = PIC[k];
     this.el('g-dots').innerHTML = [0, 1, 2, 3].map(i => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('');
@@ -289,8 +318,8 @@ export class UI {
   }
   help(touch) {
     this.el('help-body').innerHTML = touch
-      ? '<p>Тяни <b>стик</b> слева — машина едет туда, куда тянешь. <b>Тормоз</b> справа.</p><p>Жми <b>«Принять»</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p>'
-      : '<p><b>W A S D</b> или стрелки — газ, тормоз, руль. <b>Пробел</b> — ручник.</p><p>Жми <b>E</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p>';
+      ? '<p>Тяни <b>стик</b> слева — машина едет туда, куда тянешь. <b>Тормоз</b> справа.</p><p>Жми <b>«Принять»</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p><p>На <b>красный</b> не езди и не бейся, когда рядом полиция: оштрафуют. Следи за <b>баком</b> — заправки есть на карте.</p>'
+      : '<p><b>W A S D</b> или стрелки — газ, тормоз, руль. <b>Пробел</b> — ручник.</p><p>Жми <b>E</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p><p>На <b>красный</b> не езди и не бейся, когда рядом полиция: оштрафуют. Следи за <b>баком</b> — заправки есть на карте.</p>';
     this.screen('help');
   }
 }

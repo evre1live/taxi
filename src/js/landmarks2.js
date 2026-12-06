@@ -16,6 +16,7 @@ import { carSolid } from './vehicles.js';
 export function makeArt2(atlas, A) {
   A.hall = letters(atlas, 'МЭРИЯ', { px: 84, fg: '#fff6ea', stroke: '#7a3a2a' });
   A.dealer = letters(atlas, 'АВТОСАЛОН', { px: 90, fg: '#fff6ea', stroke: '#3f8f86' });
+  A.gas = atlas.board('БЕНЗИН', { px: 60, ls: 5, bg: '#fff6ea', fg: '#c8362c', border: '#3f8f86', radius: 10, bw: 6 });
   A.garage = atlas.board('ГАРАЖ «У РАУЛЯ»', { px: 60, ls: 3, bg: '#ffc93a', fg: '#2a2230', border: '#2a2230', radius: 6, bw: 5 });
   A.casino = letters(atlas, 'КАЗИНО', { px: 84, fg: '#ffe08a', stroke: '#7a1a4a' });
   A.fortuna = atlas.neon('Фортуна', { px: 110, color: '#ffd84a', pad: 0.35 });
@@ -260,6 +261,35 @@ function garage(world, A) {
     pool(ch.halo, cx - 2.6, z1 + 1.6, 9, 0x7a5a28);
     if (zb - z0 > 6) yard(world, x0, z0, x1, zb - 0.6, R);
     P.door = { x: cx - 2.7, z: z1 + 0.6 };
+  };
+}
+
+// ---------- заправка ----------
+// Будка с двумя колонками у тротуара — модель из Tripo; машина встаёт в карман у бордюра напротив колонок.
+function gasStation(world, A, id) {
+  return (w, x0, z0, x1, z1, R) => {
+    const P = poiById(id), M = MODELS['lm-gas'], mw = M ? (M.wall[2] - M.wall[0]) / 2 : 3;
+    const cx = Math.max(x0 + mw + 1.4, Math.min(x1 - mw - 1.4, P.stop.x));
+    const S = placeModel(world, 'lm-gas', 0, cx, z1 - 0.75);
+    if (!S) { building(world, x0, z0, x1, z1, { seed: R.int(1, 1e6), style: STYLES[0], floors: 1, shopS: true, roof: 'flat' }); return; }
+    const [hx0, hz0, hx1] = S.rect, ch = world.at(cx, z1 - 3), b = ch.main, tb = ch.sign;
+    // площадка под будкой и вокруг — тёмная плитка с пятнами масла
+    paveRect(world, Math.max(x0, hx0 - 4.5), hz0 - 1.2, Math.min(x1, hx1 + 4.5), z1, 0xd9b7a6);
+    for (const [ox, oz, r] of [[-3.6, -1.4, 0.7], [3.9, -2.2, 0.55], [1.2, -0.5, 0.4]]) b.disc(cx + ox, CURB + 0.012, z1 + oz, r, 9, 0x8a6a66, { f: 4 });
+    // вывеска «БЕНЗИН» на двух стойках у тротуара
+    const sxp = Math.min(x1 - 2.4, hx1 + 3.0), szp = z1 + 0.2, sh = 0.9, sw = sh * A.gas.asp;
+    for (const dx of [-sw / 2 - 0.1, sw / 2 + 0.1]) { b.cyl(sxp + dx, CURB, szp, 0.07, 0.07, 5.2, 6, 0x3f8f86); addCircle(sxp + dx, szp, 0.14, 'post'); }
+    b.box(sxp, CURB + 4.1, szp, sw + 0.3, sh + 0.24, 0.12, 0x2a2230);
+    const Mx = frameS(sxp - sw / 2, szp + 0.07); tb.setM(Mx); signQuad(tb, A.gas, sw / 2, 4.22, sh, 0.01); tb.setM(null);
+    halo(ch.halo, sxp, CURB + 4.7, szp + 0.3, 3.4, 0x4a3a18);
+    // шины, бочки и канистры по бокам
+    for (const [tx, tz, n] of [[hx0 - 1.3, z1 - 1.3, 3], [hx0 - 2.2, z1 - 1.0, 2]]) { if (tx < x0 + 0.5) continue; for (let i = 0; i < n; i++) b.cyl(tx, CURB + i * 0.24, tz, 0.36, 0.36, 0.24, 10, C.tire, { top: 0x4a4250 }); addCircle(tx, tz, 0.4, 'tires'); }
+    for (const [tx, tz, c] of [[hx1 + 2.3, z1 - 2.6, 0x3f8f86], [hx1 + 3.0, z1 - 2.9, 0xe35d4f], [hx1 + 2.6, z1 - 3.5, 0xffc93a]]) { if (tx > x1 - 0.5) continue; b.cyl(tx, CURB, tz, 0.3, 0.3, 0.9, 10, c, { top: shade(c, 0.8) }); for (const yy of [0.25, 0.6]) b.cyl(tx, CURB + yy, tz, 0.315, 0.315, 0.05, 10, shade(c, 0.8), { cap: false }); addCircle(tx, tz, 0.33, 'drum'); }
+    // заправщик у колонок и свет под навесом
+    world.person(cx + 0.35, z1 + 1.25, 0.25, { top: 0xfff6ea, bottom: 0x3f8f86, hat: 'cap', hatCol: 0xe35d4f, apron: 0x3f8f86, skin: 0xc98a6a });
+    pool(ch.halo, cx, z1 + 1.4, 10, 0x7a5a28);
+    P.door = { x: cx + 0.35, z: z1 + 1.25 }; P.site = S;
+    if (hz0 - z0 > 7) yard(world, x0, z0, x1, hz0 - 1.8, R);
   };
 }
 
@@ -591,9 +621,9 @@ export function buildPlan(world, A) {
   fruitStand(world, A, -9.7, 15.5, Math.PI / 2, 9);
   const plan = {
     M10: hallBlock(world, A), M21: parkBlock(world, A), M12: hotelBlock(world, A), M01: dealerBlock(world, A),
-    M32: { tpl: 'rows', ov: { S2: garage(world, A) } }, E11: casinoBlock(world, A), E02: clubBlock(world, A), M11: cafeBlock(world, A),
+    M32: { tpl: 'rows', ov: { S2: garage(world, A) } }, E10: { ov: { SW: gasStation(world, A, 'gas2') } }, E11: casinoBlock(world, A), E02: clubBlock(world, A), M11: cafeBlock(world, A),
     M02: villaBlock(world, A, true), E00: villaBlock(world, A, false),
-    M00: { tpl: 'rows' }, M31: { tpl: 'rows' }, M22: { tpl: 'rows' }, E12: { tpl: 'rows' },
+    M00: { tpl: 'rows' }, M31: { tpl: 'rows', ov: { S2: gasStation(world, A, 'gas') } }, M22: { tpl: 'rows' }, E12: { tpl: 'rows' },
   };
   return { plan, shore };
 }

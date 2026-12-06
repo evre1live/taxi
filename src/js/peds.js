@@ -1,5 +1,5 @@
 // Пешеходы: гуляют вокруг кварталов и по набережным, переходят по «зебрам», отскакивают от машины.
-import { blocks, CURB, MAIN, EAST, BRIDGES, CANAL, PW, VX, HZ, RT, VT, HT, BW } from './map.js';
+import { blocks, CURB, MAIN, EAST, BRIDGES, CANAL, PW, VX, HZ, RT, VT, HT, BW, nodes } from './map.js';
 import { rng } from './geom.js';
 import { randomLook } from './people.js';
 
@@ -33,6 +33,12 @@ export class Peds {
         A.links.push({ s: sS(A, xc), to: B, toS: sN(B, xc), ax: xc, az: a.z1 + O, bx: xc, bz: c.z0 - O });
         B.links.push({ s: sN(B, xc), to: A, toS: sS(A, xc), ax: xc, az: c.z0 - O, bx: xc, bz: a.z1 + O });
       }
+    }
+    // переход у светофора: какой это узел и какую улицу человек пересекает ('v' — идёт вдоль x, значит, поперёк вертикальной)
+    for (const p of P) for (const l of p.links) {
+      const mx = (l.ax + l.bx) / 2, mz = (l.az + l.bz) / 2; let best = null, bd = 30;
+      for (const n of nodes) { const d = Math.hypot(n.x - mx, n.z - mz); if (d < bd) { bd = d; best = n; } }
+      l.node = best; l.kind = Math.abs(l.bx - l.ax) > Math.abs(l.bz - l.az) ? 'v' : 'h';
     }
     // набережные
     const line = (x0, z0, x1, z1) => { const p = { closed: false, pts: [[x0, z0], [x1, z1]], len: Math.hypot(x1 - x0, z1 - z0), links: [] }; P.push(p); return p; };
@@ -110,7 +116,10 @@ export class Peds {
       } else if (w.st === 'wait') {
         // ждём у бордюра, пока рядом едет машина
         const l = w.link; p.moving = false; p.x = l.ax + w.ox; p.z = l.az + w.oz; p.a = turn(p.a, Math.atan2(l.bx - l.ax, l.bz - l.az), dt * 6);
-        if (w.t > 0.6 && (w.t > 6 || !this.carNear || !this.carNear((l.ax + l.bx) / 2, (l.az + l.bz) / 2))) { w.st = 'cross'; w.k = 0; w.t = 0; }
+        // у светофора — ждём, пока поперечной улице загорится красный (и только в его начале, чтобы успеть перейти); без светофора — пока нет машин
+        const sg = this.signals && l.node && l.node.sig ? this.signals : null;
+        const go = sg ? (sg.state(l.node, l.kind) === 'r' && sg.redFor(l.node, l.kind) < 4.5) || w.t > 26 : w.t > 6 || !this.carNear || !this.carNear((l.ax + l.bx) / 2, (l.az + l.bz) / 2);
+        if (w.t > 0.6 && go) { w.st = 'cross'; w.k = 0; w.t = 0; }
       } else if (w.st === 'cross') {
         const l = w.link, L = Math.hypot(l.bx - l.ax, l.bz - l.az);
         w.k += w.sp * 1.25 * dt / L;

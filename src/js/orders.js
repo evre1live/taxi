@@ -1,5 +1,5 @@
 // Заказы: предложение → подача → посадка → поездка → высадка → оплата.
-import { pois, routeTo, poiDistance, CURB } from './map.js';
+import { rides as pois, routeTo, poiDistance, poiTrip, parTime, CURB } from './map.js';
 import { CARS } from './vehicles.js';
 import { S, save } from './save.js';
 import { rng } from './geom.js';
@@ -33,7 +33,8 @@ export class Orders {
     if (K.lug) lug = true; else if (kind === 'rush' || kind === 'vip') lug = false;
     n = Math.min(n, seats);
     const fare = Math.round((5 + 12.5 * len * KM) * (1 + 0.2 * (n - 1)) * (this.rain ? 1.25 : 1) * (K.fareK || 1)); // в дождь такси нужнее — тариф на четверть выше
-    this.offer = { from, to, len, n, lug, fare, rain: !!this.rain, kind, par: (len / 9.2 + 12) * (K.parK || 1) };
+    const sig = poiTrip(from, to).sig; // светофоры на пути: на каждый — запас времени
+    this.offer = { from, to, len, n, lug, fare, rain: !!this.rain, kind, sig, par: parTime(len, sig) * (K.parK || 1) };
     this.set('offer'); this.h.sfx && this.h.sfx('offer');
   }
   accept() {
@@ -106,6 +107,7 @@ export class Orders {
   }
   pay() {
     const o = this.order, sus = S.up[S.car].susp, was = S.stats.rating;
+    o.dmg = this.car.damage || 0; // на побитой машине чаевых меньше
     const r = rateTrip(o, sus, was);
     const total = Math.max(0, o.fare + r.tip + r.bonus - r.cut);
     S.stats.rating = nextRating(was, r.stars); S.stats.rated = (S.stats.rated || 0) + 1;
@@ -162,6 +164,13 @@ export class Orders {
     } else this.route = null;
   }
   finish() { for (const p of this.pax) this.people.remove(p); this.pax = []; this.order = null; this.result = null; this.paid = false; this.next = this.R.range(3, 6); this.set('free'); }
+  // заказ сорван по вине водителя (кончился бензин): пассажир уходит, рейтинг падает
+  fail(text, stars = 1) {
+    if (!this.order || this.state === 'done' || this.state === 'free' || this.state === 'offer') return false;
+    const was = S.stats.rating; S.stats.rating = nextRating(was, stars); S.stats.rated = (S.stats.rated || 0) + 1; save();
+    this.cancel(); this.h.onToast && this.h.onToast(text, 'bad');
+    return true;
+  }
   cancel() { for (const p of this.pax) this.people.remove(p); this.pax = []; this.order = null; this.car.locked = false; this.car.doorTarget[0] = this.car.doorTarget[1] = 0; this.car.lidTarget = 0; this.next = 3; this.set('free'); }
   // события езды с пассажиром
   crash(v) {

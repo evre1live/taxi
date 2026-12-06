@@ -143,7 +143,7 @@ async function concept(id) {
       const [rid, rn] = m.from.split('#'); const rc = (state.models[rid] || {}).concepts || [];
       if (!rc[rn - 1]) throw new Error(`${id}: нет образа ${m.from}`);
       const L0 = spec.leads[m.lead || 'car'];
-      from = path.join(ROOT, rc[rn - 1].file); edit = edit || `${L0.edit} ${m.edit || m.prompt}. ${L0.editTail}`;
+      from = path.join(ROOT, rc[rn - 1].file); edit = edit || `${L0.edit} ${m.edit || m.prompt}. ${m.editTail || L0.editTail}`; // у полицейской машины своя окраска — свой хвост описания
     }
   }
   let body;

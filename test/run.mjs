@@ -8,6 +8,7 @@ const ctx = await b.newContext({ viewport: { width: 960, height: 540 }, hasTouch
 const mk = async () => { const p = await ctx.newPage(); p.logs = []; p.on('console', m => { if (m.type() === 'error') p.logs.push(m.text()); }); p.on('pageerror', e => p.logs.push('pageerror: ' + e.message)); await p.goto(URL0); await p.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 }); return p; };
 let page = await mk();
 const ev = (js) => page.evaluate(`(() => { const d = window.__dbg; ${js} })()`);
+const d6 = (t) => t === 'красный свет, авария, опасная езда у пешехода'; // квитанция называет каждое нарушение один раз
 
 // 1. меню и справка
 ok('меню открылось', await ev(`return d.G.state === 'menu' && document.querySelector('#s-menu').classList.contains('on')`));
@@ -15,17 +16,17 @@ await page.click('#m-play'); await frames(page, 2);
 ok('первый запуск показывает справку', await ev(`return d.G.state`) === 'help');
 await page.click('[data-a="helpok"]'); await frames(page, 2);
 ok('после справки идёт игра', await ev(`return d.G.state`) === 'play');
-await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 999;`);
+await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 999; d.weather.left = 900;`); // первый дождь отодвинут: сколько игрового времени уйдёт до проверок погоды, зависит от светофоров
 
 // 1б. модели машин из Tripo
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
 ok('модели такси загружены', await ev(`return ['taxi-palma', 'taxi-marina', 'taxi-costa'].every(k => d.model(k) && d.model(k).geo.index.count > 9000)`));
 ok('машина игрока — модель из Tripo', await ev(`return d.car.model`) === 'taxi-palma');
-ok('знаковые места: модели зданий встали вместо заглушек', await ev(`const s = d.world.sites; return s.length === 17 && s.every(x => x.mesh && !x.ph && x.mesh.parent === d.world.group && x.mesh.geometry.index.count > 30000)`), await ev(`return JSON.stringify(d.world.sites.map(x => [x.id, !!x.mesh, !!x.ph]))`));
+ok('знаковые места: модели зданий встали вместо заглушек', await ev(`const s = d.world.sites; return s.length === 19 && s.every(x => x.mesh && !x.ph && x.mesh.parent === d.world.group && x.mesh.geometry.index.count > 30000)`), await ev(`return JSON.stringify(d.world.sites.map(x => [x.id, !!x.mesh, !!x.ph]))`));
 ok('стены модели — препятствие, вход — у остановки', await ev(`const s = d.world.sites.find(x => x.id === 'lm-rio'), p = d.poiById('rio'), r = s.rect; const hit = d.queryColliders((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 4, []).some(c => c.tag === 'b' && Math.abs(c.x0 - r[0]) < 0.01 && Math.abs(c.z1 - r[3]) < 0.01); return hit && Math.abs((r[0] + r[2]) / 2 - p.stop.x) < 0.5 && r[3] < p.stop.z && p.stop.z - r[3] < 8`));
 await page.waitForFunction(() => window.__dbg.G.aoN >= 2, null, { timeout: 20000 }).catch(() => {});
 ok('тени в углах пересняты с моделями зданий', await ev(`return d.G.aoN >= 2 && !!d.G.ao && d.U.uAo.value === d.G.ao.rt.texture`), 'съёмок: ' + await ev(`return d.G.aoN || 1`));
-ok('у каждого адреса города своя модель', await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)); return d.pois.every(p => have.has(p.id))`), await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)); return d.pois.filter(p => !have.has(p.id)).map(p => p.id).join(',')`));
+ok('у каждого адреса города своя модель (у двух заправок — одна на двоих)', await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)); return d.pois.length === 18 && d.pois.every(p => have.has(p.model || p.id)) && d.world.sites.filter(x => x.id === 'lm-gas').length === 2`), await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)); return d.pois.filter(p => !have.has(p.model || p.id)).map(p => p.id).join(',')`));
 ok('огни модели светят вечером и отражаются в асфальте', await ev(`const m = d.model('lm-rio'); return m.meta.glow && m.meta.lights.length >= 3 && m.mat.map === m.tex && m.tex.image.width === 1024`));
 ok('поток — из моделей, кузова перекрашены', await ev(`return d.traffic.protos.length >= 10 && d.traffic.protos.every(p => p.model) && new Set(d.traffic.protos.map(p => p.tex.uuid)).size === d.traffic.protos.length`));
 ok('в магазине миниатюры трёх машин', await ev(`return ['palma', 'marina', 'costa'].every(k => (d.ui.thumbs[k] || '').length > 2000)`));
@@ -106,7 +107,8 @@ ok('«Продолжить» возвращает в игру', await ev(`return
 // 6. автосалон из города (E у остановки) и покупка
 // тему салона плееру подсовываем испорченной: игра должна скачать файл сама и сыграть его из памяти
 await page.route('**/audio/music-menu.mp3', r => r.request().resourceType() === 'media' ? r.fulfill({ status: 200, contentType: 'audio/mpeg', body: 'это не звук' }) : r.continue());
-await ev(`d.orders.cancel && d.orders.state !== 'free' && d.orders.cancel(); d.orders.next = 999; d.tp('dealer'); d.sim(0.5);`); await frames(page, 2);
+await ev(`d.orders.cancel && d.orders.state !== 'free' && d.orders.cancel(); d.orders.next = 999; d.tp('dealer'); d.sim(0.5);
+  { const q = d.sound; if (q.mel && q.tm && q.mel.currentTime > q.tm.end - 18) q.mel.currentTime = 12; }`); await frames(page, 2); // тема радио почти доиграла — отматываем: у самого конца игра честно начнёт следующую, а проверяем мы продолжение
 await page.keyboard.press('KeyE'); await frames(page, 3);
 ok('E у автосалона открывает магазин', await ev(`return d.G.state`) === 'shop');
 await page.waitForFunction(() => { const s = window.__dbg.sound; return s.track === 'menu' && !s.mel.paused && s.mel.currentTime > 0.2; }, null, { timeout: 15000 }).catch(() => {});
@@ -156,7 +158,7 @@ ok('таксист за рулём, в потоке — водители', await
 const shown0 = await ev(`d.tp('rio'); d.sim(0.2); return 0`); await frames(page, 3);
 const shownA = await ev(`return d.people.shown`);
 await ev(`d.ride('rio', 'market', 2, false); d.sim(0.2);`); await frames(page, 3);
-ok('пассажиры после посадки сидят в салоне', await ev(`const o = d.orders; return o.state === 'ride' && o.pax.length === 2 && o.pax.every(p => p.inCar && !p.vis && p.ride && p.ride.host === d.car && d.car.seat(p.ride.i)) && o.pax[0].ride.i === 2 && o.pax[1].ride.i === 3`) && (await ev(`return d.people.shown`)) >= shownA + 2, 'в кадре было ' + shownA + ', стало ' + await ev(`return d.people.shown`));
+ok('пассажиры после посадки сидят в салоне', await ev(`const o = d.orders; return o.state === 'ride' && o.pax.length === 2 && o.pax.every(p => p.inCar && !p.vis && p.ride && p.ride.host === d.car && d.car.seat(p.ride.i)) && o.pax[0].ride.i === 2 && o.pax[1].ride.i === 3`) && await ev(`return !d.people.folk || d.people.shownPax === 2`), 'в кадре было ' + shownA + ', стало ' + await ev(`return d.people.shown + ', из них пассажиров в салоне ' + d.people.shownPax`)); // прохожие за это время входят в кадр и выходят — считаем самих пассажиров
 await ev(`d.orders.cancel(); d.sim(0.2);`); await frames(page, 2); void shown0;
 // 7г. погода: дождь приходит сам; мокрая дорога, лужи с отражениями, зонты, брызги, тариф; в настройках выключается
 ok('погода: дождь по расписанию, пока сухо', await ev(`const w = d.weather; return w.on && w.force == null && w.rain === 0 && w.wet === 0 && w.left > 0 && d.S.set.rain === true && !d.engine.scene.getObjectByName('rain').visible`));
@@ -165,8 +167,17 @@ ok('дождь: струи, мокрая земля, свет тусклее, т
 ok('дождь: лужи с отражениями (высокая графика)', await ev(`const p = d.engine.post; return p.on ? d.U.uWetQ.value === 3 && !!p.rt.depthTexture && p.mOut.uniforms.uRefl.value === 1 && p.mOut.uniforms.uRefK.value > 5 : d.U.uWetQ.value <= 1`), await ev(`const p = d.engine.post; return 'обработка ' + p.on + ', глубина ' + p.depthOk + ', уровень ' + d.U.uWetQ.value`));
 ok('дождь: прохожие под зонтами, на пляже не загорают', await ev(`const P = d.people; return !P.folk || (P.umbOn && P.m.umb.visible && P.rain > 0.8)`));
 ok('дождь: дорога скользкая, тариф на четверть выше', await ev(`const o = d.orders; if (o.state !== 'free') o.cancel(); const m = []; for (let i = 0; i < 6; i++) { o.rain = i % 2 === 0; o.makeOffer(); const f = o.offer; m.push(f.rain === o.rain && f.fare === Math.round((5 + 12.5 * f.len * 0.0025) * (1 + 0.2 * (f.n - 1)) * (o.rain ? 1.25 : 1) * (d.KINDS[f.kind].fareK || 1))); o.decline(); } o.next = 1e9; return d.car.wet > 0.9 && m.every(Boolean)`));
-await ev(`d.G.auto = true; d.ride('market', 'rio', 1, false); d.sim(11);`); await frames(page, 10); // первые секунды автопилот разворачивается через тротуар — там брызг нет
+// первые секунды автопилот разворачивается через тротуар — там брызг нет, а на первом же перекрёстке может ждать зелёного.
+// Брызги рисуются только в настоящих кадрах, поэтому сперва доводим машину до ровного хода по дороге без красного впереди
+await page.waitForFunction(() => { const s = window.__dbg.sound; return s.L.rain && s.L.wet; }, null, { timeout: 30000 }).catch(() => {});
+await ev(`d.G.auto = true; d.ride('market', 'rio', 1, false); d.sim(6); for (let i = 0; i < 100 && d.orders.state === 'ride'; i++) { const c = d.car, sg = d.signals.ahead(c.x, c.z, Math.sin(c.a), Math.cos(c.a), 50);
+  if (c.vf > 7 && !c.onWalk && d.surfaceR(c.x, c.z) === 'road' && !(sg && sg.state !== 'g')) break; d.sim(0.5); }`);
+// шелест шин по мокрой дороге слышен, пока машина едет: берём наибольшую громкость за дюжину кадров
+const wetSnd = await page.evaluate(() => new Promise(res => { let n = 0, m = -1, r = -1; const f = () => { const s = window.__dbg.sound; if (s.L.wet) m = Math.max(m, s.L.wet.g.gain.value); if (s.L.rain) r = Math.max(r, s.L.rain.g.gain.value); if (++n < 12) requestAnimationFrame(f); else res({ wet: +m.toFixed(3), rain: +r.toFixed(3), ask: +window.__dbg.sound.wetK.toFixed(2) }); }; requestAnimationFrame(f); }));
 ok('дождь: из-под колёс летят брызги', await ev(`return d.dfx.count.spray > 0`), await ev(`return 'скорость ' + d.car.vf.toFixed(1) + ', брызг ' + (d.dfx.count.spray || 0)`));
+ok('дождь слышно: запись шума дождя и шелест шин по мокрой дороге', wetSnd.rain > 0.3 && wetSnd.wet > 0.02, JSON.stringify(wetSnd));
+ok('гроза: в сильный дождь время от времени гремит гром', await ev(`const w = d.weather; w.thunder = 0.2; w.events.length = 0; d.sim(0.5); window.__th = { ev: w.events.filter(e => e === 'thunder').length, next: +w.thunder.toFixed(1), n0: d.sound.plays.thunder || 0 }; return window.__th.ev === 1 && w.thunder > 15 && w.thunder < 47`)
+  && (await frames(page, 3), await ev(`return (d.sound.plays.thunder || 0) === window.__th.n0 + 1 && d.weather.events.length === 0`)), await ev(`return JSON.stringify(window.__th) + ', сыграно ' + (d.sound.plays.thunder || 0)`));
 await ev(`d.G.auto = false; d.orders.cancel(); d.H.setting('quality', d.S.set.quality = 'low'); d.sim(0.2);`); await frames(page, 3);
 ok('дождь на слабой графике — без луж и отражений', await ev(`return d.U.uWetQ.value === 0 && !d.engine.post.on && d.engine.scene.getObjectByName('rain').material.uniforms.uLayers.value === 2`));
 await ev(`d.H.setting('quality', d.S.set.quality = 'high'); d.rain(null); d.weather.rain = 0.9; d.S.set.rain = false; d.H.setting('rain', false); d.sim(9);`); await frames(page, 3);
@@ -180,7 +191,7 @@ ok('виды пассажиров: все встречаются, VIP — тол
   return ['normal', 'rush', 'tourist', 'vip', 'fragile'].every(k => c[k] > 150) && c.normal > c.rush && !lo.vip && lo.rush > 300`));
 const kd = await ev(`const o = d.orders, out = {}; if (o.state !== 'free') o.cancel(); o.rain = false;
   for (const k of ['rush', 'tourist', 'vip', 'fragile', 'normal']) { o.forceKind = k; o.makeOffer(); const f = o.offer, K = d.KINDS[k], base = (5 + 12.5 * f.len * 0.0025) * (1 + 0.2 * (f.n - 1));
-    out[k] = f.kind === k && f.fare === Math.round(base * (K.fareK || 1)) && Math.abs(f.par - (f.len / 9.2 + 12) * (K.parK || 1)) < 1e-6 && (!K.n || (f.n >= K.n[0] && f.n <= K.n[1])) && (!K.lug || f.lug) && !((k === 'rush' || k === 'vip') && f.lug)
+    out[k] = f.kind === k && f.fare === Math.round(base * (K.fareK || 1)) && Math.abs(f.par - (f.len / 9.2 + 12 + 4.5 * f.sig) * (K.parK || 1)) < 1e-6 && f.sig >= 0 && !f.from.svc && !f.to.svc && (!K.n || (f.n >= K.n[0] && f.n <= K.n[1])) && (!K.lug || f.lug) && !((k === 'rush' || k === 'vip') && f.lug)
       && (k === 'normal' ? document.querySelector('#of-kind').classList.contains('hide') : document.querySelector('#of-kind b').textContent === K.name && document.querySelector('#of-kind').classList.contains('k-' + k)); o.decline(); }
   o.forceKind = null; o.next = 1e9; return out`);
 ok('заказ каждого вида: тариф, время, число людей, пометка на карточке', Object.values(kd).every(Boolean), JSON.stringify(kd));
@@ -202,6 +213,98 @@ const rt = await ev(`const o = d.orders, S = d.S; S.stats.rating = 4.7; d.ride('
   d.ride('market', 'club', 1, false, 'vip'); o.order.crashes = 2; o.order.time = 10; o.pay(); const dn = S.stats.rating; o.finish(); o.next = 1e9; d.sim(0.3); return { up, dn, card, rated: S.stats.rated }`); await frames(page, 3);
 ok('рейтинг водителя растёт и падает, виден на карточке итога и в строке состояния', rt.up === 4.73 && rt.dn === 4.36 && /Рейтинг ★ 4,7/.test(rt.card) && /\|5\|«Успели! Спасибо вам!»\|За скорость \+\$/.test(rt.card) && /★ 4,4/.test(await ev(`return document.querySelector('#st-sub').textContent`)), JSON.stringify(rt));
 await ev(`const k = ${keep5}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); d.S.stats.rating = 4.7; d.S.stats.rated = 0; d.ui.setMoney(d.S.money, false); d.H.setting('rain', true); d.sim(0.2);`); await frames(page, 2);
+// 7е. город с правилами: светофоры, полиция и штрафы, топливо и заправки, платный ремонт
+await page.waitForFunction(() => { const s = window.__dbg.sound; return s.L.siren && s.L.pump && s.vbank; }, null, { timeout: 30000 }).catch(() => {});
+const keep6 = await ev(`d.sound.plays = {}; return JSON.stringify({ money: d.S.money, stats: d.S.stats, fuel: d.S.fuel, dents: d.S.dents })`); // проверки ниже платят штрафы и жгут бензин — потом вернём как было
+await ev(`if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9; d.G.auto = false; d.rain(0); d.car.repair(); d.S.dents[d.S.car] = []; d.S.fuel[d.S.car] = d.CARS[d.S.car].tank; d.police.reset(); d.police.cool = 0; d.S.money = 300;
+  window.__inp = { thr: 0, steer: 0, hand: false, abs: null }; d.input.poll = () => window.__inp;
+  const cops = () => d.traffic.cars.filter(q => q.cop);
+  // патрульную машину k — на ребро e, в s метрах от узла from
+  window.__cop = (k, e, from, s) => { const c = cops()[k], T = d.nodes[c.to]; if (T.lock === c) T.lock = null; d.traffic.setHot(c, false); c.e = e; c.from = from; c.to = e.a === from ? e.b : e.a; c.s = s; c.st = 'edge'; c.turn = null; c.next = null; c.hold = null; c.rel = null; c.lane = 0; c.v = 0; c.bumped = 0; d.traffic.place(c); c.a = Math.atan2(c.fx, c.fz); return c; };
+  window.__far = () => { const e = d.edges.find(q => q.kind === 'v' && q.vi === 7); cops().forEach((c, k) => window.__cop(k, e, e.a, 18 + k * 14)); };
+  window.__sig = (n, kind, col) => { const S = d.signals; S.time = n.sig.off + ({ h: { g: 2, y: 9, r: 12 }, v: { g: 12, y: 19, r: 2 } })[kind][col]; S.phase(); S.paint(); };
+  window.__n22 = d.signals.list.find(q => q.i === 2 && q.j === 2); window.__eW = d.edges.find(q => q.kind === 'h' && q.hj === 2 && d.nodes[q.b] === window.__n22);
+  window.__noFoot = () => { d.police.foot = []; d.police.footT = 1e9; };
+  // к перекрёстку с запада на красный, полный газ, пока не случится dn или не выйдет время
+  // в сценах с полицией и топливом обычные машины для такси — призраки: иначе исход зависит от того, кто случайно окажется на пути
+  window.__runRed = (cop) => { const n = window.__n22; d.traffic.ghost = true; window.__far(); if (cop) window.__cop(0, window.__eW, window.__eW.a, window.__eW.len - 45); d.police.reset(); d.police.cool = 0; d.police.last = {}; d.car.place(n.x - 34, n.z + 1.6, Math.PI / 2); window.__inp = { thr: 1, steer: 0, hand: false, abs: null };
+    for (let i = 0; i < 130 && d.police.state === 'calm' && d.car.x < n.x + 12; i++) { window.__sig(n, 'h', 'r'); d.sim(1 / 30); } };
+  window.__halt = () => { window.__inp = { thr: -1, steer: 0, hand: false, abs: null }; d.sim(1.3); window.__inp = { thr: 0, steer: 0, hand: true, abs: null }; d.sim(1.6); window.__inp.hand = false; };`);
+ok('светофоры: 12 перекрёстков, сигнал на каждом плече, двум улицам разом зелёный не горит', await ev(`const S = d.signals, n = S.list[0], t0 = S.time; let bad = 0, seq = '';
+  // ровно один круг с начала зелёного у первого перекрёстка: откуда ни начни проверку, порядок сигналов выйдет один и тот же
+  for (let i = 0; i < 400; i++) { S.time = n.sig.off + 0.02 + i * 0.05; S.phase(); for (const q of S.list) if (q.sig.h !== 'r' && q.sig.v !== 'r') bad++; const c = n.sig.h + n.sig.v; if (!seq.endsWith(c + ' ')) seq += c + ' '; }
+  S.time = t0; S.phase(); for (const q of S.list) q.sig.dirty = true; S.paint();
+  window.__sigSeq = seq + '· ' + [S.list.length, S.arms.length, S.heads.length, S.lamp.count, S.strip.count, bad].join('/');
+  return S.list.length === 12 && S.arms.length === 48 && S.heads.length === 64 && S.lamp.count === 192 && S.strip.count === 48 && bad === 0 && S.list.every(q => q.out.length === 4) && seq === 'gr yr rg ry '`), await ev(`return window.__sigSeq`));
+const fl = await ev(`const T = d.traffic; let red = 0, grn = 0; d.car.place(37, -2, 0); window.__far();
+  for (let i = 0; i < 30 * 70; i++) { const B = T.cars.map(c => ({ st: c.st, to: c.to, kind: c.e.kind, s: c.s, e: c.e })); d.sim(1 / 30);
+    T.cars.forEach((c, k) => { const b = B[k], n = d.nodes[b.to]; if (!n.sig || b.st !== 'edge' || c.cop) return; const line = b.e.len - ((b.kind === 'h' ? n.bx : n.bz) + 4.6 + 4.1) - c.len / 2;
+      // красным считается проезд стоп-линии, когда красный горит уже дольше полсекунды: кто был у самой линии в миг смены сигнала, тот проезжает
+      if (b.s < line && (c.st === 'turn' || (c.e === b.e && c.s >= line))) { if (n.sig[b.kind] === 'r' && (b.kind === 'h' ? n.sig.hRed : n.sig.vRed) > 0.5) red++; else grn++; } }); }
+  return { red, grn, idle: Math.round(Math.max(...T.cars.map(c => c.idle || 0))) }`);
+ok('поток: на красный стоит, на зелёный едет, заторов нет', fl.red === 0 && fl.grn >= 10 && fl.idle < 45, JSON.stringify(fl));
+const apr = await ev(`const n = window.__n22, c = d.car, line = n.x - (n.bx + 4.6 + 4.1); window.__far(); d.police.reset();
+  c.place(n.x - 62, n.z + 1.6, Math.PI / 2); d.pilot.nav = { pts: [[c.x, c.z], [n.x + 70, n.z + 1.6]], len: 132 };
+  const run = (sec, col) => { for (let i = 0; i < 60 * sec; i++) { window.__sig(n, 'h', col); d.pilot.nav.pts[0] = [c.x, c.z]; d.pilot.nav.len = n.x + 70 - c.x; c.update(1 / 60, d.pilot.input(1 / 60), []); } };
+  run(10, 'r'); const nose = c.x + c.len / 2, v = c.speed; run(4, 'g'); d.pilot.nav = null;
+  return { gap: +(line - nose).toFixed(2), v: +v.toFixed(2), went: +(c.x - (nose - c.len / 2)).toFixed(1) }`);
+ok('автопилот из проверок встаёт у стоп-линии на красный и едет на зелёный', apr.gap > 0 && apr.gap < 2.5 && apr.v < 0.2 && apr.went > 8, JSON.stringify(apr));
+ok('пешеходные переходы у светофоров знают свой узел и улицу', await ev(`const L = d.peds.paths.flatMap(p => p.links); return L.length > 40 && L.every(l => l.node && (l.kind === 'h' || l.kind === 'v')) && L.filter(l => l.node.sig).length > 20 && d.peds.signals === d.signals`));
+ok('патруль: три машины в потоке, модель из Tripo, мигалка молчит', await ev(`const c = d.traffic.cars.filter(q => q.cop), m = d.model('traffic-police'); return c.length === 3 && !!m && c.every(q => q.mesh.geometry === m.geo && q.bar && !q.bar.visible && !q.hot)`));
+// красный свет при патруле: требование остановиться → встал → квитанция
+const rA = await ev(`const m0 = d.S.money, r0 = d.S.stats.rating, t0 = d.S.stats.tickets; window.__runRed(true); const cop = d.traffic.cars.filter(q => q.cop)[0];
+  const a = { st: d.police.state, hot: cop.hot, reds: d.police.reds, voice: d.sound.lastVoice }; d.sim(0.4); return { a, m0, r0, t0 };`);
+await frames(page, 3);
+const rA2 = await ev(`const cop = d.traffic.cars.filter(q => q.cop)[0], w = document.querySelector('#wanted'), hud = { banner: !w.classList.contains('hide') && document.querySelector('#wn-t').textContent, badge: document.querySelector('#cop').className, bar: cop.bar.visible };
+  window.__halt(); const t = d.police.lastTicket; return { hud, st: d.police.state, money: d.S.money, rating: d.S.stats.rating, tickets: d.S.stats.tickets, t, hot: cop.hot, toast: document.querySelector('#toast').textContent, cls: document.querySelector('#toast').className, voice: d.sound.lastVoice, snd: d.sound.plays.ticket || 0 };`);
+ok('проезд на красный при патруле: «остановитесь», мигалка и значок', rA.a.st === 'stop' && rA.a.hot && rA.a.reds >= 1 && rA2.hud.banner === 'Полиция: остановитесь!' && rA2.hud.badge.includes('hot') && rA2.hud.bar, JSON.stringify([rA.a, rA2.hud]));
+ok('остановился — штраф $12, рейтинг чуть ниже, патруль успокоился', rA2.st === 'calm' && rA2.money === rA.m0 - 12 && rA2.t.sum === 12 && !rA2.t.ran && rA2.t.by === 'car' && Math.abs(rA2.rating - (rA.r0 - 0.03)) < 1e-9 && rA2.tickets === rA.t0 + 1 && !rA2.hot && rA2.toast === 'Штраф $12: красный свет' && rA2.cls.includes('bad'), JSON.stringify(rA2));
+ok('нет свидетелей — нет штрафа', await ev(`const m0 = d.S.money, r = d.police.reds; window.__noFoot(); window.__runRed(false); window.__inp.thr = 0; d.sim(0.5); return d.police.reds === r + 1 && d.police.state === 'calm' && d.S.money === m0 && !d.police.eye`));
+const rC = await ev(`const m0 = d.S.money; window.__noFoot(); window.__runRed(true); d.police.last.red = 1e9; let t = 0; while (d.police.state === 'stop' && t < 13) { d.sim(0.25); t += 0.25; } const st = d.police.state, far = d.police.route; d.sim(3.4);`
+  + ` return { m0, t, st, far: Math.round(far) };`);
+await frames(page, 3);
+const rC2 = await ev(`const banner = document.querySelector('#wn-t').textContent, S0 = d.sound, snd = { voice: S0.lastVoice, ask: +S0.sirenK.toFixed(2), gain: S0.L.siren ? +S0.L.siren.g.gain.value.toFixed(3) : -1 }; window.__snd6 = snd; d.police.report('crash'); d.sim(0.1); d.police.last = {}; d.police.report('crash'); d.police.last = {}; d.police.report('ped'); window.__halt(); const t = d.police.lastTicket; snd.after = S0.lastVoice; return { banner, st: d.police.state, money: d.S.money, t, snd };`);
+ok('не остановился — через семь секунд погоня', rC.st === 'chase' && rC.t >= 6.5 && rC.t <= 8 && /^Погоня · до отрыва \d+ м$/.test(rC2.banner), JSON.stringify([rC, rC2.banner]));
+ok('догнали: штраф вдвое, новые нарушения в ту же квитанцию, но не больше $60', rC2.st === 'calm' && rC2.t.ran && rC2.t.bill.join() === 'red,crash,crash,ped' && rC2.t.sum === 60 && rC2.money === rC.m0 - 60 && d6(rC2.t.text), JSON.stringify(rC2));
+ok('оторвался от погони — штрафа нет', await ev(`const m0 = d.S.money, e0 = d.S.stats.escapes; window.__noFoot(); window.__runRed(true); d.police.set('chase'); d.car.place(300, 115.6, Math.PI / 2); window.__inp = { thr: 0.3, steer: 0, hand: false, abs: null };
+  let t = 0; while (t < 12 && d.police.state !== 'calm') { d.sim(0.25); t += 0.25; } window.__inp.thr = 0; const cop = d.traffic.cars.filter(q => q.cop)[0];
+  return d.police.state === 'calm' && d.S.stats.escapes === e0 + 1 && d.S.money === m0 && !cop.hot && !cop.bar.visible && document.querySelector('#toast').textContent === 'Оторвались от погони'`));
+ok('постовой свистит и штрафует без погони', await ev(`d.police.footT = 0; d.sim(0.05); const f = d.police.foot.find(p => p.static) || d.police.foot[0]; if (!f) return false; window.__far(); d.police.reset(); d.police.cool = 0; d.police.last = {};
+  d.car.place(f.x + 6, f.z + 7, 0); d.sim(0.05); const m0 = d.S.money, eye = d.police.eye, w0 = d.sound.plays.whistle || 0, seen = d.police.report('ped'), pend = !!d.police.pend, st = d.police.state; d.sim(1.6); const t = d.police.lastTicket;
+  window.__snd6.whistle = (d.sound.plays.whistle || 0) - w0; window.__snd6.foot = d.sound.lastVoice;
+  return d.police.foot.length >= 4 && eye && seen && pend && st === 'calm' && t.by === 'foot' && t.sum === 10 && d.S.money === m0 - 10`));
+// топливо
+const fu = await ev(`const E = d.CARS[d.S.car], c = d.car; window.__far(); d.police.reset(); d.police.on = false; d.S.fuel[d.S.car] = E.tank; c.place(-140, 39.6, Math.PI / 2); window.__inp = { thr: 1, steer: 0, hand: false, abs: null };
+  const x0 = c.x; d.sim(6); const used = E.tank - d.S.fuel[d.S.car], dist = c.x - x0; window.__inp.thr = 0;
+  d.S.fuel[d.S.car] = E.tank * 0.12; c.place(40, 39.6, Math.PI / 2); d.sim(0.6); const nav = d.G.nav && { id: d.G.nav.poi.id, len: Math.round(d.G.nav.route.len) }, toast = document.querySelector('#toast').textContent;
+  return { used: +used.toFixed(3), dist: +dist.toFixed(1), min: +(dist * E.tank / E.range).toFixed(3), max: +(dist * 1.4 * E.tank / E.range).toFixed(3), nav, toast }`);
+await frames(page, 3);
+ok('бензин уходит с дорогой и газом', fu.used > fu.min && fu.used <= fu.max * 1.02 && fu.dist > 40, JSON.stringify(fu));
+ok('мало топлива: предупреждение, красный указатель, маршрут к ближней заправке', fu.nav && fu.nav.id === 'gas' && fu.nav.len > 30 && fu.toast.startsWith('Мало топлива') && await ev(`return document.querySelector('#fuel').classList.contains('low') && d.G.zoneP === d.poiById('gas')`), JSON.stringify(fu));
+const gs = await ev(`const E = d.CARS[d.S.car], st = d.poiById('gas').stop; d.car.place(st.x, st.z, st.ang); d.S.money = 100; d.S.fuel[d.S.car] = E.tank * 0.25; window.__inp.thr = 0; d.sim(0.4); return { enter: d.G.enter && d.G.enter.id, need: Math.round(E.tank * 0.75 * 0.4) };`);
+await frames(page, 3);
+const gs2 = await ev(`const E = d.CARS[d.S.car], hint = document.querySelector('#hint').textContent; d.H.accept(); const on = !!d.G.fueling, Q = window.__snd6; Q.gas1 = d.sound.lastVoice; Q.pumpOn = d.sound.pumpOn; Q.nozzle = d.sound.plays.nozzle || 0; window.__inp.thr = 1; d.sim(0.6); const mid = d.S.fuel[d.S.car] / E.tank, x1 = d.car.speed; d.sim(4); window.__inp.thr = 0;
+  Q.gas2 = d.sound.lastVoice; Q.pumpOff = !d.sound.pumpOn; Q.ding = d.sound.plays.pump_ding || 0;
+  return { hint, on, mid: +mid.toFixed(2), held: x1 < 0.2, full: d.S.fuel[d.S.car] / E.tank > 0.97, money: d.S.money, toast: document.querySelector('#toast').textContent, done: !d.G.fueling };`);
+ok('у колонки: подсказка с ценой, бак наполняется, деньги списаны', gs.enter === 'gas' && gs2.hint.includes('заправить: $' + gs.need) && gs2.on && gs2.mid > 0.26 && gs2.mid < 0.9 && gs2.held && gs2.done && gs2.money === 100 - gs.need && gs2.toast.startsWith('Залито '), JSON.stringify([gs, gs2]));
+const tw = await ev(`const E = d.CARS[d.S.car], c = d.car; d.sim(4); d.ride('club', 'market', 1, false, 'normal'); c.place(-100, 39.6, Math.PI / 2); d.S.fuel[d.S.car] = 0.12; d.S.money = 50; const r0 = d.S.stats.rating, n0 = d.G.towed || 0; window.__inp = { thr: 1, steer: 0, hand: false, abs: null };
+  d.sim(3); const dry = c.noFuel, v1 = c.speed; let t = 0; while (t < 30 && (d.G.towed || 0) === n0) { d.sim(0.25); t += 0.25; } window.__inp.thr = 0; const gp = d.pois.filter(p => p.func === 'fuel').some(p => Math.hypot(p.stop.x - c.x, p.stop.z - c.z) < 0.5);
+  window.__snd6.stall = d.sound.plays.stall || 0; window.__snd6.tow = d.sound.plays.tow || 0;
+  return { dry, v1: +v1.toFixed(1), t, gp, fuel: +(d.S.fuel[d.S.car] / E.tank).toFixed(2), money: d.S.money, os: d.orders.state, rating: d.S.stats.rating, r0, noFuel: c.noFuel, toast: document.querySelector('#toast').textContent };`);
+ok('пустой бак: мотор глохнет, буксир везёт на заправку за $20, заказ сорван', tw.dry && tw.gp && tw.fuel === 0.18 && tw.money === 30 && tw.os === 'free' && tw.rating < tw.r0 && !tw.noFuel && tw.toast === 'Буксир до заправки: −$20', JSON.stringify(tw));
+// ремонт
+const rp = await ev(`const c = d.car, id = d.S.car; d.police.on = true; d.sim(4); c.repair(); d.S.dents[id] = []; const v0 = c.P.vmax; for (const [x, z] of [[0.9, 1.5], [-0.9, -1.2], [0.9, -0.3]]) c.dent({ x: c.x + x, z: c.z + z, nx: -Math.sign(x), nz: 0 }, 7); d.sim(0.1);
+  const info = d.H.repairInfo(), saved = d.S.dents[id].length, slow = c.P.vmax / v0, o = { kind: 'normal', fare: 20, time: 10, par: 60, crashes: 0, scares: 0, jolts: 0, cargo: 5 }, tip0 = d.rateTrip(o, 0, 4.7).tip, tip1 = d.rateTrip({ ...o, dmg: c.damage }, 0, 4.7).tip;
+  d.S.money = 10; d.H.garage(); const sel = d.ui.garSel, n = document.querySelectorAll('.g-item').length, b0 = document.querySelector('#g-btn').textContent; d.H.repair(); const poor = c.dents.length; d.S.money = 100; d.ui.renderGarage(); const b1 = document.querySelector('#g-btn').textContent; d.H.repair();
+  const out = { info, saved, slow: +slow.toFixed(3), tip0, tip1, sel, n, b0, poor, b1, money: d.S.money, left: c.dents.length, savedAfter: d.S.dents[id].length, v: +(c.P.vmax / v0).toFixed(3), state: d.G.state, b2: document.querySelector('#g-btn').textContent }; window.__snd6.fix = d.sound.lastVoice; window.__snd6.repair = d.sound.plays.repair || 0; d.H.back(); return out;`);
+ok('вмятины: машина медленнее, чаевых меньше, всё записано в сохранение', rp.info.n === 3 && rp.saved === 3 && rp.info.damage > 0.5 && Math.abs(rp.slow - (1 - 0.1 * rp.info.damage)) < 0.002 && rp.tip1 < rp.tip0 && rp.info.price === Math.round(8 + 44 * rp.info.damage), JSON.stringify(rp));
+ok('гараж: ремонт платный — пятая строка, не хватает денег — не чинят, заплатил — кузов цел', rp.state === 'garage' && rp.sel === 'repair' && rp.n === 5 && rp.b0.includes('Нужно $' + rp.info.price) && rp.poor === 3 && rp.b1 === 'Починить за $' + rp.info.price && rp.money === 100 - rp.info.price && rp.left === 0 && rp.savedAfter === 0 && rp.v === 1 && rp.b2 === 'Чинить нечего', JSON.stringify(rp));
+const s6 = await ev(`return window.__snd6`);
+ok('голоса и звуки города с правилами: рупор патруля, сирена, свисток, квитанция, колонка, буксир, гайковёрт', /^cop_stop2?$/.test(rA.a.voice) && rA2.voice === 'cop_ticket' && rA2.snd >= 1 && s6.voice === 'cop_chase' && s6.ask >= 0.18 && s6.gain > 0.02 && s6.after === 'cop_run' && s6.whistle === 1 && s6.foot === 'cop_ticket'
+  && s6.gas1 === 'gas_hello' && s6.pumpOn && s6.nozzle >= 1 && s6.gas2 === 'gas_done' && s6.pumpOff && s6.ding >= 1 && s6.stall >= 1 && s6.tow >= 1 && s6.fix === 'fix_done' && s6.repair === 1, JSON.stringify([rA.a.voice, rA2.voice, rA2.snd, s6]));
+ok('заправки — не адреса для пассажиров', await ev(`const o = d.orders; let bad = 0; for (let i = 0; i < 120; i++) { o.makeOffer(); if (o.offer.from.svc || o.offer.to.svc) bad++; o.decline(); } o.next = 1e9; return bad === 0 && d.pois.filter(p => p.svc && p.func === 'fuel').length === 2`));
+await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
+  d.S.fuel[d.S.car] = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);
 // 8. сохранение переживает перезагрузку
 // сторож тишины: плеер «играет», но звука нет — игра сама уходит на музыку из кода
 await ev(`const s = d.sound; s.mprobe.getFloatTimeDomainData = (b) => b.fill(0); s.scene = null; s.setScene('menu');`);
@@ -209,6 +312,7 @@ await page.waitForFunction(() => !window.__dbg.sound.recMusic, null, { timeout: 
 ok('плеер молчит — включается музыка из кода', await ev(`return d.sound.recMusic === false && d.sound.viaBlob === true`));
 await page.waitForTimeout(400); const errs1 = page.logs.slice(); await page.close(); page = await mk();
 ok('сохранение загружено', await ev(`return d.S.money === 40 && d.S.car === 'marina' && d.S.up.marina.tires === 1 && d.S.stats.trips === 1 && d.S.set.mapRot === true`));
+ok('бак и вмятины пережили перезагрузку', await ev(`return Math.abs(d.S.fuel.marina - 12.5) < 0.2 && d.S.fuel.palma > 20 && d.S.fuel.palma <= d.CARS.palma.tank && d.S.dents.marina.length === 1 && d.car.dents.length === 1 && d.car.damage > 0`), await ev(`return JSON.stringify([d.S.fuel, d.S.dents.marina.length, d.car.dents.length])`));
 ok('в меню «Продолжить»', await ev(`return document.querySelector('#m-play').textContent`) === 'Продолжить');
 await page.click('#m-play'); await frames(page, 2);
 ok('справка второй раз не показывается', await ev(`return d.G.state`) === 'play');
@@ -252,7 +356,7 @@ page = await fctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs
 await page.goto(URL0); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
 ok('без моделей: игра запускается на машинах из кода', await ev(`return d.car.model === null && d.car.wheels.length === 4 && d.traffic.protos.every(p => !p.model)`));
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 30000 }).catch(() => {});
-ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 17 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
+ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 19 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
 ok('без моделей: люди — фигурки из частей', await ev(`const P = d.people; return !P.folk && P.types.length === 0 && P.m.torso.visible`));
 ok('без моделей: в машинах никого, игра идёт', await ev(`return d.car.seats === null && d.car.seat(0) === null && d.traffic.cars.every(c => !c.seats)`));
 await page.click('#m-play'); await frames(page, 2); await page.click('[data-a="helpok"]'); await frames(page, 2);
@@ -265,6 +369,8 @@ await b.close();
 // страж выпуска: в игру должны уйти настоящие записи, а не заглушки для проверок
 const man = JSON.parse((await import('node:fs')).readFileSync(new URL('../assets/audio/manifest.json', import.meta.url), 'utf8'));
 ok('звук — настоящие записи, не заглушки', !man.fake, 'в assets/audio лежат заглушки: нужны записи в art/audio/raw и python3 tools/audio.py build');
+ok('звук: записи дождя, сирены, заправки и служебные реплики собраны', ['whistle', 'ticket', 'nozzle', 'pump_ding', 'stall', 'tow', 'repair', 'thunder'].every(k => man.sfx[k] && man.sfx[k].length) && ['rain', 'wet', 'siren', 'pump'].every(k => man.loops[k] && man.loops[k].end - man.loops[k].start > 3)
+  && ['cop_stop', 'cop_stop2', 'cop_chase', 'cop_ticket', 'cop_run', 'gas_hello', 'gas_done', 'fix_done'].every(k => man.voice && man.voice.lines[k] && man.voice.lines[k][1] > 1.5 && man.voice.lines[k][1] < 3.2), 'звуков ' + Object.keys(man.sfx).length + ', петель ' + Object.keys(man.loops).length + ', реплик ' + Object.keys((man.voice || { lines: {} }).lines).length);
 const errs = [...errs1, ...errs2, ...errs3].filter(l => !l.includes('GPU stall'));
 ok('в консоли нет ошибок', errs.length === 0, errs.slice(0, 3).join(' ; '));
 console.log(res.join('\n')); console.log(fail ? `\nСбоев: ${fail}` : `\nВсе ${res.length} проверок пройдены`);

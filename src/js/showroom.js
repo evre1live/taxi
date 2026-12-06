@@ -189,7 +189,7 @@ export class Showroom {
   }
   setPart(key) {
     this.part = key; const hl = this.hl; for (const ch of [...hl.children]) { hl.remove(ch); ch.geometry.dispose(); }
-    const c = this.cars[this.carId]; if (!c) return;
+    const c = this.cars[this.carId]; if (!c || key === 'repair') return; // у ремонта кузова подсвечивать нечего
     // деталь подсвечивается мятным контуром и мягким ореолом
     const add = (g, glow, x, y, z, rx = 0, ry = 0) => { for (const [geo, mat] of [[g, this.hlMat], [glow, this.hlGlow]]) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); hl.add(m); } };
     if (key === 'tires' || key === 'brakes') { const r = key === 'tires' ? c.wr + 0.07 : c.wr * 0.56; for (const w of c.wheels) add(new THREE.TorusGeometry(r, 0.04, 8, 28), new THREE.TorusGeometry(r, 0.1, 8, 28), w[0] + Math.sign(w[0]) * 0.14, w[1], w[2], 0, PI / 2); }

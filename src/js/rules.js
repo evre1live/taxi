@@ -1,0 +1,26 @@
+// Правила города: штрафы, топливо, ремонт. Только числа и счёт — без сцены и интерфейса, чтобы проверять отдельно.
+
+// топливо: цена за литр, с какой доли бака предупреждать, буксир (цена и сколько нальют), скорость заправки (л/с)
+export const FUEL = { price: 0.4, low: 0.2, tow: 20, towShare: 0.18, rate: 13 };
+// расход: бака хватает на range метров ровной езды, при полном газе уходит на 40 % больше
+export const fuelUse = (meters, thr, tank, range) => meters * (1 + 0.4 * Math.max(0, thr) * Math.max(0, thr)) * tank / range;
+export const fuelCost = (liters) => Math.max(1, Math.round(liters * FUEL.price));
+// сколько литров зальют: до полного бака, но не больше, чем хватает денег
+export const fuelFill = (have, tank, money) => Math.max(0, Math.min(tank - have, Math.floor(money / FUEL.price)));
+
+// нарушения: сумма штрафа и как оно называется в квитанции
+export const FINES = {
+  red: { sum: 12, name: 'красный свет' },
+  crash: { sum: 14, name: 'авария' },
+  ped: { sum: 10, name: 'опасная езда у пешехода' },
+};
+export const RUN_K = 2;         // попытка скрыться удваивает штраф
+export const FINE_MAX = 60;     // больше этого за один раз не возьмут, сколько бы ни набедокурил
+export const fineSum = (list, k = 1) => Math.min(FINE_MAX, Math.round(list.reduce((s, v) => s + (FINES[v] ? FINES[v].sum : 0), 0) * k));
+export const fineText = (list) => [...new Set(list)].map(v => FINES[v] ? FINES[v].name : v).join(', ');
+// как штраф бьёт по рейтингу водителя
+export const fineRating = (rating, ran) => Math.max(1, Math.round((rating - (ran ? 0.06 : 0.03)) * 100) / 100);
+
+// ремонт: цена растёт с повреждением; битая машина едет медленнее, и чаевых на ней меньше
+export const repairPrice = (damage, dents) => (dents > 0 ? Math.round(8 + 44 * Math.min(1, damage)) : 0);
+export const DMG = { speed: 0.1, tips: 0.25 };

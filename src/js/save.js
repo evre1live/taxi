@@ -1,5 +1,5 @@
 // Сохранение: деньги, машины, улучшения, настройки. Хранится в браузере игрока.
-import { CAR_ORDER } from './vehicles.js';
+import { CAR_ORDER, CARS } from './vehicles.js';
 
 const KEY = 'taksi-save-v1';
 export const UPG = {
@@ -12,7 +12,9 @@ export const UPG_ORDER = ['tires', 'brakes', 'engine', 'susp'];
 
 function fresh() {
   const up = {}; for (const c of CAR_ORDER) up[c] = { tires: 0, brakes: 0, engine: 0, susp: 0 };
-  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0 }, set: { zoom: 1, arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
+  // топливо и вмятины — у каждой машины свои
+  const fuel = {}, dents = {}; for (const c of CAR_ORDER) { fuel[c] = CARS[c].tank; dents[c] = []; }
+  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, dents, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0 }, set: { zoom: 1, arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
 }
 export const S = fresh();
 export function load() {
@@ -25,6 +27,12 @@ export function load() {
     S.car = S.owned.includes(d.car) ? d.car : 'palma';
     for (const c of CAR_ORDER) for (const k of UPG_ORDER) S.up[c][k] = Math.max(0, Math.min(3, (d.up && d.up[c] && d.up[c][k]) | 0));
     Object.assign(S.stats, d.stats || {}); Object.assign(S.set, d.set || {});
+    for (const c of CAR_ORDER) { // в старых сохранениях бака и вмятин нет: бак полный, кузов целый
+      const fu = d.fuel && d.fuel[c], dn = d.dents && d.dents[c];
+      S.fuel[c] = Number.isFinite(fu) ? Math.max(0, Math.min(CARS[c].tank, fu)) : CARS[c].tank;
+      S.dents[c] = Array.isArray(dn) ? dn.filter(q => q && [q.x, q.z, q.nx, q.nz, q.depth].every(Number.isFinite)).slice(0, 4).map(q => ({ x: q.x, z: q.z, nx: q.nx, nz: q.nz, depth: Math.max(0.05, Math.min(0.38, q.depth)) })) : [];
+    }
+    for (const k of ['fines', 'tickets', 'escapes']) if (!Number.isFinite(S.stats[k])) S.stats[k] = 0;
     S.stats.rating = Number.isFinite(S.stats.rating) ? Math.max(1, Math.min(5, S.stats.rating)) : f.stats.rating;
     return true;
   } catch (e) { return false; }

@@ -565,6 +565,48 @@
    ]
   },
   {
+   "id": "traffic-police",
+   "group": "traffic",
+   "kind": "sedan",
+   "role": "police",
+   "name": "Полиция",
+   "from": "taxi-palma#3",
+   "edit": "a 1980s American police patrol car: a full-size four-door sedan with a black rubber push bumper, rectangular headlights, a thin black grille, plain steel wheels with small chrome hubcaps and one long low emergency light bar across the middle of the roof, its left half red and its right half blue",
+   "editTail": "White body. The hood and the trunk lid are painted deep navy blue and a wide navy blue stripe runs along both sides. White roof. No roof taxi sign, no checkers, no text, no letters, no numbers, no badges, no people. Whole car in frame with margin, four wheels on the ground, plain light grey background",
+   "glow": [
+    {
+     "ax": [
+      0.42,
+      0.82
+     ],
+     "y": [
+      0.62,
+      0.81
+     ],
+     "z": [
+      1.95,
+      9
+     ],
+     "face": "front",
+     "lum": 0.55,
+     "k": 1
+    },
+    {
+     "y": [
+      0.35,
+      1.35
+     ],
+     "z": [
+      -9,
+      -1.9
+     ],
+     "face": "back",
+     "hot": true,
+     "k": 0.85
+    }
+   ]
+  },
+  {
    "id": "lm-rio",
    "group": "landmark",
    "lead": "building",
@@ -1171,6 +1213,44 @@
    ],
    "slab": false,
    "deskew": false
+  },
+  {
+   "id": "lm-gas",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Заправка",
+   "poi": "gas",
+   "from": "lm-rio#1",
+   "prompt": "a tiny 1950s roadside gas station seen from the front: a small cream stucco kiosk with one big window and a mint green door at the back, and in front of it a wide flat canopy roof with a mint green edge and a row of small bulbs, standing on two slim steel posts. Under the front edge of the canopy a low concrete island with two rounded retro gasoline pumps, one coral red and one cream, each with a glowing round glass globe on top. A stack of oil cans and a red fire bucket by the kiosk wall, a tall pole with a round empty sign board on the roof. No cars",
+   "w": 7.4,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      24,
+      62
+     ],
+     "sat": 0.5,
+     "val": 0.72,
+     "k": 0.55,
+     "min": 4,
+     "face": "side",
+     "y": [
+      0.2,
+      4.6
+     ]
+    },
+    {
+     "hue": [
+      36,
+      62
+     ],
+     "sat": 0.45,
+     "val": 0.9,
+     "k": 1,
+     "min": 3
+    }
+   ]
   },
   {
    "id": "pr-tower",

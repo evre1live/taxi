@@ -170,13 +170,13 @@ export class People {
   draw(cx, cz, r) {
     const M = this.m, on = this.folk && this.folkOk;
     for (const t of this.types) { t.begin(); t.mesh.castShadow = this.folkShadow; }
-    let acc = false, shown = 0;
+    let acc = false, shown = 0, pax = 0;
     const umb = on && this.rain > 0.2; if (M.umb.visible !== umb) { M.umb.visible = umb; for (const p of this.list) p.accOn = true; } this.umbOn = umb;
     if (on) {
       const r2 = r * r, wetOut = this.rain > 0.3; // в дождь на пляже не загорают
       for (const p of this.list) {
         const dx = p.x - cx, dz = p.z - cz;
-        if (p.inCar && p.ride) { if (this.poseRider(p.ride.host, p.ride.i, p.look, p.idx, cx, cz, r2)) shown++; }
+        if (p.inCar && p.ride) { if (this.poseRider(p.ride.host, p.ride.i, p.look, p.idx, cx, cz, r2)) { shown++; pax++; } }
         if (!p.vis || !p.an || !p.an.cur || dx * dx + dz * dz > r2 || (wetOut && p.pose === 'lie') || !this.poseFolk(p)) { if (p.accOn) { p.accOn = false; for (const k of ACC) M[k].setMatrixAt(p.idx, ZERO); acc = true; } continue; }
         shown++; if (p.look.hat || p.look.bag || p.look.glasses || this.umbOn) { p.accOn = true; acc = true; }
       }
@@ -185,7 +185,7 @@ export class People {
     }
     for (const t of this.types) t.end();
     if (acc) for (const k of ACC) M[k].instanceMatrix.needsUpdate = true;
-    this.shown = shown;
+    this.shown = shown; this.shownPax = pax; // всего людей в кадре; из них пассажиров, сидящих в машине
   }
   // ---------- люди в машинах ----------
   // host — машина: host.seat(i) → {x, z, cy, k} (место в осях кузова) и host.seatObj() → её кузов (Object3D)

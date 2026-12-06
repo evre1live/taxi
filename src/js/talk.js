@@ -1,6 +1,8 @@
 // Пассажиры с характером: виды заказов, реплики, оценка поездки и рейтинг водителя.
 // Тексты реплик те же, что записаны голосом (art/audio/voice.json → assets/audio/voice.mp3): номер реплики = «набор_ключ».
 
+import { DMG } from './rules.js';
+
 // w — как часто попадается (из 100); parK — во сколько раз больше обычного времени на дорогу; fareK — надбавка к тарифу;
 // cast — кто приходит (вид человека, см. castOf в people.js); n — сколько человек; look — облик первого пассажира.
 export const KINDS = {
@@ -83,7 +85,7 @@ export function rateTrip(o, susp, rating) {
   let comfort = Math.max(0, 1 - 0.25 * o.crashes - 0.1 * o.scares);
   if (kind === 'tourist' || kind === 'vip') comfort = Math.max(0, comfort - 0.12 * jolts);
   if (kind === 'vip' && o.crashes) comfort = 0;
-  let tip = o.fare * (0.2 + 0.05 * susp) * (0.3 + 0.7 * speedK) * comfort * (K.tipK || 1) * rateTipK(rating);
+  let tip = o.fare * (0.2 + 0.05 * susp) * (0.3 + 0.7 * speedK) * comfort * (K.tipK || 1) * rateTipK(rating) * (1 - DMG.tips * Math.min(1, o.dmg || 0));
   if (kind === 'rush' && late > 0) tip = 0;
   if (kind === 'fragile') tip = cargo >= 5 ? tip * 1.5 : 0;
   const bonus = kind === 'rush' && late <= 0 ? Math.round(o.fare * K.bonus) : 0;

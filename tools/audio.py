@@ -88,6 +88,19 @@ def seam(x, xf, search=0.0, match=0.0, head=0.25, tail=0.1):
     return y, c
 
 
+def megaphone(x):
+    """Рупор патрульной машины: узкая полоса динамика, лёгкий перегруз, одно короткое эхо от домов.
+    Настройки подобраны по расшифровке речи: с полосой уже или эхом громче слова начинают теряться."""
+    m = x[:, 0].astype(np.float64)
+    y = signal.sosfilt(signal.butter(4, [350, 3600], 'bandpass', fs=SR, output='sos'), m)
+    y /= max(np.abs(y).max(), 1e-9)
+    y = np.tanh(y * 2.2) / np.tanh(2.2)                                                   # динамик на пределе
+    y = signal.sosfilt(signal.butter(2, [420, 3420], 'bandpass', fs=SR, output='sos'), y)  # перегруз добавил верхов и низов — убрать
+    d = int(0.11 * SR); e = np.zeros(len(y) + d)
+    e[: len(y)] += y; e[d:] += 0.12 * y                                                    # эхо улицы
+    return e[:, None].astype(np.float32)
+
+
 def raw_dir(): return os.path.join(A, 'raw-fake' if '--fake' in sys.argv else 'raw')
 def takes(name): return sorted(f for f in os.listdir(raw_dir()) if f.rsplit('-', 1)[0] == name and f.endswith('.mp3'))
 
@@ -206,9 +219,11 @@ def build():
             x = decode(os.path.join(raw_dir(), files[0]), 1)
             a, b = active(x[:, 0], vc.get('trim', -46))
             a = max(0, a - int(0.012 * SR)); b = min(len(x), b + int(vc.get('tail', 0.09) * SR))
-            x = fade(x[a:b], int(0.004 * SR), int(vc.get('fade', 0.05) * SR))
+            x = x[a:b]
+            if l.get('fx') == 'megaphone': x = megaphone(x)
+            x = fade(x, int(0.004 * SR), int(vc.get('fade', 0.05) * SR))
             x *= amp(-1.0) / max(np.abs(x).max(), 1e-6)
-            lk = loud(x, 0.25); want = vc.get('lufs', -17.5); drive = 1.0
+            lk = loud(x, 0.25); want = l.get('lufs', vc.get('lufs', -17.5)); drive = 1.0
             if lk < want - 0.4:  # тихая речь с острыми пиками: пики мягко скругляются, пока громкость не дойдёт до нужной
                 lo_, hi_ = 1.0, 6.0
                 for _ in range(16):
@@ -219,7 +234,7 @@ def build():
             g = min(amp(want - lk), 1.0)
             vt.append(x); vt.append(np.zeros((gap, 1), np.float32))
             vman[l['id']] = [round(pos / SR, 4), round(len(x) / SR, 4), round(float(g), 3)]; pos += len(x) + gap
-            rows.append(f"    {l['id']:15s} {len(x) / SR:4.2f} с  в дорожке {lk:6.1f} LUFS → усиление {g:4.2f}" + (f'  пик скруглён ×{drive:.1f}' if drive > 1 else ''))
+            rows.append(f"    {l['id']:15s} {len(x) / SR:4.2f} с  в дорожке {lk:6.1f} LUFS → усиление {g:4.2f}" + (f'  пик скруглён ×{drive:.1f}' if drive > 1 else '') + ('  рупор' if l.get('fx') else ''))
         if vman:
             vtr = np.concatenate(vt); n = encode(vtr, os.path.join(OUT, 'voice.mp3'), vc.get('kbps', 80))
             man['voice'] = {'file': 'voice.mp3', 'lines': vman}
@@ -251,7 +266,8 @@ def build():
         if pk > 0.9: y *= 0.9 / pk
         z = np.concatenate([y[-pad:], y, y[:pad]])
         n = encode(z, os.path.join(OUT, f"loop-{s['name']}.mp3"), s.get('kbps', 128 if ch == 2 else 96))
-        man['loops'][s['name']] = {'file': f"loop-{s['name']}.mp3", 'start': round(pad / SR, 4), 'end': round((pad + len(y)) / SR, 4)}
+        # границы петли — с точностью до доли отсчёта: у ровного тона (сирена) сдвиг шва на пару отсчётов уже слышен как щелчок
+        man['loops'][s['name']] = {'file': f"loop-{s['name']}.mp3", 'start': round(pad / SR, 6), 'end': round((pad + len(y)) / SR, 6)}
         print(f"  loop-{s['name']}.mp3: {len(y) / SR:.2f} с, схожесть концов на шве {corr:.2f}, громкость {loud(y):.1f} LUFS, пик {db(np.abs(y).max()):.1f} дБ, {n // 1024} КБ")
     # ---- музыка: запись кладётся как есть, без второго сжатия; игра сама пропускает тишину в начале,
     #      выравнивает громкость тем между собой (gain) и плавно уводит звук перед концом (end)
@@ -290,7 +306,7 @@ def check():
         if len(g): worst_gap = max(worst_gap, db(np.abs(g).max()))
     print(f"  дорожка: {len(spans)} записей; самый громкий остаток между ними {worst_gap:.0f} дБ; пики вне нормы: {low or 'нет'}"); bad += worst_gap > -45 or bool(low)
     for n, l in man['loops'].items():
-        z = decode(os.path.join(OUT, l['file']), 2).mean(1); a, b = int(l['start'] * SR), int(l['end'] * SR); y = z[a:b]
+        z = decode(os.path.join(OUT, l['file']), 2).mean(1); a, b = int(round(l['start'] * SR)), int(round(l['end'] * SR)); y = z[a:b]
         two_ = np.concatenate([y, y]); j = len(y)
         dif = np.abs(np.diff(two_)); typ = np.percentile(dif[: j - 2000], 99.9); jump = dif[j - 3: j + 3].max()
         w = int(0.02 * SR); e = lambda q: db(np.sqrt((q ** 2).mean()))

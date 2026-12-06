@@ -405,6 +405,26 @@
       "concept": "0ede162b-9db7-41bd-b5b8-76383bb12b29",
       "model": "88fdcaf5-5c96-4691-9b95-6153f5d80052",
       "rig1": "4eec04be-ecde-4d60-bdcb-6ea9815d4885"
+    },
+    "lm-gas": {
+      "concepts": [
+        {
+          "task": "52eee01f-9ede-4454-ab66-833a135c105b",
+          "file": "art/tripo/raw/lm-gas-concept1.png"
+        }
+      ],
+      "concept": "52eee01f-9ede-4454-ab66-833a135c105b",
+      "model": "bac49c07-34a6-43ec-bf4e-5b0261d63986"
+    },
+    "traffic-police": {
+      "concepts": [
+        {
+          "task": "0330bff3-2e6e-4129-8174-f912372b6ac0",
+          "file": "art/tripo/raw/traffic-police-concept1.png"
+        }
+      ],
+      "concept": "0330bff3-2e6e-4129-8174-f912372b6ac0",
+      "model": "81a8289f-8f94-43c2-b3d3-44557dfee7ab"
     }
   },
   "ledger": [
@@ -1065,6 +1085,34 @@
       "type": "animate_rig",
       "task": "53d863f2-3aa1-45b3-9cb2-3cf1688212da",
       "credits": 25
+    },
+    {
+      "at": "2026-12-06T18:48:00.821Z",
+      "label": "lm-gas образец",
+      "type": "generate_image",
+      "task": "52eee01f-9ede-4454-ab66-833a135c105b",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T18:52:21.138Z",
+      "label": "lm-gas модель",
+      "type": "image_to_model",
+      "task": "bac49c07-34a6-43ec-bf4e-5b0261d63986",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T19:01:48.063Z",
+      "label": "traffic-police образец",
+      "type": "generate_image",
+      "task": "0330bff3-2e6e-4129-8174-f912372b6ac0",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T19:04:19.727Z",
+      "label": "traffic-police модель",
+      "type": "image_to_model",
+      "task": "81a8289f-8f94-43c2-b3d3-44557dfee7ab",
+      "credits": 30
     }
   ]
 }
