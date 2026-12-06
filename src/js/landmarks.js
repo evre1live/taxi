@@ -8,6 +8,7 @@ import { PROTO, GW, GN, GL, billboard, halo, glowQuad, pool, bougainvillea, crat
 import { lampAt, chainPosts, palmPit } from './street.js';
 import { gardenStrip } from './city.js';
 import { placeModel } from './sites.js';
+import { MODELS } from './models.js';
 import { flat } from './ground.js';
 
 // ---------- помощники ----------
@@ -385,6 +386,21 @@ export function buildBridges(world) {
       for (const px of piers) { b.box2(px - 1.8, WATER_Y - 1, zN - 1.2, px + 1.8, -1.2, zS + 1.2, stone, {}); b.box2(px - 2.1, WATER_Y - 1, zN - 1.5, px + 2.1, WATER_Y + 0.5, zS + 1.5, stoneD, {}); }
     }
     if (B.kind === 'truss') {
+      // будка смотрителя моста на своей опоре с южной стороны — модель из Tripo по картинке заказчика
+      {
+        const tx = piers[0], tz = zS + 5.2, ch = world.at(tx, tz), b = ch.main;
+        b.box2(tx - 4.6, WATER_Y - 1, zS + 0.2, tx + 4.6, CURB - 0.02, tz + 4.8, stone, { f: 51 }); b.box2(tx - 5.0, WATER_Y - 1, zS + 0.2, tx + 5.0, WATER_Y + 0.5, tz + 5.2, stoneD, {});
+        ch.pave.rect(tx - 4.6, zS + 0.2, tx + 4.6, tz + 4.8, CURB - 0.02, 1 / 8, 0xffe2c8);
+        const TS = placeModel(world, 'pr-tower', 0, tx, tz + (MODELS['pr-tower'] ? MODELS['pr-tower'].wall[3] : 2.2), { collide: false, y: -0.02 });
+        // ограждение площадки и спасательный круг
+        const rb = 0xb9cf9c, ex = 4.5, ez = tz + 4.7;
+        for (const [ax, az, cx2, cz2] of [[tx - ex, ez, tx + ex, ez], [tx + ex, ez, tx + ex, zS + 0.5], [tx - ex, ez, tx - ex, zS + 0.5]]) {
+          for (const yy of [0.5, 1.0]) b.tube([[ax, CURB + yy, az], [cx2, CURB + yy, cz2]], 0.04, 4, rb);
+          const Ln = Math.hypot(cx2 - ax, cz2 - az), nn = Math.round(Ln / 1.2); for (let k = 0; k <= nn; k++) b.box(ax + (cx2 - ax) * k / nn, CURB - 0.02, az + (cz2 - az) * k / nn, 0.07, 1.04, 0.07, rb);
+        }
+        b.push(new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(tx + ex + 0.04, CURB, tz + 1.6)); lifebuoy(b, 0, 0.62, 0, 0.36); b.pop();
+        if (TS) { const L = TS.light(0); if (L) glowQuad(ch.halo, L[0], L[1], L[2], 3, 0x5a4a20); pool(ch.halo, tx + 3.3, tz + 0.4, 7, 0x8a5a30); pool(ch.halo, tx - 0.4, tz + 4.0, 6, 0x6a4a28); world.person(tx + 3.4, tz - 2.6, 0.6, { y: CURB - 0.02, top: 0xfff6ea, bottom: 0x3a4a6a, hat: 'cap', hatCol: 0x3f8f86 }); }
+      }
       // перила, тумбы с цветами и фонарями
       for (const [zz, s] of [[zN + 0.22, -1], [zS - 0.22, 1]]) {
         const cols = [x0 + 0.7, ...piers, x1 - 0.7];
@@ -429,35 +445,6 @@ export function buildBridges(world) {
         const sx = (x0 + x1) / 2;
         flat(b, [sx - 0.4, B.z - B.hw], [sx + 0.4, B.z - B.hw], [sx + 0.4, B.z + B.hw], [sx - 0.4, B.z + B.hw], 0.014, 0x6a5a66);
         for (let k = 0; k < 16; k++) { const zz = B.z - B.hw + k * (B.hw * 2 / 16); flat(b, [sx - 0.62, zz], [sx - 0.4, zz], [sx - 0.4, zz + B.hw / 8], [sx - 0.62, zz + B.hw / 8], 0.015, k % 2 ? 0xe8452f : 0xfff6ea); flat(b, [sx + 0.4, zz], [sx + 0.62, zz], [sx + 0.62, zz + B.hw / 8], [sx + 0.4, zz + B.hw / 8], 0.015, k % 2 ? 0xfff6ea : 0xe8452f); }
-      }
-      // будка смотрителя на опоре с северной стороны
-      {
-        const bx = piers[0], bz = zN - 3.4, K = world.at(bx, bz), b = K.main;
-        b.box2(bx - 3.2, WATER_Y - 1, bz - 2.9, bx + 3.2, CURB, zN, stone, { top: 0xffd9c8 });
-        b.box2(bx - 3.5, WATER_Y - 1, bz - 3.2, bx + 3.5, WATER_Y + 0.5, zN, stoneD, {});
-        const kh = 3.2;
-        b.box(bx, CURB, bz - 0.2, 3.6, kh, 3.6, 0xf79a8e, { top: 0xf2c7b8 });
-        b.box(bx, CURB, bz - 0.2, 3.7, 0.8, 3.7, 0xfbbfb0, { f: 51 });
-        const MS = frameS(bx - 1.8, bz + 1.6); b.push(MS);
-        for (let i = 0; i < 2; i++) win(b, 0.95 + i * 1.7, 1.25, 1.25, 1.35, { frame: 0xfff0d6, g: GW[4] });
-        bust(b, 2.6, 1.3, 0.03, 0xc98a6a, 0xfff6ea, 0x2a2024, 0x3a4a6a);
-        b.pop();
-        const ME = frameE(bx + 1.8, bz + 1.6); b.push(ME);
-        win(b, 1.1, 1.25, 1.3, 1.35, { frame: 0xfff0d6, g: GW[4] }); door(b, 2.75, 0.95, 2.2, { col: 0x3f8f86, frame: 0xfff0d6, glass: false });
-        b.pop();
-        b.box(bx, CURB + kh, bz - 0.2, 4.5, 0.2, 4.5, 0x9fe0c0); b.box(bx, CURB + kh + 0.2, bz - 0.2, 3.6, 0.22, 3.6, 0x8fd4b4); b.box(bx, CURB + kh + 0.42, bz - 0.2, 1.2, 0.5, 1.2, 0xbfb0b0, { top: 0x8f8088 });
-        b.cyl(bx - 1.2, CURB + kh + 0.42, bz - 1.2, 0.03, 0.03, 2.2, 4, 0x6a5a66); b.cyl(bx - 0.9, CURB + kh + 0.42, bz - 1.3, 0.03, 0.03, 1.5, 4, 0x6a5a66);
-        // рупор
-        b.at(bx + 1.95, CURB + kh - 0.5, bz + 1.0, 0); b.push(new THREE.Matrix4().makeRotationZ(-Math.PI / 2)); b.cyl(0, 0, 0, 0.1, 0.32, 0.6, 8, 0xe9e2d8, { cap: false }); b.pop(); b.pop();
-        // ограждение площадки и круг
-        const rb = 0xb9cf9c;
-        for (const [ax, az, cx2, cz2] of [[bx - 3.1, bz - 2.8, bx + 3.1, bz - 2.8], [bx + 3.1, bz - 2.8, bx + 3.1, zN - 0.3], [bx - 3.1, bz - 2.8, bx - 3.1, zN - 0.3]]) {
-          for (const yy of [0.5, 1.0]) b.tube([[ax, CURB + yy, az], [cx2, CURB + yy, cz2]], 0.04, 4, rb);
-          const Ln = Math.hypot(cx2 - ax, cz2 - az), nn = Math.round(Ln / 1.2); for (let k = 0; k <= nn; k++) b.box(ax + (cx2 - ax) * k / nn, CURB, az + (cz2 - az) * k / nn, 0.07, 1.02, 0.07, rb);
-        }
-        b.push(new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(bx + 3.14, CURB, bz - 0.4)); lifebuoy(b, 0, 0.62, 0, 0.36); b.pop();
-        // лесенка с тротуара
-        b.box2(bx + 1.2, CURB - 0.02, zN - 0.3, bx + 2.8, CURB + 0.02, zN + 0.3, 0xffd9c8, {});
       }
     } else {
       // каменный мост: сплошные парапеты с тумбами

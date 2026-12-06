@@ -276,6 +276,16 @@
       ],
       "concept": "e7ee34e0-a416-4b14-b87a-5a81649e58b5",
       "model": "a3bc6fdf-9987-4f35-bc0e-4c18b1cd71eb"
+    },
+    "pr-tower": {
+      "concepts": [
+        {
+          "task": "8477055b-9478-4fd5-96dc-7a98349f4dee",
+          "file": "art/tripo/raw/pr-tower-concept1.png"
+        }
+      ],
+      "concept": "8477055b-9478-4fd5-96dc-7a98349f4dee",
+      "model": "a203c80e-32d6-40ca-b692-4cce5f01fc3e"
     }
   },
   "ledger": [
@@ -683,6 +693,20 @@
       "label": "lm-park модель",
       "type": "image_to_model",
       "task": "a3bc6fdf-9987-4f35-bc0e-4c18b1cd71eb",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-06T13:55:36.760Z",
+      "label": "pr-tower образец",
+      "type": "generate_image",
+      "task": "8477055b-9478-4fd5-96dc-7a98349f4dee",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-06T13:58:51.727Z",
+      "label": "pr-tower модель",
+      "type": "image_to_model",
+      "task": "a203c80e-32d6-40ca-b692-4cce5f01fc3e",
       "credits": 40
     }
   ]

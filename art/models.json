@@ -1103,6 +1103,56 @@
    ],
    "slab": false,
    "deskew": false
+  },
+  {
+   "id": "pr-tower",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Будка разводного моста",
+   "from": "art/tripo/raw/ref/tower.png",
+   "prompt": "a small bridge keeper control tower standing on a stone pier: coral pink square two-storey tower with a mint green roof, a glazed control cabin on the upper floor with big windows on all sides, a narrow balcony with a mint railing and a red and white life ring, an outside metal stair, a wall lantern, an air vent on the roof. No bridge, no water, no people",
+   "yaw": -90,
+   "w": 7.9,
+   "glow": [
+    {
+     "hue": [
+      24,
+      62
+     ],
+     "sat": 0.5,
+     "val": 0.72,
+     "k": 0.6,
+     "min": 4,
+     "face": "side"
+    },
+    {
+     "hue": [
+      36,
+      62
+     ],
+     "sat": 0.4,
+     "val": 0.9,
+     "k": 1,
+     "min": 2
+    },
+    {
+     "hue": [
+      0,
+      360
+     ],
+     "satMax": 0.14,
+     "val": 0.55,
+     "valMax": 0.95,
+     "y": [
+      4.9,
+      7.7
+     ],
+     "face": "side",
+     "min": 8,
+     "k": 0.85,
+     "tint": "ffd08a"
+    }
+   ]
   }
  ]
 }
