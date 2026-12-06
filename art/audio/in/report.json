@@ -1,0 +1,20 @@
+[
+ {
+  "file": "m_crash.mp3",
+  "bytes": 47680,
+  "md5": "8201ec7f5223323ade3e8e9576121071",
+  "heard_error": "TypeError(\"open() got an unexpected keyword argument 'metadata_errors'\")"
+ },
+ {
+  "file": "f_hello.mp3",
+  "bytes": 47680,
+  "md5": "5c2a70d971533f1b9e69d591ab1a16d6",
+  "heard_error": "TypeError(\"open() got an unexpected keyword argument 'metadata_errors'\")"
+ },
+ {
+  "file": "fragile_crash.mp3",
+  "bytes": 48933,
+  "md5": "9143cccdb337022d361075b985e1e0a5",
+  "heard_error": "TypeError(\"open() got an unexpected keyword argument 'metadata_errors'\")"
+ }
+]
