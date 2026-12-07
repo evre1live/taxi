@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Batch, shade } from './geom.js';
 import { C } from './config.js';
-import { CARS, SPEC, buildCar } from './vehicles.js';
+import { CARS, buildCar, specOf } from './vehicles.js';
 import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, carSeats, paintUniforms, setPaint } from './models.js';
 import { queryColliders, surfaceR, nodes, CURB } from './map.js';
 import { makeMain, TEX, addKeepA } from './gfx.js';
@@ -78,7 +78,7 @@ export class PlayerCar {
     let S;
     if (tm) {
       // модель из Tripo: кузов одним куском, размеры для физики — прежние
-      S = this.S = SPEC[spec.kind];
+      S = this.S = specOf(spec);
       const me = tm.meta, pr = me.parts, hw = me.W / 2;
       const cut = this.cutU = pr ? cutUniforms() : null;
       const sig = this.sigU = sigUniforms(me), dent = this.dentU = dentUniforms(); // огни и вмятины — свои у этой машины
@@ -119,7 +119,7 @@ export class PlayerCar {
     } else {
       const paintCol = this.look.body == null ? spec.body : this.look.body; // машина из кода: краска — цветом самого кузова
       const car = buildCar(spec.kind, { body: paintCol, roof: spec.roof }, { taxi: true });
-      S = this.S = car.S;
+      S = this.S = spec.dims ? { ...car.S, ...spec.dims } : car.S;
       // тёмные проёмы под дверями и багажником
       const hw = S.W / 2;
       for (const s of [-1, 1]) car.b.box2(s * (hw + 0.004) - 0.002, 0.36, -1.0, s * (hw + 0.004) + 0.002, S.roof - 0.12, -0.06, 0x2a1c26, { f: s > 0 ? 1 : 2 });

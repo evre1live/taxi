@@ -15,8 +15,17 @@ export const CARS = {
   mvolt: { id: 'mvolt', name: 'Marina Volt', base: 'marina', kind: 'wagon', seats: 4, kmh: 160, price: 900, lvl: 4, body: 0x8fdcff, paint: 0x8fdcff, rim: 0xf6f1e8, roof: C.taxiRoof, vmax: 19.6, acc: 8.6, brake: 13.8, grip: 7.7, len: 4.75, wid: 1.8, energy: 'ev', tank: 0, range: 0, bat: 34, erange: 6400 },
   // гибрид с розеткой: первые километры — на батарее, дальше — на бензине, и расход у него меньше
   chybrid: { id: 'chybrid', name: 'Costa Hybrid', base: 'costa', kind: 'van', seats: 6, kmh: 145, price: 1300, lvl: 6, body: 0xb9e86a, paint: 0xb9e86a, rim: 0x2a2630, roof: C.taxiRoof, vmax: 18.2, acc: 7.2, brake: 13.2, grip: 7.3, len: 4.9, wid: 1.9, energy: 'hybrid', tank: 32, range: 8600, bat: 9, erange: 2100 },
+  // Свои модели (Tripo) с заводской краской в текстуре. dims — размеры кузова для физики, когда он не совпадает с параметрическим kind
+  // электроседан: самый резвый и дальнобойный из машин на батарее
+  noche: { id: 'noche', name: 'Noche EV', kind: 'sedan', dims: { L0: -2.3, L1: 2.35, W: 1.82 }, seats: 4, kmh: 175, price: 1700, lvl: 7, body: 0x1d1d24, roof: C.taxiRoof, vmax: 20.6, acc: 9.6, brake: 14.4, grip: 8.0, len: 4.65, wid: 1.82, energy: 'ev', tank: 0, range: 0, bat: 48, erange: 8400 },
+  // гибридный кроссовер: шесть мест, батарея на город и бак на дальнюю дорогу
+  canela: { id: 'canela', name: 'Canela Hybrid', kind: 'van', dims: { L0: -2.45, L1: 2.47, W: 1.94 }, seats: 6, kmh: 165, price: 2300, lvl: 9, body: 0xb98a66, roof: C.taxiRoof, vmax: 19.8, acc: 8.4, brake: 14.0, grip: 7.8, len: 4.92, wid: 1.94, energy: 'hybrid', tank: 40, range: 9600, bat: 14, erange: 2800 },
+  // электроминивэн: шесть мест, самая большая батарея, мягкий ход
+  bahia: { id: 'bahia', name: 'Bahia EV', kind: 'van', dims: { L0: -2.52, L1: 2.52, W: 1.96 }, seats: 6, kmh: 160, price: 2900, lvl: 11, body: 0x1d1d24, roof: C.taxiRoof, vmax: 19.4, acc: 8.6, brake: 13.8, grip: 7.5, len: 5.04, wid: 1.96, energy: 'ev', tank: 0, range: 0, bat: 64, erange: 9600 },
 };
-export const CAR_ORDER = ['palma', 'marina', 'costa', 'mvolt', 'chybrid'];
+export const CAR_ORDER = ['palma', 'marina', 'costa', 'mvolt', 'chybrid', 'noche', 'canela', 'bahia'];
+// размеры кузова машины для физики: параметрический кузов её вида, у своих моделей — с поправкой dims
+export const specOf = (c) => (c.dims ? { ...SPEC[c.kind], ...c.dims } : SPEC[c.kind]);
 // Краски кузова и диски для гаража: col — цвет 0xRRGGBB; null — заводской вид этой машины
 export const PAINTS = [
   { id: 'stock', name: 'Заводской', col: null }, { id: 'mint', name: 'Мята', col: 0x5fe0b0 }, { id: 'sky', name: 'Небо', col: 0x5fb8ff }, { id: 'pink', name: 'Фламинго', col: 0xff7fb0 },

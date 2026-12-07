@@ -92,9 +92,16 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
     bool wh = pWheel(uPWheel[0]) || pWheel(uPWheel[1]) || pWheel(uPWheel[2]) || pWheel(uPWheel[3]);
     if (wh) { if (uRim.a > 0.0) { float k = clamp((hsv.z - 0.4) / 0.2, 0.0, 1.0) * clamp((0.4 - hsv.y) / 0.15, 0.0, 1.0) * uRim.a; sc = mix(sc, uRim.rgb * (0.3 + 0.85 * hsv.z), k); } }
     else if (uPaintK.x > 0.0 && !(vLoc.y > uPaintKeep.w && abs(vLoc.x) < uPaintKeep.x && vLoc.z > uPaintKeep.y && vLoc.z < uPaintKeep.z)) {
-      float dh = abs(hsv.x - uPaintFrom.x); dh = min(dh, 1.0 - dh) * 360.0;
-      float k = clamp((42.0 - dh) / 14.0, 0.0, 1.0) * clamp((hsv.y - 0.1) / 0.14, 0.0, 1.0) * uPaintK.x;
-      sc = mix(sc, pHsv2rgb(vec3(uPaintTo.x, min(1.0, hsv.y / uPaintFrom.y * uPaintTo.y), min(1.0, hsv.z / uPaintFrom.z * uPaintTo.z))), k);
+      if (uPaintFrom.y < 0.05) {
+        // чёрная заводская краска: красится тёмное и бесцветное (бирюзовые стёкла и огни не трогаем); блеск краски остаётся — тень темнее, блик светлее
+        float k = clamp((0.5 - hsv.z) / 0.12, 0.0, 1.0) * clamp((0.2 - hsv.y) / 0.08, 0.0, 1.0) * uPaintK.x;
+        float v = uPaintTo.z * clamp(0.45 + hsv.z / uPaintFrom.z * 0.55, 0.3, 1.4);
+        sc = mix(sc, pHsv2rgb(vec3(uPaintTo.x, uPaintTo.y, min(1.0, v))), k);
+      } else {
+        float dh = abs(hsv.x - uPaintFrom.x); dh = min(dh, 1.0 - dh) * 360.0;
+        float k = clamp((42.0 - dh) / 14.0, 0.0, 1.0) * clamp((hsv.y - 0.1) / 0.14, 0.0, 1.0) * uPaintK.x;
+        sc = mix(sc, pHsv2rgb(vec3(uPaintTo.x, min(1.0, hsv.y / uPaintFrom.y * uPaintTo.y), min(1.0, hsv.z / uPaintFrom.z * uPaintTo.z))), k);
+      }
     }
     diffuseColor.rgb = pow(sc, vec3(2.2));
   }
@@ -133,7 +140,7 @@ const SIG0 = { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.V
 // чтобы голова была под потолком (у людей пропорции игрушечные, у машин — настоящие)
 export function carSeats(meta) {
   const rows = meta.seats3d, g = meta.glass; if (!rows || !rows.length || !g) return null;
-  const sx = 0.37 * meta.W / 1.78, out = [], n = meta.kind === 'van' && meta.group === 'taxi' ? 3 : Math.min(2, rows.length);
+  const sx = 0.37 * meta.W / 1.78, out = [], n = ['van', 'suv', 'mpv'].includes(meta.kind) && meta.group === 'taxi' ? Math.min(3, rows.length) : Math.min(2, rows.length);
   for (let r = 0; r < n; r++) { const [z, cy] = rows[r], k = Math.min(0.8, Math.max(0.55, (g.y[1] - cy - 0.1) / 1.03)); out.push({ x: sx, z, cy, k }, { x: -sx, z, cy, k }); }
   if (out.length > 3) { const t = out[2]; out[2] = out[3]; out[3] = t; } // сзади сначала правое место — оно ближе к тротуару
   return out;
@@ -194,7 +201,9 @@ export function dentUniforms() { const V = (n, f) => Array.from({ length: n }, f
 // Заводская краска такси в текстуре модели [тон 0…360, насыщенность, яркость] — по ней шейдер узнаёт кузов
 // Четвёртое число — 1, если табличка такси на крыше того же цвета, что кузов: тогда всё, что выше стёкол, не красим
 // заводская краска модели: оттенок (градусы), насыщенность, яркость; ящик таблички такси на крыше [полуширина, z от, z до, выше какой высоты] — её не красим
-export const TAXI_PAINT = { 'taxi-palma': [37.8, 0.765, 0.851, [0.36, -0.33, 0, 1.585]], 'taxi-marina': [171.2, 0.565, 0.686, [0.28, -0.12, 0.14, 1.6]], 'taxi-costa': [6.8, 0.521, 0.91, [0.45, -0.04, 0.31, 2.05]] };
+export const TAXI_PAINT = { 'taxi-palma': [37.8, 0.765, 0.851, [0.36, -0.33, 0, 1.585]], 'taxi-marina': [171.2, 0.565, 0.686, [0.28, -0.12, 0.14, 1.6]], 'taxi-costa': [6.8, 0.521, 0.91, [0.45, -0.04, 0.31, 2.05]],
+  // у чёрных машин насыщенность 0: краской считается тёмное и бесцветное (см. CAR_PAINT)
+  'taxi-noche': [0, 0, 0.192, [0.4, -0.55, -0.15, 1.47]], 'taxi-canela': [28, 0.444, 0.737, [0.4, -0.25, 0.2, 1.8]], 'taxi-bahia': [0, 0, 0.145, [0.4, -0.2, 0.2, 1.91]] };
 const hsvOf = (color) => { const r = (color >> 16 & 255) / 255, g = (color >> 8 & 255) / 255, b = (color & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d > 1e-6) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, mx > 0 ? d / mx : 0, mx]; };
 // перекраска кузова и дисков для carMat: me — описание модели (колёса, высота стёкол); красить — setPaint
 export function paintUniforms(me) {

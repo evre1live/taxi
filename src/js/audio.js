@@ -11,7 +11,7 @@ export class Sound {
   constructor() {
     this.ctx = null; this.mv = 0.45; this.sv = 0.8; this.step = 0; this.next = 0; this.musicOn = true; this.muted = false;
     this.raw = {}; this.bank = null; this.shift = 0; this.L = {}; this.scene = null; this.wantScene = 'menu'; this.nightK = 0; this.track = null; this.recMusic = !!(MAN.music && MAN.music.menu); this.ambNext = 0; this.dayFlip = 0;
-    this.plays = {}; this.sirenK = 0; this.wetK = 0; this.pumpOn = false; // что и сколько раз просили сыграть — для проверок
+    this.plays = {}; this.sirenK = 0; this.wetK = 0; this.pumpOn = false; this.chargeOn = false; // что и сколько раз просили сыграть — для проверок
   }
   // ---------- записи ----------
   // файлы качаются заранее (пока строится город), раскодируются после первого нажатия, когда браузер разрешит звук
@@ -44,11 +44,11 @@ export class Sound {
     if (k === 'siren' && c.createStereoPanner) { const sp = c.createStereoPanner(); g.disconnect(); g.connect(sp); sp.connect(this.sfx); this.L[k].pan = sp; } // сирена слышна с той стороны, где патруль
   }
   // одна запись из дорожки коротких звуков; false — записи нет, нужен синтез
-  one(name, vol = 1, rate = 1, pan = 0) {
+  one(name, vol = 1, rate = 1, pan = 0, when = 0) {
     const v = this.bank && MAN.sfx[name]; if (!v) return false;
     const c = this.ctx, [o, d, lv = 0.5] = v[(Math.random() * v.length) | 0], s = c.createBufferSource(), g = c.createGain(); s.buffer = this.bank; s.playbackRate.value = rate; g.gain.value = lv * vol; s.connect(g);
     if (pan && c.createStereoPanner) { const sp = c.createStereoPanner(); sp.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(sp); sp.connect(this.sfx); } else g.connect(this.sfx); // звук со стороны — в своё ухо
-    s.start(0, Math.max(0, o + this.shift), d);
+    s.start(when, Math.max(0, o + this.shift), d);
     return true;
   }
   // реплика по номеру (art/audio/voice.json): пассажир, патруль, заправщик, механик; false — голосов нет, останется только текст на экране.
@@ -195,10 +195,11 @@ export class Sound {
   pause(p) {
     if (!this.ctx) return; const t = this.ctx.currentTime;
     this.eg.gain.setTargetAtTime(0, t, 0.05); this.sg.gain.setTargetAtTime(0, t, 0.05);
-    for (const k of ['engine_idle', 'engine_run', 'skid', 'siren', 'pump', 'wet']) if (this.L[k]) this.L[k].g.gain.setTargetAtTime(0, t, 0.08);
+    for (const k of ['engine_idle', 'engine_run', 'skid', 'siren', 'pump', 'wet', 'ev_motor', 'ev_charge']) if (this.L[k]) this.L[k].g.gain.setTargetAtTime(0, t, 0.08);
     if (this.evg) this.evg.gain.setTargetAtTime(0, t, 0.08); if (this.cg) this.cg.gain.setTargetAtTime(0, t, 0.08);
-    if (this.srg) this.srg.gain.setTargetAtTime(0, t, 0.05); if (this.pg) this.pg.gain.setTargetAtTime(0, t, 0.05);
+    if (this.srg) this.srg.gain.setTargetAtTime(0, t, 0.05); if (this.pg) this.pg.gain.setTargetAtTime(0, t, 0.05); if (this.chg) this.chg.gain.setTargetAtTime(0, t, 0.05);
     this.paused = p;
+    if (!p) { if (this.pumpOn) this.pump(true); if (this.chargeOn) this.charge(true); }
   }
   // Концерт у «Рио», как он слышен с улицы: издалека — глухой бит и бас, ближе — хлопки, тарелки и гул толпы.
   // k: 0…1 — насколько близко машина. Пока из кода (записей нет). Радио рядом с концертом делается тише
@@ -251,16 +252,32 @@ export class Sound {
     if (!this.pg) { if (!on) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = this.pg = c.createGain(); s.buffer = this.noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 1.6; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(this.sfx); s.start(); }
     this.pg.gain.setTargetAtTime(on ? 0.09 : 0, t, 0.08);
   }
+  // зарядка гудит, пока идёт ток: запись ev_charge, без неё — тихий гул из кода
+  charge(on) {
+    this.chargeOn = !!on; const c = this.ctx; if (!c) return; const t = c.currentTime, L = this.L.ev_charge;
+    if (L) { L.g.gain.setTargetAtTime(on && !this.paused ? 0.85 : 0, t, 0.1); return; }
+    if (!this.chg) { if (!on) return; const o = c.createOscillator(), g = this.chg = c.createGain(); o.type = 'sine'; o.frequency.value = 100; g.gain.value = 0; o.connect(g); g.connect(this.sfx); o.start(); }
+    this.chg.gain.setTargetAtTime(on && !this.paused ? 0.03 : 0, t, 0.1);
+  }
   // шелест шин по мокрой дороге: k 0…1 — насколько мокро и быстро (только запись, без неё — тишина)
   wetRoad(k) { this.wetK = k; const c = this.ctx, L = this.L.wet; if (c && L && !this.paused) L.g.gain.setTargetAtTime(Math.max(0, Math.min(1, k)) * 0.75, c.currentTime, 0.15); }
   engine(sf, thr, skid, on) {
     const c = this.ctx; if (!c || this.paused) return; const t = c.currentTime;
     const L = this.L, run = L.engine_run, idle = L.engine_idle, sk = L.skid;
-    if (!on) { this.eg.gain.setTargetAtTime(0, t, 0.1); this.sg.gain.setTargetAtTime(0, t, 0.1); if (this.evg) this.evg.gain.setTargetAtTime(0, t, 0.1); for (const x of [run, idle, sk]) if (x) x.g.gain.setTargetAtTime(0, t, 0.1); return; }
+    if (!on) { this.eg.gain.setTargetAtTime(0, t, 0.1); this.sg.gain.setTargetAtTime(0, t, 0.1); if (this.evg) this.evg.gain.setTargetAtTime(0, t, 0.1); for (const x of [run, idle, sk, L.ev_motor]) if (x) x.g.gain.setTargetAtTime(0, t, 0.1); return; }
     const s = Math.min(0.999, Math.max(0, sf)), gear = Math.floor(s * 4), g = s * 4 - gear, rpm = gear === 0 ? 0.18 + 0.82 * g : 0.42 + 0.58 * g;
     const skv = Math.max(0, Math.min(1, (skid - 2.4) / 5));
     if (sk) { sk.g.gain.setTargetAtTime(skv * 0.9, t, 0.05); this.sg.gain.setTargetAtTime(0, t, 0.05); } else this.sg.gain.setTargetAtTime(skv * 0.13, t, 0.05);
-    if (this.ev) { // электромотор: тихий свист, выше с набором скорости; мотора и холостых не слышно. Пока из кода — запись появится позже
+    const em = L.ev_motor;
+    if (this.ev && em) { // электромотор (запись ev_motor): тихий свист, выше с набором скорости; мотора и холостых не слышно
+      em.s.playbackRate.setTargetAtTime(0.62 + s * 0.85 + Math.max(0, thr) * 0.08, t, 0.09);
+      em.g.gain.setTargetAtTime(s > 0.012 || thr > 0.05 ? 0.22 + s * 0.42 + Math.max(0, thr) * 0.2 : 0, t, 0.12);
+      if (this.evg) this.evg.gain.setTargetAtTime(0, t, 0.1);
+      for (const x of [run, idle]) if (x) x.g.gain.setTargetAtTime(0, t, 0.1); this.eg.gain.setTargetAtTime(0, t, 0.05);
+      this.evRec = true; return;
+    }
+    this.evRec = false; if (em) em.g.gain.setTargetAtTime(0, t, 0.1);
+    if (this.ev) { // электромотор из кода — пока запись не загрузилась
       if (!this.evg) { const o1 = this.evo = c.createOscillator(), o2 = this.evo2 = c.createOscillator(), f = c.createBiquadFilter(), g = this.evg = c.createGain(); o1.type = 'sine'; o2.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 2600; g.gain.value = 0; const g2 = c.createGain(); g2.gain.value = 0.35; o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(this.sfx); o1.start(); o2.start(); }
       const f0 = 170 + s * 640 + Math.max(0, thr) * 70;
       this.evo.frequency.setTargetAtTime(f0, t, 0.09); this.evo2.frequency.setTargetAtTime(f0 * 2.01, t, 0.09);
@@ -295,6 +312,8 @@ export class Sound {
       case 'deny': if (R('ui_deny')) return; break;
       case 'offer': case 'accept': case 'cash': case 'horn': if (R(name)) return; break;
       case 'whistle': case 'ticket': case 'nozzle': case 'pump_ding': case 'stall': case 'tow': if (R(name, k, 1, pan)) return; break;
+      case 'ev_plug': if (R('ev_plug', k, jit(0.06), pan)) return; break;
+      case 'ev_charged': if (R('ev_charged')) { this.one('ev_charged', 1, 1.26, 0, t + 0.2); return; } break; // два писка, второй выше
       case 'repair': if (R('repair', 1, jit(0.08))) return; break;
       case 'thunder': if (R('thunder', Math.min(1.1, 0.4 + k * 0.7), jit(0.1), pan)) return; break;
       case 'buy': if (R('cash')) { R('fanfare'); return; } break;
@@ -325,6 +344,8 @@ export class Sound {
       case 'ticket': this.noise(t, 0.16, 0.16, 'highpass', 3600); this.tone('sine', 210, 105, t + 0.2, 0.1, 0.26); break;
       case 'nozzle': this.tone('square', 310, 170, t, 0.05, 0.11); this.noise(t, 0.04, 0.14, 'bandpass', 2200, 2); break;
       case 'pump_ding': this.tone('sine', 1760, 1760, t, 0.5, 0.2); this.tone('sine', 2637, 2637, t, 0.34, 0.08); break;
+      case 'ev_plug': this.noise(t, 0.05, 0.2, 'bandpass', 1500, 1.5); this.tone('square', 220, 140, t + 0.03, 0.06, 0.08); break;
+      case 'ev_charged': this.tone('sine', 880, 880, t, 0.16, 0.14); this.tone('sine', 1109, 1109, t + 0.2, 0.2, 0.14); break;
       case 'stall': for (let i = 0; i < 4; i++) this.tone('sawtooth', 74 - i * 9, 38, t + i * 0.15, 0.12, 0.2 - i * 0.03); break;
       case 'tow': this.noise(t, 0.7, 0.16, 'lowpass', 560); this.tone('sawtooth', 100, 168, t, 0.7, 0.07, null, 0.05); break;
       case 'repair': for (let i = 0; i < 3; i++) this.noise(t + i * 0.17, 0.11, 0.2, 'bandpass', 1700, 1.2); break;

@@ -347,6 +347,315 @@
    }
   },
   {
+   "id": "taxi-noche",
+   "group": "taxi",
+   "car": "noche",
+   "name": "Noche EV",
+   "kind": "sedan2",
+   "style": "Stylized 3D render, sunny modern Miami mood. Realistic full-size car proportions. Clean smooth surfaces, simple bold details, opaque dark teal window glass, black tyres, no logos, no badges, no license plates, no outlines",
+   "prompt": "a large premium executive four-door electric sedan taxi cab with a classic three-box shape: a long smooth hood with no emblem, an upright cabin with a gently sloping roof, a separate trunk, thin chrome window surrounds, slim LED headlights, a smooth closed body-colored front without any grille and a narrow black lower air intake, flush door handles. Glossy black paint on the whole body including the roof. Small yellow roof sign box with black letters TAXI. Silver multi-spoke alloy wheels",
+   "glow": [
+    {
+     "ax": [
+      0.35,
+      0.92
+     ],
+     "y": [
+      0.45,
+      0.95
+     ],
+     "z": [
+      1.95,
+      9
+     ],
+     "face": "front",
+     "lum": 0.6,
+     "sat": 0.6,
+     "k": 1
+    },
+    {
+     "ax": [
+      0.2,
+      0.93
+     ],
+     "y": [
+      0.55,
+      1.05
+     ],
+     "z": [
+      -9,
+      -1.9
+     ],
+     "face": "back",
+     "red": true,
+     "k": 0.85
+    },
+    {
+     "ax": [
+      0,
+      0.4
+     ],
+     "y": [
+      1.47,
+      9
+     ],
+     "z": [
+      -0.55,
+      -0.15
+     ],
+     "k": 0.7
+    }
+   ],
+   "parts": {
+    "door": {
+     "z": [
+      -1.1,
+      -0.22
+     ],
+     "y": [
+      0.36,
+      1.42
+     ],
+     "in": 0.22
+    },
+    "lid": {
+     "ax": 0.75,
+     "y": [
+      0.85,
+      1.15
+     ],
+     "z": [
+      -2.3,
+      -1.55
+     ],
+     "hinge": [
+      1.1,
+      -1.55
+     ],
+     "open": 1.15
+    }
+   },
+   "seats3d": [
+    [
+     0.2,
+     0.62
+    ],
+    [
+     -0.78,
+     0.64
+    ]
+   ]
+  },
+  {
+   "id": "taxi-canela",
+   "group": "taxi",
+   "car": "canela",
+   "name": "Canela Hybrid",
+   "kind": "suv",
+   "style": "Stylized 3D render, sunny modern Miami mood. Realistic full-size car proportions. Clean smooth surfaces, simple bold details, opaque dark teal window glass, black tyres, no logos, no badges, no license plates, no outlines",
+   "prompt": "a big premium full-size three-row family SUV taxi cab: tall and long, a long flat roofline, a steep tailgate, large side windows in three sections with thin chrome surrounds, smooth clean body sides, a short smooth hood with no emblem, slim separate LED headlights at the front corners, a smooth body-colored front with a wide black lower air intake, black lower body trim. Solid warm mocha taupe metallic paint, a medium brown-beige, on the whole body including the roof: one single color, no two-tone. Small yellow roof sign box with black letters TAXI. Large silver five-spoke alloy wheels",
+   "glow": [
+    {
+     "ax": [
+      0.4,
+      0.98
+     ],
+     "y": [
+      0.6,
+      1.15
+     ],
+     "z": [
+      2.05,
+      9
+     ],
+     "face": "front",
+     "lum": 0.6,
+     "sat": 0.6,
+     "k": 1
+    },
+    {
+     "ax": [
+      0.2,
+      0.98
+     ],
+     "y": [
+      0.7,
+      1.3
+     ],
+     "z": [
+      -9,
+      -2.0
+     ],
+     "face": "back",
+     "red": true,
+     "k": 0.85
+    },
+    {
+     "ax": [
+      0,
+      0.4
+     ],
+     "y": [
+      1.8,
+      9
+     ],
+     "z": [
+      -0.25,
+      0.2
+     ],
+     "k": 0.7
+    }
+   ],
+   "parts": {
+    "door": {
+     "z": [
+      -1.2,
+      -0.25
+     ],
+     "y": [
+      0.42,
+      1.75
+     ],
+     "in": 0.22
+    },
+    "lid": {
+     "ax": 0.7,
+     "y": [
+      0.6,
+      1.75
+     ],
+     "z": [
+      -2.47,
+      -2.1
+     ],
+     "hinge": [
+      1.78,
+      -2.25
+     ],
+     "open": 1.25
+    }
+   },
+   "seats3d": [
+    [
+     0.35,
+     0.82
+    ],
+    [
+     -0.6,
+     0.84
+    ],
+    [
+     -1.45,
+     0.86
+    ]
+   ]
+  },
+  {
+   "id": "taxi-bahia",
+   "group": "taxi",
+   "car": "bahia",
+   "name": "Bahia EV",
+   "kind": "mpv",
+   "style": "Stylized 3D render, sunny modern Miami mood. Realistic full-size car proportions. Clean smooth surfaces, simple bold details, opaque dark teal window glass, black tyres, no logos, no badges, no license plates, no outlines",
+   "prompt": "a large premium executive electric minivan taxi cab: tall and long with a long flat roof, a short gently sloping nose, a big sliding side door, large side windows with a thin chrome strip along the window line, a thin chrome strip along the bottom of the doors, slim horizontal LED headlights, a smooth closed body-colored front panel without any grille, two separate horizontal tail lights. Glossy black paint on the whole body including the roof. Small yellow roof sign box with black letters TAXI. Silver five-spoke alloy wheels",
+   "glow": [
+    {
+     "ax": [
+      0.4,
+      1.0
+     ],
+     "y": [
+      0.6,
+      1.15
+     ],
+     "z": [
+      2.1,
+      9
+     ],
+     "face": "front",
+     "lum": 0.6,
+     "sat": 0.6,
+     "k": 1
+    },
+    {
+     "ax": [
+      0.2,
+      1.0
+     ],
+     "y": [
+      0.7,
+      1.5
+     ],
+     "z": [
+      -9,
+      -2.1
+     ],
+     "face": "back",
+     "red": true,
+     "k": 0.85
+    },
+    {
+     "ax": [
+      0,
+      0.4
+     ],
+     "y": [
+      1.91,
+      9
+     ],
+     "z": [
+      -0.2,
+      0.2
+     ],
+     "k": 0.7
+    }
+   ],
+   "parts": {
+    "door": {
+     "z": [
+      -0.95,
+      0.45
+     ],
+     "y": [
+      0.35,
+      1.95
+     ],
+     "in": 0.2,
+     "slide": 1.0
+    },
+    "lid": {
+     "ax": 0.75,
+     "y": [
+      0.55,
+      1.88
+     ],
+     "z": [
+      -2.55,
+      -2.2
+     ],
+     "hinge": [
+      1.88,
+      -2.35
+     ],
+     "open": 1.25
+    }
+   },
+   "seats3d": [
+    [
+     0.55,
+     0.82
+    ],
+    [
+     -0.45,
+     0.84
+    ],
+    [
+     -1.45,
+     0.86
+    ]
+   ]
+  },
+  {
    "id": "traffic-sedan",
    "group": "traffic",
    "kind": "sedan",

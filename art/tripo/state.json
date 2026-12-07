@@ -425,6 +425,72 @@
       ],
       "concept": "0330bff3-2e6e-4129-8174-f912372b6ac0",
       "model": "81a8289f-8f94-43c2-b3d3-44557dfee7ab"
+    },
+    "taxi-bahia": {
+      "concepts": [
+        {
+          "task": "d38f058e-a721-4090-b764-da5c25cc66cc",
+          "file": "art/tripo/raw/taxi-bahia-concept1.jpg"
+        },
+        {
+          "task": "4c9ef2e5-0ba9-4950-bc9f-cd279dc62415",
+          "file": "art/tripo/raw/taxi-bahia-concept2.jpg"
+        },
+        {
+          "task": "665f5e85-f7fc-4226-ae11-89ad466eea3b",
+          "file": "art/tripo/raw/taxi-bahia-concept3.jpg"
+        }
+      ],
+      "concept": "665f5e85-f7fc-4226-ae11-89ad466eea3b",
+      "model": "c176c772-5d53-4877-aad5-405291177d6b"
+    },
+    "taxi-canela": {
+      "concepts": [
+        {
+          "task": "c1044895-d5ae-4a01-a0a3-c78491f85d98",
+          "file": "art/tripo/raw/taxi-canela-concept1.jpg"
+        },
+        {
+          "task": "b4802e95-80de-46e0-9e28-1a3d31e09cbf",
+          "file": "art/tripo/raw/taxi-canela-concept2.jpg"
+        },
+        {
+          "task": "9d7617a6-cde0-4768-86ae-613286af0cbe",
+          "file": "art/tripo/raw/taxi-canela-concept3.jpg"
+        },
+        {
+          "task": "45dea2ae-d7ea-41e2-b9c5-ed3401ebfbdd",
+          "file": "art/tripo/raw/taxi-canela-concept4.jpg"
+        },
+        {
+          "task": "880985bb-5d63-4f3c-a410-e8ec58158886",
+          "file": "art/tripo/raw/taxi-canela-concept5.jpg"
+        }
+      ],
+      "concept": "880985bb-5d63-4f3c-a410-e8ec58158886",
+      "model": "421f3174-58c2-4f85-a34e-d9b9deb569c3"
+    },
+    "taxi-noche": {
+      "concepts": [
+        {
+          "task": "37faf71b-f494-471c-a0dd-e8e4e3787b6d",
+          "file": "art/tripo/raw/taxi-noche-concept1.jpg"
+        },
+        {
+          "task": "ecd4332c-dd55-4723-8cb8-9a0a8e2b7149",
+          "file": "art/tripo/raw/taxi-noche-concept2.jpg"
+        },
+        {
+          "task": "6c828ded-74d4-4cd6-9f0c-c873c9844534",
+          "file": "art/tripo/raw/taxi-noche-concept3.jpg"
+        },
+        {
+          "task": "c578a690-ed33-444f-8db9-d3a17f0e4eda",
+          "file": "art/tripo/raw/taxi-noche-concept4.jpg"
+        }
+      ],
+      "concept": "c578a690-ed33-444f-8db9-d3a17f0e4eda",
+      "model": "6a7c2f01-e4d0-4d96-bba5-d902e7c057fb"
     }
   },
   "ledger": [
@@ -1113,6 +1179,111 @@
       "type": "image_to_model",
       "task": "81a8289f-8f94-43c2-b3d3-44557dfee7ab",
       "credits": 30
+    },
+    {
+      "at": "2026-12-07T05:11:53.284Z",
+      "label": "taxi-bahia образец",
+      "type": "text_to_image",
+      "task": "d38f058e-a721-4090-b764-da5c25cc66cc",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:11:53.475Z",
+      "label": "taxi-canela образец",
+      "type": "text_to_image",
+      "task": "c1044895-d5ae-4a01-a0a3-c78491f85d98",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:11:57.714Z",
+      "label": "taxi-noche образец",
+      "type": "text_to_image",
+      "task": "37faf71b-f494-471c-a0dd-e8e4e3787b6d",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:12:27.933Z",
+      "label": "taxi-noche образец",
+      "type": "text_to_image",
+      "task": "ecd4332c-dd55-4723-8cb8-9a0a8e2b7149",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:12:38.302Z",
+      "label": "taxi-canela образец",
+      "type": "text_to_image",
+      "task": "b4802e95-80de-46e0-9e28-1a3d31e09cbf",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:13:07.221Z",
+      "label": "taxi-canela образец",
+      "type": "text_to_image",
+      "task": "9d7617a6-cde0-4768-86ae-613286af0cbe",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:25:29.778Z",
+      "label": "taxi-noche образец",
+      "type": "text_to_image",
+      "task": "6c828ded-74d4-4cd6-9f0c-c873c9844534",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:25:36.455Z",
+      "label": "taxi-canela образец",
+      "type": "text_to_image",
+      "task": "45dea2ae-d7ea-41e2-b9c5-ed3401ebfbdd",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:25:39.508Z",
+      "label": "taxi-bahia образец",
+      "type": "text_to_image",
+      "task": "4c9ef2e5-0ba9-4950-bc9f-cd279dc62415",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:25:51.593Z",
+      "label": "taxi-noche образец",
+      "type": "text_to_image",
+      "task": "c578a690-ed33-444f-8db9-d3a17f0e4eda",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:25:58.140Z",
+      "label": "taxi-canela образец",
+      "type": "text_to_image",
+      "task": "880985bb-5d63-4f3c-a410-e8ec58158886",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:26:17.894Z",
+      "label": "taxi-bahia образец",
+      "type": "text_to_image",
+      "task": "665f5e85-f7fc-4226-ae11-89ad466eea3b",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T05:30:20.198Z",
+      "label": "taxi-noche модель",
+      "type": "image_to_model",
+      "task": "6a7c2f01-e4d0-4d96-bba5-d902e7c057fb",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T05:30:23.723Z",
+      "label": "taxi-bahia модель",
+      "type": "image_to_model",
+      "task": "c176c772-5d53-4877-aad5-405291177d6b",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T05:30:31.416Z",
+      "label": "taxi-canela модель",
+      "type": "image_to_model",
+      "task": "421f3174-58c2-4f85-a34e-d9b9deb569c3",
+      "credits": 40
     }
   ]
 }

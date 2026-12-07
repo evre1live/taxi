@@ -229,7 +229,7 @@ async function boot() {
       if (E.bat - have < 0.3) { ui.toast('Батарея заряжена', 1.6); return; }
       if (kwh < 0.5) { sound.play('deny'); ui.toast('Не хватает денег на зарядку', 2.4, 'bad'); return; }
       G.fueling = { key: 'bat', from: have, to: have + kwh, t: 0, dur: Math.max(1.5, kwh / CHARGE.rate), pk };
-      sound.play('nozzle'); sound.pump(true);
+      sound.play('ev_plug'); sound.charge(true);
       return;
     }
     if (!E.tank) { sound.play('deny'); ui.toast('Электромобилю бензин не нужен — ищите зарядку: молния на карте', 3); return; }
@@ -241,7 +241,9 @@ async function boot() {
   }
   // колонка или зарядка закончили (или зарядку прервали): расчёт
   function endFueling() {
-    const F = G.fueling; if (!F) return; G.fueling = null; sound.pump(false); sound.play('pump_ding');
+    const F = G.fueling; if (!F) return; G.fueling = null;
+    if (F.key === 'bat') { sound.charge(false); sound.play('ev_plug'); if (S.bat[S.car] >= F.to - 0.05) sound.play('ev_charged'); } // разъём вынули; дозарядили до конца — «заряжено»
+    else { sound.pump(false); sound.play('pump_ding'); }
     if (F.key === 'bat') { const got = Math.max(0, S.bat[S.car] - F.from), cost = got > 0.05 ? Math.min(Math.max(0, S.money), chargeCost(got, F.pk)) : 0; S.money -= cost; ui.toast(`Заряжено ${Math.round(got)} кВт·ч · −$${cost}`, 2.8, 'good'); }
     else { S.money -= F.cost; sound.voice('gas_done'); ui.toast(`Залито ${Math.round(F.to - F.from)} л · −$${F.cost}`, 2.8, 'good'); }
     ui.setMoney(S.money); save();

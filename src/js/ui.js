@@ -329,9 +329,10 @@ export class UI {
     else if (c.lvl && lvl < c.lvl) { b.innerHTML = `${ICON.lock}<i class="bar"></i>С уровня ${c.lvl}`; b.classList.add('lock'); n.textContent = `Цена $${c.price} · ваш уровень ${lvl}`; }
     else if (S.money >= c.price) { b.innerHTML = `Купить за $${c.price}`; b.classList.add('mint'); n.textContent = `Останется $${S.money - c.price}`; }
     else { b.innerHTML = `${ICON.lock}<i class="bar"></i>Купить за $${c.price}`; b.classList.add('lock'); n.textContent = `Не хватает $${c.price - S.money}`; }
-    this.el('sh-cars').classList.toggle('many', CAR_ORDER.length > 3);
+    this.el('sh-cars').classList.toggle('many', CAR_ORDER.length > 3); this.el('sh-cars').classList.toggle('lots', CAR_ORDER.length > 6);
     this.el('sh-cars').innerHTML = CAR_ORDER.map(k => { const q = CARS[k], ow = S.owned.includes(k); return `<button class="carc ${k === id ? 'on' : ''}" data-car="${k}"><div><b>${q.name}</b><span>${ow ? (S.car === k ? 'В гараже' : 'Куплена') : q.lvl && lvl < q.lvl ? `<i class="bar"></i>ур. ${q.lvl}` : `<i class="bar"></i>$${q.price}`}</span></div>${this.thumbs[k] ? `<img src="${this.thumbs[k]}" alt="">` : ''}</button>`; }).join('');
     for (const el of this.el('sh-cars').querySelectorAll('[data-car]')) el.onclick = () => { this.shopSel = el.dataset.car; this.H.click && this.H.click(); this.renderShop(); this.H.shopShow(this.shopSel); };
+    { const st = this.el('sh-cars'), on = st.querySelector('.carc.on'); if (on && st.scrollWidth > st.clientWidth) st.scrollLeft = on.offsetLeft - (st.clientWidth - on.offsetWidth) / 2; } // лента прокручивается: выбранная машина — посередине
     for (const e of this.root.querySelectorAll('.wal-v')) e.textContent = '$' + this.moneyShown;
   }
   shopAction() { const id = this.shopSel, c = CARS[id], lvl = this.H.career ? this.H.career().lvl : 99; if (S.owned.includes(id)) { if (S.car !== id) this.H.select(id); } else if (S.money >= c.price && !(c.lvl && lvl < c.lvl)) this.H.buy(id); else { this.H.deny && this.H.deny(); const b = this.el('sh-btn'); b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 220 }); } }
