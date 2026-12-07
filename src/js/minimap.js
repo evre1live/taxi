@@ -47,6 +47,12 @@ export class Minimap {
         g.strokeStyle = '#ffc24a'; g.lineWidth = 5.5 / k * 1.4; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath();
         extra.nav.pts.forEach((p, i) => { const q = P(p[0], p[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.stroke();
       }
+      if (extra.gig) { // концерт: розовый кружок с нотой у театра; пока играет музыка — пульсирует
+        const G = extra.gig, q = P(G.x, G.z), r = (G.show ? 13 + Math.sin(t * 6.5) * 2.5 : 11.5) / k;
+        g.fillStyle = '#ff8fd0'; g.strokeStyle = '#441c2c'; g.lineWidth = 3 / k; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = '#441c2c'; g.strokeStyle = '#441c2c'; g.lineWidth = r * 0.17; g.beginPath(); g.ellipse(q[0] - r * 0.22, q[1] + r * 0.36, r * 0.24, r * 0.18, 0, 0, 7); g.fill();
+        g.beginPath(); g.moveTo(q[0] - r * 0.02, q[1] + r * 0.36); g.lineTo(q[0] - r * 0.02, q[1] - r * 0.5); g.lineTo(q[0] + r * 0.4, q[1] - r * 0.34); g.stroke();
+      }
       // заправки: янтарный кружок с каплей; когда топлива мало — пульсирует
       for (const st of extra.fuel || []) {
         const q = P(st.x, st.z), r = (extra.low === 'fuel' || extra.low === true ? 12 + Math.sin(t * 6) * 2.5 : 10) / k;

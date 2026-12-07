@@ -6,7 +6,7 @@ import { rng } from './geom.js';
 import { KINDS, pickKind, kindLook, lineFor, rateTrip, nextRating } from './talk.js';
 import { castOf } from './people.js';
 import { levelOf, poiOpen, perks } from './career.js';
-import { NIGHT_K } from './events.js';
+import { NIGHT_K, CONCERT } from './events.js';
 
 export const KM = 2.5 / 1000; // «игровые» километры: город маленький, поэтому метры ×2,5
 export const fmtKm = m => { const km = m * KM; return km >= 1 ? km.toFixed(1).replace('.', ',') + ' км' : Math.max(10, Math.round(km * 100) * 10) + ' м'; };
@@ -28,20 +28,26 @@ export class Orders {
     const cand = open.filter(p => p !== this.lastFrom).map(p => ({ p, d: Math.hypot(p.stop.x - car.x, p.stop.z - car.z) })).filter(o => o.d > 30).sort((a, b) => a.d - b.d);
     // зона спроса: рядом с ней два заказа из трёх приходят оттуда; издалека — каждый третий (ехать далеко, решать игроку)
     const Z = this.demand && this.demand.zone; let from = null;
-    if (Z && R() < (Math.hypot(Z.x - car.x, Z.z - car.z) < Z.r + 160 ? 0.66 : 0.3)) { const hot = cand.filter(o => Z.pois.includes(o.p.id)); if (hot.length) from = hot[R.int(0, Math.min(1, hot.length - 1))].p; }
+    // концерт у «Рио»: до начала зрители едут туда, после — оттуда (events.js). forceKind — для проверок — сильнее
+    const gigPoi = this.concert && !this.forceKind && lvl >= CONCERT.lvl ? pois.find(p => p.id === CONCERT.poi) : null;
+    let gig = gigPoi ? this.concert.orderKind(R) : null;
+    if (gig === 'after') from = gigPoi; // после концерта у театра ждут такси — даже если оно уже стоит у входа
+    if (!from && Z && R() < (Math.hypot(Z.x - car.x, Z.z - car.z) < Z.r + 160 ? 0.66 : 0.3)) { const hot = cand.filter(o => Z.pois.includes(o.p.id)); if (hot.length) from = hot[R.int(0, Math.min(1, hot.length - 1))].p; }
+    if (gig === 'gig') { const far = cand.filter(o => o.p !== gigPoi && poiDistance(o.p, gigPoi) > 140).slice(0, 5); if (far.length) from = far[Math.min(far.length - 1, Math.floor(Math.pow(R(), 1.6) * far.length))].p; else gig = null; }
     if (!from) { const near = cand.slice(0, 5); from = near[Math.min(near.length - 1, Math.floor(Math.pow(R(), 1.6) * near.length))].p; }
     let to = null, len = 0;
-    for (let k = 0; k < 30; k++) { const c = open[R.int(0, open.length - 1)]; if (c === from || R() > c.weight) continue; const l = poiDistance(from, c); if (l > 165 || k > 24) { to = c; len = l; break; } }
+    if (gig === 'gig') { to = gigPoi; len = poiDistance(from, to); }
+    for (let k = 0; k < 30 && !to; k++) { const c = open[R.int(0, open.length - 1)]; if (c === from || R() > c.weight) continue; const l = poiDistance(from, c); if (l > 165 || k > 24) { to = c; len = l; break; } }
     if (!to) { to = open.find(p => p !== from); len = poiDistance(from, to); }
     const t = R(); let n = t < 0.52 ? 1 : t < 0.82 ? 2 : t < 0.93 ? 3 : R.int(4, 6);
     let lug = R() < (['pier', 'hotel', 'marina', 'villa', 'light'].includes(from.id) || ['pier', 'hotel'].includes(to.id) ? 0.65 : 0.14);
     // пассажир с характером: спешит, турист, VIP или хрупкий груз (talk.js); forceKind — для проверок
-    const kind = this.forceKind || pickKind(R, S.stats.rating, from, lvl), K = KINDS[kind];
+    const kind = gig || this.forceKind || pickKind(R, S.stats.rating, from, lvl), K = KINDS[kind];
     if (K.n) n = R.int(K.n[0], K.n[1]);
-    if (K.lug) lug = true; else if (kind === 'rush' || kind === 'vip') lug = false;
+    if (K.lug) lug = true; else if (kind === 'rush' || kind === 'vip' || K.nolug) lug = false;
     n = Math.min(n, seats);
     // в дождь такси нужнее — тариф на четверть выше; ночью — на пятую часть; из зоны спроса — в полтора раза
-    const hot = this.demand ? this.demand.boost(from) : 1, night = !!this.night;
+    const hot = this.demand && !gig ? this.demand.boost(from) : 1, night = !!this.night; // у зрителей концерта своя надбавка — со спросом она не складывается
     const fare = Math.round((5 + 12.5 * len * KM) * (1 + 0.2 * (n - 1)) * (this.rain ? 1.25 : 1) * (K.fareK || 1) * (night ? NIGHT_K : 1) * hot);
     const sig = poiTrip(from, to).sig; // светофоры на пути: на каждый — запас времени
     this.offer = { from, to, len, n, lug, fare, rain: !!this.rain, night, hot, kind, sig, par: parTime(len, sig) * (K.parK || 1) };

@@ -30,6 +30,7 @@ export const ICON = {
   repair: sv('0 0 64 64', '<path d="M41 6a15 15 0 00-14 20L6 47a6 6 0 008 9l21-21a15 15 0 0020-14l-9 9-9-3-3-9 9-9a15 15 0 00-3-3z" fill="currentColor"/><circle cx="12" cy="52" r="3" fill="var(--bgc,#3c1a2b)"/>', 'i'),
   moon: sv('0 0 48 48', '<path d="M31 4a21 21 0 1 0 13 30A17 17 0 0 1 31 4z" fill="#f8e8d2"/><circle cx="38" cy="12" r="2.2" fill="#f8e8d2"/><circle cx="43" cy="22" r="1.6" fill="#f8e8d2"/>'),
   flame: sv('0 0 48 48', '<path d="M25 2c2 9 12 13 12 25a13 13 0 0 1-26 0c0-6 3-9 5-13 1 4 3 6 5 6 1-6 1-12 4-18z" fill="#ffc24a"/><path d="M24 44a7 7 0 0 1-7-7c0-4 4-6 5-10 4 3 9 6 9 10a7 7 0 0 1-7 7z" fill="#ff7d4a"/>'),
+  gig: sv('0 0 46 46', '<circle cx="23" cy="23" r="21" fill="#441c2c" stroke="#ff8fd0" stroke-width="3"/><path d="M19 31V14l14-3v16" fill="none" stroke="#ff8fd0" stroke-width="3.4" stroke-linejoin="round"/><ellipse cx="15.5" cy="31.5" rx="4.8" ry="3.8" fill="#ff8fd0"/><ellipse cx="29.5" cy="27.5" rx="4.8" ry="3.8" fill="#ff8fd0"/>'),
   hot: sv('0 0 46 46', '<circle cx="23" cy="23" r="21" fill="#441c2c" stroke="#ffc24a" stroke-width="3"/><path d="M24 7c1.6 7 9 10 9 19a10 10 0 0 1-20 0c0-4.6 2.3-7 3.8-10 .8 3 2.3 4.6 3.8 4.6C21.4 16 21.4 11.6 24 7z" fill="#ffc24a"/>'),
   rain: sv('0 0 58 52', '<path d="M16 30a10 10 0 0 1 2-20 13 13 0 0 1 25 3 9 9 0 0 1 1 17z" fill="#f8e8d2"/><path d="M19 36l-3 9M30 36l-3 9M41 36l-3 9" stroke="#f8e8d2" stroke-width="4" stroke-linecap="round"/>'),
   map: sv('0 0 58 52', '<path d="M4 14l14-6 16 6 0 32-16-6-14 6zM18 8v32M34 46l16-6V26" fill="none" stroke="#f8e8d2" stroke-width="4" stroke-linejoin="round"/><path d="M44 2c-5 0-8 4-8 8 0 6 8 13 8 13s8-7 8-13c0-4-3-8-8-8z" fill="#f8e8d2"/><circle cx="44" cy="10" r="3" fill="#34142c"/>'),
@@ -57,8 +58,8 @@ const PIC = {
   engine: sv('0 0 230 230', '<ellipse cx="115" cy="208" rx="86" ry="11" fill="rgba(0,0,0,.3)"/><rect x="40" y="86" width="150" height="96" rx="12" fill="#9aa3a8"/><rect x="56" y="52" width="118" height="44" rx="8" fill="#e8452f"/><g fill="#3a2f3a"><rect x="68" y="34" width="14" height="24" rx="4"/><rect x="96" y="34" width="14" height="24" rx="4"/><rect x="124" y="34" width="14" height="24" rx="4"/><rect x="152" y="34" width="14" height="24" rx="4"/></g><circle cx="78" cy="140" r="24" fill="#3a2f3a"/><circle cx="78" cy="140" r="12" fill="#cfd6da"/><circle cx="152" cy="150" r="16" fill="#3a2f3a"/><path d="M78 116l74 18M78 164l74 2" stroke="#2a2230" stroke-width="7"/><rect x="186" y="110" width="26" height="30" rx="6" fill="#6d7880"/>'),
   susp: sv('0 0 230 230', '<ellipse cx="115" cy="210" rx="60" ry="10" fill="rgba(0,0,0,.3)"/><rect x="100" y="14" width="30" height="40" rx="8" fill="#6d7880"/><rect x="104" y="170" width="22" height="36" rx="8" fill="#6d7880"/><rect x="108" y="50" width="14" height="124" fill="#cfd6da"/><g fill="none" stroke="#62eeae" stroke-width="13" stroke-linecap="round"><path d="M72 62h86M72 90h86M72 118h86M72 146h86M72 174h86"/></g><g stroke="#3fc48c" stroke-width="8"><path d="M158 62L72 90M158 90L72 118M158 118L72 146M158 146L72 174"/></g>'),
 };
-const KIND_ICON = { rush: 'clock', tourist: 'camera', vip: 'star', fragile: 'box' };
-const KIND_HINT = { rush: 'вовремя — +30%', tourist: 'плавно — чаевые ×2', vip: 'без ударов и рывков', fragile: 'за удары — вычет' };
+const KIND_ICON = { rush: 'clock', tourist: 'camera', vip: 'star', fragile: 'box', gig: 'note', after: 'note' };
+const KIND_HINT = { rush: 'вовремя — +30%', tourist: 'плавно — чаевые ×2', vip: 'без ударов и рывков', fragile: 'за удары — вычет', gig: 'к «Рио» · тариф ×1,3', after: 'компания · тариф ×1,6' };
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 
 export class UI {

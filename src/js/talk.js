@@ -16,6 +16,9 @@ export const KINDS = {
     look: { cast: 'lady', legs: 'dress', glasses: true, hat: null, bag: null, hairLong: true } },
   fragile: { w: 13, name: 'Хрупкий груз', hint: 'Торт в багажнике. Каждый удар — вычет.', fareK: 1.35, n: [1, 1], lug: true,
     look: { cast: 'vendor', apron: 1, legs: 'pants', hat: null, bagCol: 0xff9fc0, hairLong: false } },
+  // зрители концерта у «Рио» (events.js): сами не выпадают (w: 0) — их подбрасывает концерт
+  gig: { w: 0, name: 'На концерт', hint: 'Зрители едут к «Рио». Тариф ×1,3.', fareK: 1.3, n: [1, 3], nolug: true },
+  after: { w: 0, name: 'С концерта', hint: 'Публика разъезжается, компании большие. Тариф ×1,6.', fareK: 1.6, n: [2, 4], nolug: true },
 };
 export const KIND_IDS = Object.keys(KINDS);
 const VIP_FROM = ['casino', 'club', 'hotel', 'villa', 'marina', 'rio'];
@@ -58,9 +61,14 @@ export const LINES = {
   vip: { hello: ['Аккуратно. Без рывков.'], mid: ['Надеюсь, это недолго.'], crash: ['Что вы себе позволяете?!'], good: ['Недурно. Сдачи не надо.'], bad: ['Ужасно. Ни цента сверху.'] },
   fragile: { hello: ['Там торт. Везите нежно!'], mid: ['Только без кочек…'], crash: ['Мой торт!'], good: ['Целый! Спасибо вам!'], bad: ['Эх… был торт.'] },
 };
+// реплики, которые пока идут только облачком: голоса для них не записаны (зрители концерта у «Рио»)
+export const TEXT_LINES = {
+  gig: { hello: ['К «Рио», на концерт!'], mid: ['Говорят, сегодня аншлаг.'], crash: ['Эй, нам ещё танцевать!'], good: ['Успели! Спасибо!'], bad: ['Весь настрой сбили…'] },
+  after: { hello: ['Вот это был концерт!'], mid: ['До сих пор в ушах звенит.'], crash: ['Эй, полегче, шеф!'], good: ['Спасибо, шеф! Лучший вечер.'], bad: ['Испортили вечер…'] },
+};
 // реплика для заказа: { id — номер записи голоса, text }; i — какой из вариантов (у «в пути» их может быть два)
 export function lineFor(o, key, i = 0) {
-  const set = o.kind && o.kind !== 'normal' ? o.kind : o.female ? 'f' : 'm', L = LINES[set] && LINES[set][key];
+  const set = o.kind && o.kind !== 'normal' ? o.kind : o.female ? 'f' : 'm', T = LINES[set] || TEXT_LINES[set], L = T && T[key];
   if (!L || !L.length) return null;
   const k = Math.min(i, L.length - 1);
   return { id: set + '_' + key + (k ? String(k + 1) : ''), text: L[k], set, key };

@@ -140,7 +140,7 @@ export class People {
   typeOf(p) { return this.typeFor(p.look); }
   // время движений одного человека: какой клип идёт, с какой скоростью, плавная смена
   animate(p, dt) {
-    const L = clips.list, a = p.an || (p.an = { cur: null, t: 0, prev: null, pt: 0, w: 1, idle: (p.idx * 5) % IDLES.length, left: 2 + (p.idx % 7), wave: 0, wt: 0 });
+    const L = clips.list, a = p.an || (p.an = { cur: null, t: 0, prev: null, pt: 0, w: 1, set: IDLES, idle: (p.idx * 5) % IDLES.length, left: 2 + (p.idx % 7), wave: 0, wt: 0 });
     let c, rate = 1;
     if (p.pose === 'sit') c = (p.idx % 3 ? L.sit : L.sit_talk) || L.sit;
     else if (p.pose === 'lie') { c = L.relax; rate = 0; }
@@ -152,9 +152,11 @@ export class People {
       const path = (L.walk.stride + ((L.run ? L.run.stride : 0) - L.walk.stride) * k) * T.hipY * T.h * p.look.h, dur = L.walk.dur + ((L.run ? L.run.dur : 0) - L.walk.dur) * k;
       rate = Math.min(1.5 + 0.2 * k, Math.max(0.55, p.speed * dur / Math.max(0.2, path))) * L.walk.dur / dur; // в секундах клипа походки
     } else {
-      a.left -= dt;
-      if (a.left <= 0) { a.idle = (a.idle + 1 + (p.idx & 1)) % IDLES.length; const n = L[IDLES[a.idle]] || L.relax; a.left = n.loop ? 4 + (p.idx % 5) : n.dur - 0.4; }
-      c = L[IDLES[a.idle]] || L.relax;
+      // стоит на месте: обычные движения ожидания или свой набор (p.acts — зрители концерта танцуют и хлопают)
+      const set = p.acts || IDLES; a.left -= dt;
+      if (a.set !== set) { a.set = set; a.idle = p.idx % set.length; a.left = 0.2 + (p.idx % 7) * 0.35; }
+      else if (a.left <= 0) { a.idle = (a.idle + 1 + (p.idx & 1)) % set.length; const n = L[set[a.idle]] || L.relax; a.left = n.loop ? 4 + (p.idx % 5) : n.dur - 0.4; }
+      c = L[set[a.idle]] || L.relax;
     }
     if (a.cur !== c) {
       a.prev = a.cur; a.pt = a.t; a.w = a.cur ? 0 : 1; a.cur = c;

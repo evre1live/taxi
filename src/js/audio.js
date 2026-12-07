@@ -186,7 +186,7 @@ export class Sound {
       this.setScene(this.wantScene); this.watch();
     } catch (e) { this.ctx = null; }
   }
-  setVol(m, s) { this.mv = m; this.sv = s; if (!this.ctx) return; this.sfx.gain.setTargetAtTime(this.muted ? 0 : s, this.ctx.currentTime, 0.05); this.mus.gain.setTargetAtTime(this.muted || !this.musicOn ? 0 : m * MUS, this.ctx.currentTime, 0.05); }
+  setVol(m, s) { this.mv = m; this.sv = s; if (!this.ctx) return; this.sfx.gain.setTargetAtTime(this.muted ? 0 : s, this.ctx.currentTime, 0.05); this.mus.gain.setTargetAtTime(this.muted || !this.musicOn ? 0 : m * MUS * (this.duck == null ? 1 : this.duck), this.ctx.currentTime, 0.05); }
   toggleMusic() {
     this.musicOn = !this.musicOn; this.setVol(this.mv, this.sv);
     if (this.mel && this.recMusic) { if (this.musicOn) this.playMusic(); else this.mel.pause(); }
@@ -196,9 +196,39 @@ export class Sound {
     if (!this.ctx) return; const t = this.ctx.currentTime;
     this.eg.gain.setTargetAtTime(0, t, 0.05); this.sg.gain.setTargetAtTime(0, t, 0.05);
     for (const k of ['engine_idle', 'engine_run', 'skid', 'siren', 'pump', 'wet']) if (this.L[k]) this.L[k].g.gain.setTargetAtTime(0, t, 0.08);
-    if (this.evg) this.evg.gain.setTargetAtTime(0, t, 0.08);
+    if (this.evg) this.evg.gain.setTargetAtTime(0, t, 0.08); if (this.cg) this.cg.gain.setTargetAtTime(0, t, 0.08);
     if (this.srg) this.srg.gain.setTargetAtTime(0, t, 0.05); if (this.pg) this.pg.gain.setTargetAtTime(0, t, 0.05);
     this.paused = p;
+  }
+  // Концерт у «Рио», как он слышен с улицы: издалека — глухой бит и бас, ближе — хлопки, тарелки и гул толпы.
+  // k: 0…1 — насколько близко машина. Пока из кода (записей нет). Радио рядом с концертом делается тише
+  concert(k) {
+    const c = this.ctx; k = this.paused ? 0 : Math.max(0, Math.min(1, k)); this.concertK = k; if (!c || (!this.cg && k <= 0)) return;
+    const t = c.currentTime;
+    if (!this.cg) {
+      this.cf = c.createBiquadFilter(); this.cf.type = 'lowpass'; this.cf.frequency.value = 300; this.cg = c.createGain(); this.cg.gain.value = 0; this.cf.connect(this.cg); this.cg.connect(this.sfx);
+      const ns = c.createBufferSource(); ns.buffer = this.noiseBuf; ns.loop = true; ns.playbackRate.value = 0.8; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1150; bp.Q.value = 0.55;
+      this.crowd = c.createGain(); this.crowd.gain.value = 0.05; const lfo = c.createOscillator(); lfo.frequency.value = 0.23; const lg = c.createGain(); lg.gain.value = 0.022; lfo.connect(lg); lg.connect(this.crowd.gain); lfo.start();
+      ns.connect(bp); bp.connect(this.crowd); this.crowd.connect(this.cf); ns.start();
+      this.cnext = t + 0.1; this.cstep = 0;
+    }
+    this.cg.gain.setTargetAtTime(k * 0.5, t, 0.3);
+    this.cf.frequency.setTargetAtTime(260 + 3400 * k * k, t, 0.3); // издалека доходит один бас
+    const duck = 1 - 0.65 * k; if (Math.abs(duck - (this.duck == null ? 1 : this.duck)) > 0.02) { this.duck = duck; this.mus.gain.setTargetAtTime(this.muted || !this.musicOn ? 0 : this.mv * MUS * duck, t, 0.35); }
+    if (k <= 0.01 || c.state !== 'running') { this.cnext = Math.max(this.cnext, t + 0.1); return; }
+    const S16 = 60 / 124 / 4; if (this.cnext < t - 0.5) this.cnext = t + 0.05;
+    while (this.cnext < t + 0.3) { this.cseq(this.cstep, this.cnext, S16); this.cstep++; this.cnext += S16; }
+  }
+  // такт концерта: ля минор (Am Am F G), бочка в каждую долю
+  cseq(st, t, S) {
+    const bar = Math.floor(st / 16), s = st % 16, root = [45, 45, 41, 43][bar % 4], out = this.cf;
+    if (s % 4 === 0) this.tone('sine', 150, 44, t, 0.24, 0.9, out);
+    if (s % 4 === 2) this.tone('sawtooth', mtof(root), mtof(root), t, S * 1.8, 0.3, out);
+    if (s === 4 || s === 12) this.noise(t, 0.13, 0.26, 'bandpass', 1700, 0.9, out);
+    if (s % 2 === 1) this.noise(t, 0.04, 0.06, 'highpass', 7600, 0.7, out);
+    if (s === 0 && bar % 2 === 0) for (const n of [root + 12, root + (root === 45 ? 15 : 16), root + 19]) this.tone('triangle', mtof(n + 12), mtof(n + 12), t, S * 6, 0.07, out, 0.02);
+    if (s === 0 && bar % 8 === 7) this.noise(t, 2.4, 0.22, 'bandpass', 1500, 0.5, out); // раз в восемь тактов толпа взрывается
+    this.cbars = bar + 1;
   }
   // сирена патруля: level 0…1 — насколько близко, pan — с какой стороны. Запись; пока её нет — вой из кода
   siren(level, pan = 0) {
