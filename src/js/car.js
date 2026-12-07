@@ -137,7 +137,7 @@ export class PlayerCar {
       this.wheels = car.wheels.map((w, i) => { const piv = new THREE.Group(); piv.position.set(w[0], w[1], w[2]); const m = new THREE.Mesh(wg, M.sharedMat); m.castShadow = true; m.renderOrder = DYN; piv.add(m); this.group.add(piv); piv.userData.front = i < 2; return piv; });
     }
     // свет фар
-    const bg = new THREE.PlaneGeometry(6.5, 9); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, S.L1 + 4.2);
+    const bg = new THREE.PlaneGeometry(7.4, 10.5); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, S.L1 + 4.95);
     this.beam = new THREE.Mesh(bg, M.beamMat); this.beam.renderOrder = 8; this.group.add(this.beam);
     this.len = S.L1 - S.L0; this.wid = S.W;
     const sg = new THREE.PlaneGeometry(S.W + 1.5, this.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0, (S.L0 + S.L1) / 2);
@@ -311,7 +311,7 @@ export class PlayerCar {
       this.cutU.uBoxOn.value.set(a ? 1 : 0, c ? 1 : 0, l ? 1 : 0); this.doors[0].visible = a; this.doors[1].visible = c; this.lid.visible = l;
     }
   }
-  setNight(n) { if (beamMat) beamMat.color.setScalar(Math.max(0, n * 0.55 - 0.05)); }
+  setNight(n) { if (beamMat) beamMat.color.setScalar(Math.max(0, n * 0.7 - 0.12)); }
   // точка у двери со стороны side (1 — левая по ходу, −1 — правая)
   seat(i) { return this.seats ? this.seats[i] || null : null; }
   seatObj() { return this.bodyG; }

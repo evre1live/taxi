@@ -14,7 +14,8 @@
     glow   — что светится вечером: [{"hue": [от, до], "sat": 0.4, "val": 0.6, "y": [от, до], "k": 1}] — оттенок в градусах,
              насыщенность и яркость не ниже; "x", "y", "z" — где на модели (метры); "core": N — заодно почти белая сердцевина
              трубок в N точках текстуры от найденного; "face": "front" — только фасад; "tint": "ffd08a" — найденное ещё и
-             перекрашивается в этот цвет (серое стекло становится окном, в котором горит свет);
+             перекрашивается в этот цвет (серое стекло становится окном, в котором горит свет); "open": N — убрать найденное
+             тоньше N точек текстуры (блики по краям деталей, которые ночью светились бы трещинами);
     tex    — сторона текстуры (по умолчанию 1024); рядом кладётся вдвое меньшая — для телефонов.
 Нужны numpy и Pillow.
 """
@@ -206,6 +207,9 @@ def build(m, spec, mask=False):
             if g.get('face') == 'notup': ok &= nm[:, :, 1] < 0.6
             if g.get('min'):  # мелкие крапинки не считаются: оставляем только пятна от N точек
                 im = Image.fromarray((ok * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(2)); ok &= np.asarray(im) > int(255 * g['min'] / 25)
+            if g.get('open'):  # тонкие блики и полоски по краям деталей не считаются: остаются пятна шире open точек (окна, лампы)
+                n_ = 2 * (int(g['open']) // 2) + 1
+                ok = np.asarray(Image.fromarray((ok * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(n_)).filter(ImageFilter.MaxFilter(n_))) > 0
             if g.get('core'):
                 near = np.asarray(Image.fromarray((ok * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * int(g['core']) + 1))) > 0
                 ok |= near & hit & (vv > g.get('coreVal', 0.93)) & (ss < g.get('coreSat', 0.3))

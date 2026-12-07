@@ -80,7 +80,7 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix
   vec2 sc = floor(sp), sf = fract(sp) - 0.5;
   float tw = wh1(sc + floor(uTime*2.2 + wh1(sc)*3.0));
   float sd = max(abs(sf.x), abs(sf.y)*1.6);
-  float spark = step(0.978 - gpatch*0.2, tw) * smoothstep(0.5, 0.12, sd) * (0.3 + gpatch) * (1.0 - 0.85*uRain);
+  float spark = step(0.978 - gpatch*0.2, tw) * smoothstep(0.5, 0.12, sd) * (0.3 + gpatch) * (1.0 - 0.85*uRain) * (1.0 - 0.92 * smoothstep(0.5, 1.0, uNight)); // ночью солнца нет — искры гаснут
   wc += spark * mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.5, 0.65), uNight) * 0.55;
   // след от катеров
   for (int i=0;i<4;i++){ vec4 wk = uWake[i]; if (wk.w > 0.0){ vec2 d = p - wk.xy; float r = length(d); float ring = smoothstep(wk.z+0.9, wk.z, r) * smoothstep(wk.z-1.6, wk.z-0.3, r); wc = mix(wc, vec3(0.96,1.0,0.98), ring * wk.w); } }

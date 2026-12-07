@@ -7,6 +7,8 @@ import { U } from './gfx.js';
 const HDR = 2.8; // во сколько раз вечерние огни ярче белого при включённой обработке кадра
 
 const PI = Math.PI;
+// ночное освещение: лунный свет и небо (линейные доли света на белой поверхности) — тёмно-синие, чтобы огни города выделялись
+export const NIGHT = { sun: [0.04, 0.05, 0.105], fill: [0.014, 0.016, 0.036], sky: [0.036, 0.038, 0.08], ground: [0.024, 0.02, 0.038] };
 const lerp = (a, b, t) => a + (b - a) * t;
 
 export class Engine {
@@ -75,17 +77,18 @@ export class Engine {
     c.left = -this.halfW; c.right = this.halfW; c.top = this.halfH; c.bottom = -this.halfH;
     c.updateProjectionMatrix();
   }
-  // 0 — золотой час, 1 — вечер
+  // 0 — золотой час, 0,5 — закат, 1 — ночь: улицы тёмные, светят фонари, окна, неон и фары (свет фонарей — карта света, lightmap.js)
   setNight(n) {
     this.night = n; this.shadowDirty = true;
-    const el = lerp(36, 21, n) * PI / 180;
+    const el = lerp(36, 21, Math.min(1, n * 2)) * PI / 180; // солнце садится к закату; ночью свет луны с той же стороны
     const hx = -0.6, hz = 0.8;
     this.sunDir.set(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el)).normalize();
-    // цвета заданы в линейном пространстве (доля света на белой поверхности)
-    const L3 = (o, d, e) => o.setRGB(lerp(d[0], e[0], n), lerp(d[1], e[1], n), lerp(d[2], e[2], n));
-    L3(this.sun.color, [0.85, 0.78, 0.425], [0.50, 0.25, 0.20]); this.sun.intensity = PI;
-    L3(this.fill.color, [0.234, 0.13, 0.161], [0.17, 0.10, 0.25]); this.fill.intensity = PI;
-    L3(this.hemi.color, [0.42, 0.36, 0.46], [0.50, 0.33, 0.56]); L3(this.hemi.groundColor, [0.50, 0.36, 0.34], [0.60, 0.33, 0.42]); this.hemi.intensity = PI;
+    // цвета заданы в линейном пространстве (доля света на белой поверхности): день → закат → ночь
+    const t = n < 0.5 ? n * 2 : n * 2 - 1;
+    const L3 = (o, d, e, f) => { const a = n < 0.5 ? d : e, b = n < 0.5 ? e : f; o.setRGB(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)); };
+    L3(this.sun.color, [0.85, 0.78, 0.425], [0.50, 0.25, 0.20], NIGHT.sun); this.sun.intensity = PI;
+    L3(this.fill.color, [0.234, 0.13, 0.161], [0.17, 0.10, 0.25], NIGHT.fill); this.fill.intensity = PI;
+    L3(this.hemi.color, [0.42, 0.36, 0.46], [0.50, 0.33, 0.56], NIGHT.sky); L3(this.hemi.groundColor, [0.50, 0.36, 0.34], [0.60, 0.33, 0.42], NIGHT.ground); this.hemi.intensity = PI;
     // дождь: солнце за тучами — прямой свет слабее и серее, тени мягче, рассеянный свет холоднее
     const r = this.rain || 0;
     if (r > 0.002) {

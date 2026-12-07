@@ -21,11 +21,9 @@ export function glowQuad(tb, x, y, z, size, col) {
   tb.quad([x - r[0] * s - u[0] * s, y - u[1] * s, z - r[2] * s - u[2] * s], [x + r[0] * s - u[0] * s, y - u[1] * s, z + r[2] * s - u[2] * s],
     [x + r[0] * s + u[0] * s, y + u[1] * s, z + r[2] * s + u[2] * s], [x - r[0] * s + u[0] * s, y + u[1] * s, z - r[2] * s + u[2] * s], [0, 0], [1, 0], [1, 1], [0, 1], col);
 }
-// пятно света на земле
-export function pool(tb, x, z, size, col, y = CURB + 0.03) {
-  const s = size / 2;
-  tb.quad([x - s, y, z + s], [x + s, y, z + s], [x + s, y, z - s], [x - s, y, z - s], [0, 0], [1, 0], [1, 1], [0, 1], col);
-}
+// пятно света на земле: записывается в список, ночью оно освещает землю и стены рядом (карта света, lightmap.js)
+export const POOLS = [];
+export function pool(tb, x, z, size, col, y = CURB + 0.03) { void tb; POOLS.push({ x, z, y, size, col }); }
 // щит из атласа лицом к камере, низ по центру
 export function billboard(tb, rect, x, y, z, h, col = 0xffffff) {
   const w = h * rect.asp / 2, r = BR, u = BU;

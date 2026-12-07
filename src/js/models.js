@@ -2,7 +2,7 @@
 // Если файл не пришёл (нет сети, страница открыта с диска), игра рисует прежние машины из кода.
 import * as THREE from 'three';
 import MAN from '../../assets/models/manifest.json';
-import { U, addKeepA } from './gfx.js';
+import { U, addKeepA, lightPatch } from './gfx.js';
 
 export const MODELS = MAN.models;
 export const TAXI_MODEL = {};   // машина игрока → модель
@@ -117,6 +117,7 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
 #ifdef CAR_DENT
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.47, 0.47) + 0.03, vDent * 0.85);
 #endif`);
+    lightPatch(sh);
   };
   m.customProgramCacheKey = () => 'carTex' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '') + (paint ? 'paint' : '');
   return m;
@@ -130,6 +131,7 @@ export function propMat(map, opts = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uHdr;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0); totalEmissiveRadiance += diffuseColor.rgb * gk * (0.25 + 1.15 * uNight) * (1.0 + (uHdr - 1.0) * uNight); }');
+    lightPatch(sh);
   };
   m.customProgramCacheKey = () => 'propTex';
   return m;

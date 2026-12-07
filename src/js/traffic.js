@@ -81,7 +81,7 @@ export class Traffic {
       let boxPeople = null;
       if (P.model === 'traffic-conv') { const pp = boxPeople = new THREE.Mesh(peopleGeo, M.sharedMat); pp.renderOrder = DYN; mesh.add(pp); }
       if (P.glass) { const gl = new THREE.Mesh(P.glass, GM); gl.renderOrder = DYN; mesh.add(gl); }
-      const bg = new THREE.PlaneGeometry(5.5, 8); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, P.L1 + 3.8);
+      const bg = new THREE.PlaneGeometry(6.4, 9.2); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, P.L1 + 4.35);
       const beam = new THREE.Mesh(bg, M.beamMat); beam.renderOrder = 8; mesh.add(beam);
       let bar = null; if (cop) { bar = lightBar(P.H || 1.6); mesh.add(bar); }
       const c = { cop, hot: false, vHot: 15.5, shift: 0, bar, mesh, sig: sig ? sig.uSig.value : null, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: R.range(0.86, 1.1), honk: 0, boxPeople, seats: P.meta ? carSeats(P.meta) : null, seat(i) { return this.seats ? this.seats[i] || null : null; }, seatObj() { return this.mesh; }, conv: P.model === 'traffic-conv' };

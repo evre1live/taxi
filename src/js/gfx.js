@@ -5,7 +5,30 @@ import { rng } from './geom.js';
 // uHdr — во сколько раз вечерние огни ярче белого, когда включена обработка кадра (без неё 1: ярче белого экран не покажет)
 export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 }, uHdr: { value: 1 },
   uRain: { value: 0 }, uWet: { value: 0 }, uWetQ: { value: 1 }, // дождь: сила, намокание земли, подробно ли рисовать (лужи и рябь) — weather.js
-  uAo: { value: null }, uAoB: { value: new THREE.Vector4(0, 0, 1, 1) }, uAoK: { value: 0 } }; // карта затенения углов (ao.js): высоты города, размытые узко и широко
+  uAo: { value: null }, uAoB: { value: new THREE.Vector4(0, 0, 1, 1) }, uAoK: { value: 0 }, // карта затенения углов (ao.js): высоты города, размытые узко и широко
+  uLm: { value: null }, uLmB: { value: new THREE.Vector4(0, 0, 1, 1) }, uLmS: { value: 1 }, uLmK: { value: 0 } }; // ночной свет фонарей и неона (lightmap.js); uLmK — сила (0 днём)
+
+// Ночной свет: карта света города (lightmap.js) по месту точки прибавляется к её освещению — земля и стены у фонарей
+// и вывесок светлеют. Свет фонарей падает сверху: выше девяти метров его уже нет, стены получают меньше, чем земля.
+export function lightPatch(sh) {
+  sh.uniforms.uLm = U.uLm; sh.uniforms.uLmB = U.uLmB; sh.uniforms.uLmS = U.uLmS; sh.uniforms.uLmK = U.uLmK;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vLmP;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+ { vec4 lmW = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+ lmW = instanceMatrix * lmW;
+#endif
+ vLmP = (modelMatrix * lmW).xyz; }`);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform sampler2D uLm; uniform vec4 uLmB; uniform float uLmS; uniform float uLmK; varying vec3 vLmP;')
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  if (uLmK > 0.001) {
+    vec3 lmL = texture2D(uLm, (vLmP.xz - uLmB.xy) * uLmB.zw).rgb * uLmS;
+    float lmUp = inverseTransformDirection(normal, viewMatrix).y;
+    reflectedLight.indirectDiffuse += lmL * (uLmK * (1.0 - smoothstep(3.0, 9.5, vLmP.y)) * (0.6 + 0.4 * clamp(lmUp, 0.0, 1.0))) * material.diffuseColor;
+  }`);
+}
 
 // затенение углов: земля темнеет у стен и под навесами, стены — у земли и в узких улицах
 function aoPatch(sh) {
@@ -52,7 +75,7 @@ export function makeMain(opts = {}) {
     } else if (vGlow < 0.51) { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.25)*4.0) * (0.3 + uNight) * 1.1 * hk; }
     else { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.5)*2.0) * (0.5+0.8*uNight) * hk; }
   }`);
-    aoPatch(sh);
+    aoPatch(sh); lightPatch(sh);
   };
   m.customProgramCacheKey = () => 'main' + (opts.side || 0) + (opts.transparent ? 't' : '');
   return m;
@@ -74,6 +97,7 @@ export function makeTex(map, opts = {}) {
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));');
     if (!opts.transparent) aoPatch(sh);
     if (wet && !opts.transparent) wetPatch(sh, wet);
+    lightPatch(sh);
   };
   m.customProgramCacheKey = () => 'tex' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '');
   return m;
@@ -208,14 +232,21 @@ export function makeTextures() {
       g.fillStyle = 'rgba(40,25,20,0.5)'; g.beginPath(); g.arc(jx + 5, i * s + s / 2, 1.5, 0, 7); g.arc(jx - 5, i * s + s / 2, 1.5, 0, 7); g.fill();
     }
   });
-  // конус света фар (узкий яркий конец — сверху)
+  // свет фар на дороге (у машины — сверху): веер расширяется и гаснет вдаль, края мягкие; ярче всего — в паре метров перед бампером,
+  // где сходятся пятна двух фар
   TEX.beam = canvasTex(128, 256, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,236,190,0.95)'); gr.addColorStop(0.25, 'rgba(255,226,170,0.5)'); gr.addColorStop(1, 'rgba(255,220,160,0)');
-    g.fillStyle = gr; g.beginPath(); g.moveTo(w * 0.36, 0); g.lineTo(w * 0.64, 0); g.lineTo(w * 0.98, h); g.lineTo(w * 0.02, h); g.closePath();
-    g.filter = 'none'; g.fill();
-    const g2 = g.createLinearGradient(0, 0, w, 0); g2.addColorStop(0, 'rgba(0,0,0,1)'); g2.addColorStop(0.22, 'rgba(0,0,0,0)'); g2.addColorStop(0.78, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,1)');
-    g.globalCompositeOperation = 'destination-out'; g.fillStyle = g2; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+    const im = g.createImageData(w, h), d = im.data;
+    for (let y = 0; y < h; y++) {
+      const v = (y + 0.5) / h, half = 0.2 + 0.78 * Math.pow(v, 0.8);
+      const along = Math.min(1, v / 0.04) * Math.pow(1 - v, 1.45) * (0.75 + 0.55 * Math.exp(-Math.pow((v - 0.2) / 0.16, 2)));
+      for (let x = 0; x < w; x++) {
+        const u = (x + 0.5) / w * 2 - 1, a = Math.abs(u) / half;
+        const lobes = 1 + 0.35 * Math.exp(-Math.pow((Math.abs(u) - 0.22 * (1 - v)) / (0.1 + 0.3 * v), 2)) * (1 - v); // два пятна у бампера сливаются вдали
+        const across = a >= 1 ? 0 : Math.pow(1 - a * a, 1.6);
+        const i = (y * w + x) * 4; d[i] = 255; d[i + 1] = 238; d[i + 2] = 206; d[i + 3] = Math.round(Math.min(1, along * across * lobes) * 255);
+      }
+    }
+    g.putImageData(im, 0, 0);
   }, false);
   return TEX;
 }

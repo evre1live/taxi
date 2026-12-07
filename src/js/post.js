@@ -138,7 +138,7 @@ export class Post {
     this.pass(this.mPre, this.rt, C[0], 1, 1);
     for (let i = 1; i < C.length; i++) this.pass(this.mDown, C[i - 1], C[i], 1, 1);
     for (let i = C.length - 1; i > 0; i--) this.pass(this.mUp, C[i], C[i - 1], 0.5, 0.5);
-    const u = this.mOut.uniforms; u.tScene.value = this.rt.texture; u.tBloom.value = C[0].texture; u.uBloom.value = this.bloom; u.uNight.value = night; u.uAspect.value = w / h; u.uVig.value = this.vig; u.uGrade.value = this.grade; u.uTime.value = time || 0;
+    const u = this.mOut.uniforms; u.tScene.value = this.rt.texture; u.tBloom.value = C[0].texture; u.uBloom.value = this.bloom * (1 + 0.4 * night); u.uNight.value = night; u.uAspect.value = w / h; u.uVig.value = this.vig * (1 + 0.8 * night); // ночью огни светятся шире, края кадра темнее u.uGrade.value = this.grade; u.uTime.value = time || 0;
     // отражения в лужах: высота точки по глубине и шаг луча — из матриц камеры
     const rf = this.rt.depthTexture && U.uWetQ.value > 1.5 && U.uWet.value > 0.003 && camera.isOrthographicCamera;
     u.uRefl.value = rf ? 1 : 0; u.tDepth.value = this.rt.depthTexture || null;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { rng } from './geom.js';
 import { clips, sampleClip, blendPose, KEYS } from './folk.js';
+import { lightPatch } from './gfx.js';
 
 // люди-модели: чем человек занят, пока стоит; какие суставы берёт на себя взмах рукой
 const IDLES = ['relax', 'look', 'fold', 'relax', 'talk', 'look'];
@@ -57,7 +58,7 @@ export class People {
     this.scene = scene; this.types = []; this.folk = false; this.folkOk = true; this.folkShadow = true; this.shown = 0;
     this.riders = []; this.clock = 0; // люди в машинах: водители и пассажиры
     for (let i = max - 1; i >= 0; i--) this.free.push(i);
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }); mat.onBeforeCompile = lightPatch; mat.customProgramCacheKey = () => 'peopleLm'; // ночью под фонарями светлее
     const mk = (geo, n, cast) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = n; m.castShadow = !!cast; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 2; for (let i = 0; i < n; i++) m.setMatrixAt(i, ZERO); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, _c.set(0xffffff)); scene.add(m); return m; };
     const brim = new THREE.CylinderGeometry(0.27, 0.29, 0.03, 10); const crown = new THREE.CylinderGeometry(0.13, 0.15, 0.12, 8); crown.translate(0, 0.07, 0);
     const hatG = mergeGeo([brim, crown]);

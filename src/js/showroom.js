@@ -223,10 +223,10 @@ export class Showroom {
     if (this.mode === 'shop') { cam.fov = port ? 44 : 30; const d = port ? 1.3 : 1; cam.position.set(6.6 * d, 2.15 * d, 8.2 * d); cam.lookAt(0, 1.2, 0); cam.setViewOffset(w, h, port ? 0 : -w * 0.135, port ? h * 0.2 : h * 0.07, w, h); }
     else { cam.fov = port ? 46 : 31; const d = port ? 1.3 : 1; cam.position.set(8.2 * d, 4.2 * d, 9.6 * d); cam.lookAt(0, 2.0, 0); cam.setViewOffset(w, h, port ? 0 : w * 0.02, port ? h * 0.2 : h * 0.03, w, h); }
     cam.updateProjectionMatrix();
-    const n = U.uNight.value; U.uNight.value = this.mode === 'shop' ? 0.35 : 1;
+    const n = U.uNight.value, lk = U.uLmK.value; U.uNight.value = this.mode === 'shop' ? 0.35 : 1; U.uLmK.value = 0; // свет фонарей города сюда не доходит
     e.viewport = null; e.renderer.setScissorTest(false); e.renderer.setViewport(0, 0, w, h); e.renderer.shadowMap.needsUpdate = true;
     e.render(this.mode === 'shop' ? this.shop : this.gar, cam);
-    U.uNight.value = n;
+    U.uNight.value = n; U.uLmK.value = lk;
   }
   // миниатюры машин для карточек магазина
   thumbs() {
@@ -237,14 +237,14 @@ export class Showroom {
     const cam = new THREE.PerspectiveCamera(20.5, W / H, 0.5, 50); cam.position.set(6.2, 3.1, 7.4); cam.lookAt(0, 0.66, 0);
     const buf = new Uint8Array(W * H * 4), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), img = g.createImageData(W, H);
     const prev = r.getRenderTarget(), col = new THREE.Color(); r.getClearColor(col); const al = r.getClearAlpha();
-    const n = U.uNight.value; U.uNight.value = 0.2;
+    const n = U.uNight.value, lk = U.uLmK.value; U.uNight.value = 0.2; U.uLmK.value = 0;
     for (const id of CAR_ORDER) {
       const m = new THREE.Mesh(this.cars[id].geo, this.cars[id].mat); m.rotation.y = -0.42; sc.add(m);
       r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, W, H, buf); sc.remove(m);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = ((H - 1 - y) * W + x) * 4, t = (y * W + x) * 4, a = buf[s + 3] / 255; for (let k = 0; k < 3; k++) { const lin = a > 0 ? buf[s + k] / 255 / a : 0; img.data[t + k] = Math.min(255, Math.pow(Math.min(1, lin), 1 / 2.2) * 255); } img.data[t + 3] = buf[s + 3]; }
       g.putImageData(img, 0, 0); out[id] = cv.toDataURL('image/png');
     }
-    U.uNight.value = n; r.setRenderTarget(prev); r.setClearColor(col, al); rt.dispose();
+    U.uNight.value = n; U.uLmK.value = lk; r.setRenderTarget(prev); r.setClearColor(col, al); rt.dispose();
     return out;
   }
 }

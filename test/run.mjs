@@ -701,6 +701,33 @@ const kk = await ev(`const st = d.G.state; d.closeMap(); return st`);
 await page.click('#minimap'); await frames(page, 3);
 const km = await ev(`const st = d.G.state; d.closeMap(); const K = window.__mpKeep; d.car.place(K.x, K.z, K.a); d.sim(0.2); return st`);
 ok('карту открывает клавиша K и нажатие на мини-карту', kk === 'map' && km === 'map', JSON.stringify([kk, km]));
+// 7п. ночной город: улицы тёмные, под фонарями и у вывесок — пятна света (карта света, снятая сверху), неон и окна ярко горят
+// карта света в точке города: [r, g, b] (страница читает буфер карты; дробные числа — из половинной точности)
+const lmAt = (pts) => ev(`const lm = d.G.lm, r = d.engine.renderer, B = d.U.uLmB.value, W = 1 / B.z, D = -1 / B.w, S = d.U.uLmS.value, half = lm.rt.texture.type === d.THREE.HalfFloatType;
+  const h2f = (x) => { const e = (x >> 10) & 31, m = x & 1023; return e === 0 ? m / 1024 * Math.pow(2, -14) : e === 31 ? 65504 : (1 + m / 1024) * Math.pow(2, e - 15); };
+  return ${JSON.stringify(pts)}.map(([x, z]) => { const u = Math.floor((x - B.x) / W * lm.w), v = Math.floor((B.y - z) / D * lm.h), buf = half ? new Uint16Array(4) : new Uint8Array(4);
+    r.readRenderTargetPixels(lm.rt, u, v, 1, 1, buf); return [0, 1, 2].map(k => +((half ? h2f(buf[k]) : buf[k] / 255) * S).toFixed(3)); });`);
+// яркость кадра в середине экрана (без табло по углам): средняя и у самых ярких двух процентов точек
+const lumStats = async () => { const b64 = (await page.screenshot()).toString('base64'); return page.evaluate(async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+  const c = document.createElement('canvas'), x0 = Math.round(im.width * 0.25), y0 = Math.round(im.height * 0.3), w = Math.round(im.width * 0.5), h = Math.round(im.height * 0.45); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, -x0, -y0); const D = g.getImageData(0, 0, w, h).data, hist = new Array(256).fill(0); let s = 0;
+  for (let i = 0; i < D.length; i += 4) { const l = Math.round(0.3 * D[i] + 0.59 * D[i + 1] + 0.11 * D[i + 2]); s += l; hist[l]++; }
+  let k = 0, top = 255; for (let l = 255; l >= 0; l--) { k += hist[l]; if (k >= w * h * 0.02) { top = l; break; } } return { mean: Math.round(s / (w * h)), top }; }, b64); };
+const nl = await ev(`if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9; d.rain(0); d.tp('cafe'); d.sim(0.3);
+  const L = d.lightList(), lamps = L.filter(l => l.lamp), me = lamps.reduce((a, l) => Math.hypot(l.x - d.car.x, l.z - d.car.z) < Math.hypot(a.x - d.car.x, a.z - d.car.z) ? l : a);
+  // тёмная точка рядом: дальше всех от огней (за краем каждого пятна хотя бы на три метра)
+  let dark = null; for (let i = 0; i < 400 && !dark; i++) { const a = i * 2.4, r = 8 + (i % 20) * 1.6, x = me.x + Math.cos(a) * r, z = me.z + Math.sin(a) * r; if (L.every(l => Math.hypot(l.x - x, l.z - z) > l.R + 3)) dark = [x, z]; }
+  window.__nl = { me, dark }; d.G.camAt = { x: me.x, z: me.z, zoom: 1.2 }; d.G.cam.x = me.x; d.G.cam.z = me.z; d.G.zoom = 1.2; d.night(0);
+  return { n: d.G.lm && d.G.lm.n, w: d.G.lm && d.G.lm.w, texel: d.G.lm && d.G.lm.texel, lamps: lamps.length, pools: L.length - lamps.length, me: [+me.x.toFixed(1), +me.z.toFixed(1)], dark: dark && dark.map(v => +v.toFixed(1)) }`);
+await frames(page, 4);
+const nl0 = { k: await ev(`return d.U.uLmK.value`), sun: await ev(`return d.engine.sun.color.toArray().map(v => +v.toFixed(3)).join()`), lum: await lumStats() };
+await ev(`d.night(1); return 1`); await frames(page, 4);
+const nl1 = { k: await ev(`return +d.U.uLmK.value.toFixed(3)`), sky: await ev(`return d.engine.hemi.color.toArray().map(v => +v.toFixed(3)).join()`), lum: await lumStats(),
+  show: await ev(`const S = d.show, m = S.mode, k = d.U.uLmK.value; S.mode = 'shop'; S.render(); const back = d.U.uLmK.value === k; S.mode = m; return back`) };
+const lmv = await lmAt([nl.me, nl.dark || nl.me]);
+ok('ночной город: улицы тёмные, под фонарями пятна тёплого света (у каждого фонаря и входа), неон и окна горят — днём всё как было', nl.n > 300 && nl.lamps > 150 && nl.pools > 30 && nl.texel <= 0.8 && nl.dark && nl0.k === 0 && nl0.sun === '0.85,0.78,0.425' && nl1.k === 1 && nl1.sky.split(',').every(v => +v < 0.1)
+  && lmv[0][0] > 1 && lmv[0][0] > lmv[0][2] * 1.5 && lmv[1].every(v => v < 0.02) && nl1.lum.mean < nl0.lum.mean * 0.55 && nl1.lum.top > 150 && nl1.show, JSON.stringify([nl, nl0, nl1, lmv]));
+await ev(`d.G.camAt = null; d.night(0); return 1`); await frames(page, 2);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);
