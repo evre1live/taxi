@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { bakeAO } from './ao.js';
 import { bakeLights, lightList, LMP } from './lightmap.js';
-import { WET } from './geom.js';
+import { WET, STAMPS } from './geom.js';
+import { NY, NYE, Garlands, Fireworks, NySky, NyEve, NyShow } from './ny.js';
 import { Engine, NIGHT } from './engine.js';
 import { World } from './world.js';
 import { Atlas, makeTextures, glowTexture, streakTexture, TEX, U } from './gfx.js';
@@ -64,6 +65,7 @@ async function boot() {
   const career = new Career(S, save, Object.values(CARS)); career.ensureDay(); // уровень водителя и задания на сегодня
   const demand = new Demand(((Date.now() >>> 3) & 0xffff) | 1);                 // зоны спроса
   const concert = new Concert();                                                 // концерт у «Рио»
+  const nyEve = new NyEve();                                                     // новогодняя ночь у ёлки (в праздник)
   const story = new Story(S, save);                                              // сюжет: главы-поездки
   const sound = new Sound(); sound.load(); // записи звука качаются, пока строится город
   const H = {
@@ -117,7 +119,8 @@ async function boot() {
     setting: (k, v) => { if (k === 'cam') G.camSnap = true; if (k === 'rain') weather.on = v !== false; if (k === 'music' || k === 'sfx') sound.setVol(S.set.music, S.set.sfx); if (k === 'quality') applyQuality(); if (k === 'touch') { input.mode = v; ui.setTouch(input.touch || coarse, v); } save(); },
   };
   // первый выезд за день: напомнить, где смотреть задания (один раз в день, справку не перебиваем)
-  const dayHello = () => { if (career.off || G.state !== 'play') return; career.ensureDay(); const D = S.daily; if (!D.told && !D.bonus) { D.told = true; save(); ui.toastLater('Задания на сегодня — в меню и на паузе', 3.4); } };
+  const dayHello = () => { if (NY.on && !G.nyHi && G.state === 'play') { G.nyHi = true; ui.toastLater(`С наступающим ${NY.year}! У мэрии — ёлка, ночью — салют`, 4.2, 'good'); }
+    if (career.off || G.state !== 'play') return; career.ensureDay(); const D = S.daily; if (!D.told && !D.bonus) { D.told = true; save(); ui.toastLater('Задания на сегодня — в меню и на паузе', 3.4); } };
   const ui = new UI(root, H);
   const coarse = matchMedia('(pointer: coarse)').matches;
   const input = new Input(); input.mode = S.set.touch;
@@ -134,6 +137,7 @@ async function boot() {
   ui.loading(0.04, 'Смешиваем краски…'); await frame();
   try { const T = 'РЫНОК Неон Taxi RIO 123'; await Promise.race([Promise.all([document.fonts.load('700 40px Oswald', T), document.fonts.load('600 40px Oswald', T), document.fonts.load('400 40px Pacifico', T), document.fonts.load("700 20px 'Fira Sans'", T), document.fonts.load("800 20px 'Fira Sans'", T)]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* шрифты не обязательны */ }
   makeTextures(); TEX.glow = glowTexture(); TEX.streak = streakTexture(); makeProtos(); WET.on = true; // с этого места огни города записываются для отражений
+  STAMPS.on = NY.on; STAMPS.list.length = 0; // в Новый год пальмы записываются — на них повесят гирлянды
   const atlas = new Atlas(2048, 3072), world = new World(atlas); // вывесок стало больше, чем помещалось в 2048 × 2048 (этап 10.6)
   ui.loading(0.12, 'Кладём асфальт…'); await frame();
   buildGround(world);
@@ -154,7 +158,10 @@ async function boot() {
   buildShores(world, gaps);
   ui.loading(0.72, 'Включаем неон…'); await frame();
   buildWet(world);
-  world.finalize();
+  world.finalize(); STAMPS.on = false;
+  // Новый год: гирлянды на пальмах и ёлке, салют
+  const garlands = NY.on ? new Garlands(engine.scene, STAMPS.list, NY.tree) : null;
+  const fireworks = NY.on ? new Fireworks(engine.scene) : null, nySky = fireworks ? new NySky(fireworks, NY.tree) : null;
   try { G.ao = bakeAO(engine.renderer, world.group, engine.post.ok); } catch (e) { console.warn('Тени в углах не запеклись — игра идёт без них.', e && e.message); }
   const reLights = () => { try { const old = G.lm; G.lm = bakeLights(engine.renderer, world.group, engine.post.ok); if (old) old.rt.dispose(); } catch (e) { console.warn('Ночной свет не запёкся — ночью город будет без пятен света.', e && e.message); } };
   reLights(); // огни моделей зданий записаны при разметке города, поэтому карта света снимается один раз
@@ -244,7 +251,7 @@ async function boot() {
     onStory: (ev, ch) => { if (ev === 'accept' && ch.storm) weather.storm(150); }, // «Маяк погас»: на время поездки начинается ливень
     onSay: (l) => { ui.say(l.text, 2.6 + l.text.length * 0.035); sound.voice(l.id); }, // реплика пассажира: облачко над машиной и голос
   });
-  orders.demand = demand; orders.concert = concert; orders.story = story;
+  orders.demand = demand; orders.concert = concert; orders.story = story; orders.nyEve = nyEve;
   // с какой стороны экрана источник звука: −1 слева … 1 справа
   const panOf = (x, z) => { const e = engine.camera.matrixWorld.elements; return clamp(((x - car.x) * e[0] + (z - car.z) * e[2]) / 30, -0.85, 0.85); };
   // полиция: видит нарушения, требует остановиться, штрафует, гонится
@@ -261,6 +268,11 @@ async function boot() {
   const gigPoi = poiById(CONCERT.poi), gigSite = world.sites.find(s => s.meta && s.meta.poi === CONCERT.poi);
   const gig = gigSite ? new ConcertShow(engine.scene, people, gigSite, gigPoi, (x, z) => queryColliders(x, z, 1.5, []).some(c => (c.t === 1 ? Math.hypot(c.x - x, c.z - z) < c.r + 0.45 : x > c.x0 - 0.4 && x < c.x1 + 0.4 && z > c.z0 - 0.4 && z < c.z1 + 0.4)) || people.list.some(p => Math.hypot(p.x - x, p.z - z) < 0.8)) : null;
   if (gig) gig.onScare = (p, d) => peds.onScare(p, d);
+  // новогодняя ночь: публика у ёлки, Дед Мороз и Снегурочка; салют слышно издалека, гром разрыва — позже вспышки
+  const nyShow = NY.on && NY.tree ? new NyShow(people, NY.tree, poiById(NYE.poi), (x, z) => queryColliders(x, z, 1.5, []).some(c => (c.t === 1 ? Math.hypot(c.x - x, c.z - z) < c.r + 0.45 : c.t === 0 ? x > c.x0 - 0.4 && x < c.x1 + 0.4 && z > c.z0 - 0.4 && z < c.z1 + 0.4 : false)) || people.list.some(p => Math.hypot(p.x - x, p.z - z) < 0.9)) : null;
+  if (nyShow) nyShow.onScare = (p, d) => peds.onScare(p, d);
+  if (fireworks) fireworks.onSound = (name, x, y, z) => { if (G.state !== 'play') return; const d = Math.hypot(x - car.x, z - car.z), k = Math.pow(clamp(1 - d / (name === 'fw_launch' ? 260 : 560), 0, 1), 1.4); sound.fw(name, k, panOf(x, z), name === 'fw_launch' ? 0 : Math.hypot(d, y) / 340); };
+  const nyView = { iso: true, f: VIEW.f, r: VIEW.r, cx: 0, cz: 0, ok: (x, y, z) => { engine.project(x, y, z, prj); return !prj.behind && prj.x > 50 && prj.x < engine.width - 50 && prj.y > 40 && prj.y < engine.height * 0.72; } };
   // топливо: доля бака, заправка у колонки, буксир при пустом баке
   // энергия: бензин в баке и заряд батареи, заправки и зарядные станции, буксир, когда кончилось всё
   const fuelStops = pois.filter(p => p.func === 'fuel'), chargeStops = pois.filter(p => p.func === 'charge');
@@ -351,10 +363,12 @@ async function boot() {
       weather.update(dt); car.wet = weather.wet; orders.rain = weather.rain > 0.3; people.rain = weather.rain; // дождь: дорога скользкая, тариф выше, прохожие под зонтами
       boats.update(dt); planes.update(dt); traffic.update(dt, car, peds); peds.update(dt, st === 'play' ? car : null);
       if (gig) gig.update(dt, concert, G.time, G.forceNight != null ? G.forceNight : nightAt(G.time), st === 'play' ? car : null, Math.hypot(G.cam.x - gig.x, G.cam.z - gig.z) > 150);
+      if (nyShow) nyShow.update(dt, nyEve, st === 'play' ? car : null, Math.hypot(G.cam.x - nyShow.x, G.cam.z - nyShow.z) > 150);
+      if (fireworks) fireworks.update(dt);
     }
     if (st === 'play') {
       // ночной тариф и зоны спроса
-      orders.night = (G.forceNight != null ? G.forceNight : nightAt(G.time)) > 0.6; demand.update(dt, career.lvl); concert.update(dt, G.time, DAY, career.lvl);
+      orders.night = (G.forceNight != null ? G.forceNight : nightAt(G.time)) > 0.6; demand.update(dt, career.lvl); concert.update(dt, G.time, DAY, career.lvl); nyEve.update(dt, G.time, DAY);
       // мало топлива и нет заказа — маршрут к ближайшей заправке (автопилот из проверок едет заправляться раньше)
       const fk = fuelK(), os0 = orders.state;
       if (energyLow(G.auto ? 0.3 : FUEL.low) && (os0 === 'free' || os0 === 'offer') && !G.fueling) {
@@ -502,12 +516,26 @@ async function boot() {
       else if (e.t === 'show') ui.toastLater('Концерт у «Рио» начался', 3.2, 'good');
       else if (e.t === 'out') { ui.toastLater('Концерт кончился — у «Рио» ждут такси', 4.2, 'good'); sound.play('offer'); }
     } concert.events.length = 0;
+    for (const e of nyEve.events) if (st === 'play') {
+      if (e.t === 'soon') { ui.toastLater('Новогодняя ночь! Город едет к ёлке у мэрии — тариф ×1,3', 4.4, 'good'); sound.play('offer'); }
+      else if (e.t === 'show') ui.toastLater('Куранты бьют двенадцать!', 3, 'good');
+      else if (e.t === 'midnight') ui.toastLater(`С Новым ${NY.year} годом! Салют над мэрией`, 4.2, 'good');
+      else if (e.t === 'out') { ui.toastLater('Праздник кончился — у мэрии ждут такси, тариф ×1,6', 4.2, 'good'); sound.play('offer'); }
+      else if (e.t === 'strike' && NY.tree) { sound.fw('bell', clamp(1.15 - Math.hypot(car.x - NY.tree.x, car.z - NY.tree.z) / 420, 0.15, 1), panOf(NY.tree.x, NY.tree.z)); if (garlands) garlands.flash = 1; }
+    } nyEve.events.length = 0;
     sound.concert(st === 'play' && gig && concert.phase === 'show' ? Math.pow(clamp(1 - (Math.hypot(car.x - gig.x, car.z - gig.z) - 20) / 160, 0, 1), 1.6) : 0);
     if (st === 'play') { const pc = police.pursuer; sound.siren(pc ? clamp(1.2 - police.dist / 90, 0.18, 1) : 0, pc ? panOf(pc.x, pc.z) : 0); sound.wetRoad(weather.wet * clamp((car.speed - 2) / 11, 0, 1) * (car.onWalk ? 0.3 : 1)); } else sound.wetRoad(0);
     if (st === 'settings') { const r = ui.previewRect(); engine.viewport = r; engine.updateFrustum(); G.zoom = S.set.zoom; G.cam.x = car.x; G.cam.z = car.z; }
     const shx = G.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * G.shake * 0.5 : 0;
     aimCamera(st, shx, dt);
     dfx.update(st === 'play' ? dt * n : 0, car, engine, ng, st === 'play', weather.wet);
+    if (garlands || fireworks) {
+      const cam = engine.camera, Hp = (engine.viewport ? engine.viewport.h : engine.height) * engine.pixelRatio, persp = !cam.isOrthographicCamera;
+      const px = persp ? Hp * cam.projectionMatrix.elements[5] / 2 : Hp / Math.max(1e-3, cam.top - cam.bottom); // точек на метр, как у искр
+      if (garlands) garlands.flush(dt, px, persp, engine.quality === 'low' || engine.quality === 'min');
+      if (nySky && (st === 'play' || st === 'menu')) { nyView.iso = !persp; nyView.cx = G.cam.x; nyView.cz = G.cam.z; nySky.update(dt * n, ng, nyEve, nyView); }
+      if (fireworks) fireworks.flush(px, persp);
+    }
     if (st !== 'pause') spinSites(world, dt * n, G.cam.x, G.cam.z);
     { const nav = st === 'play' && !orders.route && G.nav ? G.nav : null, way = st === 'play' && !orders.route && !nav && G.way ? G.way : null;
       const zp = orders.target() || (nav ? nav.poi : null) || (way ? way.poi : null);
@@ -541,7 +569,9 @@ async function boot() {
     let text = 'Свободен', sub = '';
     if (os === 'free') { // свободен: уровень и рейтинг; пока открыта зона спроса — она и сколько ей осталось
       const Z = demand.zone, cl = Math.max(0, Math.ceil(concert.left)), mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
-      if (concert.on && !Z && career.lvl >= CONCERT.lvl) sub = concert.phase === 'soon' ? `<span class="gg">Концерт у «Рио»</span> · через <b>${mmss(cl)}</b>` : concert.phase === 'show' ? `<span class="gg">Концерт у «Рио»</span> · идёт · <b>${mmss(cl)}</b>` : `<span class="gg">С концерта ×1,6</span> «Рио» · <b>${mmss(cl)}</b>`;
+      const nl = Math.max(0, Math.ceil(nyEve.left));
+      if (nyEve.on && !Z && !(concert.on && career.lvl >= CONCERT.lvl)) sub = nyEve.phase === 'soon' ? `<span class="ny">Новогодняя ночь</span> · куранты через <b>${mmss(nl)}</b>` : nyEve.phase === 'show' ? `<span class="ny">Новогодняя ночь</span> · у ёлки · <b>${mmss(nl)}</b>` : `<span class="ny">С праздника ×1,6</span> мэрия · <b>${mmss(nl)}</b>`;
+      else if (concert.on && !Z && career.lvl >= CONCERT.lvl) sub = concert.phase === 'soon' ? `<span class="gg">Концерт у «Рио»</span> · через <b>${mmss(cl)}</b>` : concert.phase === 'show' ? `<span class="gg">Концерт у «Рио»</span> · идёт · <b>${mmss(cl)}</b>` : `<span class="gg">С концерта ×1,6</span> «Рио» · <b>${mmss(cl)}</b>`;
       else if (Z) { const left = Math.max(0, Math.ceil(Z.left)); sub = `<span class="dm">Спрос ×${String(Z.k).replace('.', ',')}</span> ${Z.short} · <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b>`; }
       else sub = `<span class="lv">Ур. ${career.lvl}</span>${S.stats.rated > 0 ? ` · <span class="rt">★ ${fmtRating(S.stats.rating)}</span>` : ' · ' + titleOf(career.lvl)}`;
     }
@@ -593,6 +623,8 @@ async function boot() {
     // концерт: нота над театром (над огоньком спроса, если он там же)
     if (concert.on && (os === 'free' || os === 'offer')) { const P = poiById(CONCERT.poi), up = demand.zone && demand.zone.pois.includes(P.id) ? 54 * ui.hs : 0; engine.project(P.wait.x, 3.4, P.wait.z, prj); const m = 40 * ui.hs;
       if (prj.x < m || prj.x > engine.width - m || prj.y < m + 60 * ui.hs || prj.y > engine.height - m) ui.mark('g', null); else ui.mark('g', 'gig', prj.x, prj.y - up, 0, true); } else ui.mark('g', null);
+    if (nyEve.on && NY.tree && (os === 'free' || os === 'offer')) { engine.project(NY.tree.x, NY.tree.top + 1.5, NY.tree.z, prj); const m = 40 * ui.hs;
+      if (prj.behind || prj.x < m || prj.x > engine.width - m || prj.y < m + 60 * ui.hs || prj.y > engine.height - m) ui.mark('n', null); else ui.mark('n', 'nytree', prj.x, prj.y, 0, true); } else ui.mark('n', null);
     // облачко с репликой держится над машиной
     if (ui.sayT > 0) { engine.project(car.x, 2.5, car.z, prj); const hw = Math.max(120 * ui.hs, (ui.sayW || 0) / 2 + 8); ui.sayAt(clamp(prj.x, hw, engine.width - hw), Math.max(prj.y, 150 * ui.hs)); }
   }
@@ -612,7 +644,7 @@ async function boot() {
   const dbgOrder = (from, to, n = 1, lug = false, kind = 'normal') => { const f = poiById(from), t = poiById(to), len = poiDistance(f, t), K = KINDS[kind]; if (orders.state !== 'free') orders.cancel(); const sig = poiTrip(f, t).sig; orders.offer = { from: f, to: t, len, n, lug: lug || !!K.lug, kind, sig, fare: Math.round((5 + 12.5 * len * 0.0025) * (1 + 0.2 * (n - 1)) * (K.fareK || 1)), par: parTime(len, sig) * (K.parK || 1) }; orders.set('offer'); };
   const dbgTp = (id, back = 0) => { const st = poiById(id).stop; const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1; let a = st.ang; car.place(st.x - Math.sin(a) * back, st.z - Math.cos(a) * back, a); G.cam.x = car.x; G.cam.z = car.z; void ax; void az; };
   const dbgRide = (from, to, n = 1, lug = false, kind = 'normal') => { dbgOrder(from, to, n, lug, kind); orders.accept(); for (const p of orders.pax) { p.inCar = true; p.vis = false; p.dirty = true; } orders.set('ride'); orders.routeT = 0; orders.order.helloT = 0.6; orders.order.r0 = 0; };
-  window.__dbg = { VIEW, mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS, AIRPLAN }, boats, planes, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
+  window.__dbg = { VIEW, NY, NYE, nyEve, nyShow, nySky, garlands, fireworks, STAMPS, mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS, AIRPLAN }, boats, planes, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
   ui.loading(1, 'Поехали!'); await frame();
   setState('menu');
   requestAnimationFrame(loop);

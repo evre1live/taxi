@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { rng } from './geom.js';
 import { clips, sampleClip, blendPose, KEYS } from './folk.js';
 import { lightPatch } from './gfx.js';
+import { NY } from './ny.js';
 
 // люди-модели: чем человек занят, пока стоит; какие суставы берёт на себя взмах рукой
 const IDLES = ['relax', 'look', 'fold', 'relax', 'talk', 'look'];
@@ -10,7 +11,7 @@ const KI = Object.fromEntries(KEYS.map((k, i) => [k, i]));
 const WAVE = [KI.aR, KI.eR, KI.hR];
 const _q1 = new Float32Array(KEYS.length * 4), _q2 = new Float32Array(KEYS.length * 4), _q3 = new Float32Array(KEYS.length * 4), _h1 = new Float32Array(3), _h2 = new Float32Array(3), _h3 = new Float32Array(3);
 const _tint = [0, 0, 0, 0], _m2 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _q5 = new THREE.Quaternion(), _p2 = new THREE.Vector3();
-const ACC = ['hat', 'cap', 'bag', 'glasses', 'umb'];
+const ACC = ['hat', 'cap', 'bag', 'glasses', 'umb', 'santa', 'beard'];
 const UMB = [0xff5a8a, 0x4fa8b8, 0xffc94a, 0xfff6ea, 0x3a4a6a, 0xe8503f, 0x8fd9bb, 0x9a6aa8];
 
 const SKIN = [0xf2c9a8, 0xe6b090, 0xd09a74, 0xb07a55, 0x8f5f42, 0x6e4630];
@@ -27,14 +28,16 @@ export function randomLook(R, o = {}) {
     skin: o.skin !== undefined ? o.skin : R.pick(SKIN), hair: o.hair !== undefined ? o.hair : R.pick(HAIR),
     hairLong: o.hairLong !== undefined ? o.hairLong : (legs === 'skirt' || legs === 'dress' ? R() < 0.8 : R() < 0.12),
     top, bottom: o.bottom !== undefined ? o.bottom : (legs === 'dress' ? top : R.pick(BOTS)), legs,
-    hat: o.hat !== undefined ? o.hat : (hatR < 0.12 ? 'straw' : hatR < 0.22 ? 'cap' : hatR < 0.25 ? 'fedora' : null),
+    hat: o.hat !== undefined ? o.hat : (hatR < 0.12 ? 'straw' : hatR < 0.22 ? 'cap' : hatR < 0.25 ? 'fedora' : NY.on && hatR > 0.86 ? 'santa' : null), // в Новый год — колпаки
     hatCol: o.hatCol !== undefined ? o.hatCol : R.pick([0xfff6ea, 0xe35d4f, 0x4f8fd0, 0x3a2a36, 0xffc94a]),
+    beard: !!o.beard,
     glasses: o.glasses !== undefined ? o.glasses : R() < 0.22,
     bag: o.bag !== undefined ? o.bag : (R() < 0.16 ? 'tote' : R() < 0.06 ? 'backpack' : null), bagCol: o.bagCol !== undefined ? o.bagCol : R.pick([0x8fd9bb, 0xff8fa8, 0xd9a070, 0x4f6fa8, 0xfff6ea, 0x62f0b4]),
     sleeves: o.sleeves !== undefined ? o.sleeves : R() < 0.5, shoes: R.pick([0xfff6ea, 0x3a2a36, 0x8a5a40, 0xff8fa8]),
     h: o.h || R.range(0.93, 1.06),
     apron: o.apron !== undefined && o.apron !== null, cop: !!o.cop, beach: !!o.beach, cast: o.cast || null,
     ...(o.cop ? { top: 0x9fc4ee, bottom: 0x26304a, hat: null, bag: null, legs: 'pants' } : null),
+    ...(o.hat === undefined && o.hatCol === undefined && NY.on && hatR > 0.86 ? { hatCol: hatR > 0.97 ? 0x3a8f5a : 0xd8283a } : null), // колпак — красный, изредка зелёный
   };
 }
 // Кто кем выглядит. Вид человека (модель из Tripo) выбирается по описанию: форма — полицейский, фартук — продавец,
@@ -64,18 +67,34 @@ export class People {
     const hatG = mergeGeo([brim, crown]);
     const capG = mergeGeo([(() => { const g = new THREE.SphereGeometry(0.145, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2); return g; })(), (() => { const g = new THREE.BoxGeometry(0.2, 0.02, 0.16); g.translate(0, 0.01, 0.17); return g; })()]);
     const skirtG = new THREE.CylinderGeometry(0.17, 0.3, 1, 8); skirtG.translate(0, -0.5, 0);
+    // новогодний колпак: красный конус с загнутой назад макушкой, белая опушка и помпон (aFur — белые части не красятся)
+    const santaG = (() => {
+      const cone = new THREE.CylinderGeometry(0.014, 0.148, 0.31, 10, 4, true); cone.translate(0, 0.185, 0);
+      const P = cone.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), u = Math.max(0, (y - 0.03) / 0.31); P.setZ(i, P.getZ(i) - 0.2 * u * u); P.setY(i, y - 0.06 * u * u); }
+      cone.computeVertexNormals();
+      const brim = new THREE.TorusGeometry(0.146, 0.034, 6, 14); brim.rotateX(Math.PI / 2); brim.translate(0, 0.032, 0);
+      const pom = new THREE.SphereGeometry(0.046, 7, 5); pom.translate(0, 0.43, -0.2);
+      const parts = [[cone, 0], [brim, 1], [pom, 1]], g = mergeGeo(parts.map(q => q[0]));
+      const fur = []; for (const [q, f] of parts) { const n = (q.index ? q.index.count : q.attributes.position.count); for (let i = 0; i < n; i++) fur.push(f); }
+      g.setAttribute('aFur', new THREE.Float32BufferAttribute(fur, 1)); return g;
+    })();
+    const beardG = (() => { const g = new THREE.SphereGeometry(0.1, 8, 6, 0, Math.PI * 2, Math.PI * 0.25, Math.PI * 0.75); g.scale(1.02, 1.25, 0.7); return g; })();
     const hairG = new THREE.SphereGeometry(0.15, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55); hairG.translate(0, 0.01, -0.012);
     const hairBackG = boxG(0.26, 0.34, 0.1, -0.14); hairBackG.translate(0, 0, -0.1);
     this.m = {
       torso: mk(boxG(0.38, 0.56, 0.22, 0.28), max, true), legU: mk(boxG(0.15, 0.44, 0.17, -0.22), max * 2, true), legL: mk(mergeGeo([boxG(0.125, 0.4, 0.14, -0.2), (() => { const g = new THREE.BoxGeometry(0.13, 0.08, 0.24); g.translate(0, -0.4, 0.04); return g; })()]), max * 2, true),
       armU: mk(boxG(0.11, 0.3, 0.12, -0.15), max * 2, false), armL: mk(boxG(0.09, 0.3, 0.1, -0.15), max * 2, false),
       head: mk(new THREE.SphereGeometry(0.135, 9, 7), max, true), hair: mk(hairG, max, false), hairBack: mk(hairBackG, max, false),
-      hat: mk(hatG, max, false), cap: mk(capG, max, false), skirt: mk(skirtG, max, true), bag: mk(boxG(1, 1, 1, 0), max, true), glasses: mk(boxG(0.25, 0.05, 0.04, 0), max, false),
+      hat: mk(hatG, max, false), cap: mk(capG, max, false), santa: mk(santaG, max, false), beard: mk(beardG, max, false), skirt: mk(skirtG, max, true), bag: mk(boxG(1, 1, 1, 0), max, true), glasses: mk(boxG(0.25, 0.05, 0.04, 0), max, false),
     };
     // зонт: купол и трость; раскрывается у прохожих в дождь (только у людей-моделей)
     { const dome = new THREE.ConeGeometry(0.66, 0.24, 10, 1, true); dome.translate(0, 0.86, 0); const stick = new THREE.CylinderGeometry(0.014, 0.014, 0.86, 5); stick.translate(0, 0.43, 0);
       const tip = new THREE.CylinderGeometry(0.012, 0.012, 0.1, 4); tip.translate(0, 1.02, 0);
       this.m.umb = mk(mergeGeo([dome, stick, tip]), max, true); this.m.umb.material = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); this.m.umb.visible = false; }
+    { const sm = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      sm.onBeforeCompile = (sh) => { lightPatch(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFur;').replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n vColor.xyz = mix(instanceColor.xyz, vec3(1.0), aFur);\n#endif'); };
+      sm.customProgramCacheKey = () => 'peopleSanta'; this.m.santa.material = sm; }
+    this.m.santa.visible = this.m.beard.visible = NY.on; // вне праздника — ни одного лишнего вызова отрисовки
     this.rain = 0;
     this.dirtyColors = true;
   }
@@ -91,11 +110,11 @@ export class People {
     const i = this.list.indexOf(p); if (i < 0) return;
     this.list.splice(i, 1); this.hide(p); this.free.push(p.idx);
   }
-  hide(p) { const M = this.m, i = p.idx; for (const k of ['torso', 'head', 'hair', 'hairBack', 'hat', 'cap', 'skirt', 'bag', 'glasses', 'umb']) { M[k].setMatrixAt(i, ZERO); M[k].instanceMatrix.needsUpdate = true; } for (const k of ['legU', 'legL', 'armU', 'armL']) { M[k].setMatrixAt(i * 2, ZERO); M[k].setMatrixAt(i * 2 + 1, ZERO); M[k].instanceMatrix.needsUpdate = true; } }
+  hide(p) { const M = this.m, i = p.idx; for (const k of ['torso', 'head', 'hair', 'hairBack', 'hat', 'cap', 'skirt', 'bag', 'glasses', 'umb', 'santa', 'beard']) { M[k].setMatrixAt(i, ZERO); M[k].instanceMatrix.needsUpdate = true; } for (const k of ['legU', 'legL', 'armU', 'armL']) { M[k].setMatrixAt(i * 2, ZERO); M[k].setMatrixAt(i * 2 + 1, ZERO); M[k].instanceMatrix.needsUpdate = true; } }
   colors(p) {
     const M = this.m, i = p.idx, L = p.look;
     const set = (k, j, c) => M[k].setColorAt(j, _c.set(c));
-    set('torso', i, L.top); set('head', i, L.skin); set('hair', i, L.hair); set('hairBack', i, L.hair); set('hat', i, L.hat === 'fedora' ? 0x5a4a3a : 0xf2dca8); set('cap', i, L.hatCol);
+    set('torso', i, L.top); set('head', i, L.skin); set('hair', i, L.hair); set('hairBack', i, L.hair); set('hat', i, L.hat === 'fedora' ? 0x5a4a3a : 0xf2dca8); set('cap', i, L.hatCol); set('santa', i, L.hatCol); set('beard', i, 0xf6f4f0);
     set('skirt', i, L.bottom); set('bag', i, L.bagCol); set('glasses', i, 0x2a2230);
     set('umb', i, UMB[(i * 7 + 3) % UMB.length]);
     const short = L.legs === 'shorts' || L.legs === 'skirt' || L.legs === 'dress';
@@ -181,7 +200,7 @@ export class People {
         const dx = p.x - cx, dz = p.z - cz;
         if (p.inCar && p.ride) { if (this.poseRider(p.ride.host, p.ride.i, p.look, p.idx, cx, cz, r2)) { shown++; pax++; } }
         if (!p.vis || !p.an || !p.an.cur || dx * dx + dz * dz > r2 || (wetOut && p.pose === 'lie') || !this.poseFolk(p)) { if (p.accOn) { p.accOn = false; for (const k of ACC) M[k].setMatrixAt(p.idx, ZERO); acc = true; } continue; }
-        shown++; if (p.look.hat || p.look.bag || p.look.glasses || this.umbOn) { p.accOn = true; acc = true; }
+        shown++; if (p.look.hat || p.look.bag || p.look.glasses || p.look.beard || this.umbOn) { p.accOn = true; acc = true; }
       }
       // люди в машинах: водители потока и своей машины
       for (const rd of this.riders) if (rd.on && this.poseRider(rd.host, rd.i, rd.look, rd.ph, cx, cz, r2)) shown++;
@@ -241,7 +260,7 @@ export class People {
     const row = T.put(q, hip, _m, _tint);
     if (row < 0) return false;
     // шляпа, очки, сумка — прежние детали, надетые на кости модели
-    if (L.hat || L.bag || L.glasses || p.accOn || this.umbOn) {
+    if (L.hat || L.bag || L.glasses || L.beard || p.accOn || this.umbOn) {
       const M = this.m, i = p.idx, H = T.head, hs = H.r * sc / 0.135;
       // точка модели, привязанная к кости, → место детали в мире; upright — деталь не наклоняется вместе с костью; dy — ниже или выше
       const on = (mesh, bone, x, y, z, sx, sy, sz, upright = false, dy = 0) => {
@@ -252,6 +271,8 @@ export class People {
       if (L.hat === 'straw' || L.hat === 'fedora') { const k = L.hat === 'fedora' ? 0.8 : 1; on(M.hat, T.kBoneHead, H.c[0], H.y - H.r * 0.42, H.c[2], hs * k * 0.86, hs * 0.9, hs * k * 0.86); } else M.hat.setMatrixAt(i, ZERO);
       if (L.hat === 'cap') on(M.cap, T.kBoneHead, H.c[0], H.y - H.r * 0.95, H.c[2] + H.r * 0.05, hs * 1.04, hs * 1.04, hs * 1.04); else M.cap.setMatrixAt(i, ZERO);
       if (L.glasses) on(M.glasses, T.kBoneHead, H.c[0], H.eye, H.f - H.r * 0.06, hs * 0.74, hs * 0.8, hs * 0.5); else M.glasses.setMatrixAt(i, ZERO);
+      if (L.hat === 'santa') on(M.santa, T.kBoneHead, H.c[0], H.y - H.r * 0.9, H.c[2] + H.r * 0.04, hs * 1.06, hs * 1.06, hs * 1.06); else M.santa.setMatrixAt(i, ZERO);
+      if (L.beard) on(M.beard, T.kBoneHead, H.c[0], H.eye - H.r * 0.62, H.f - H.r * 0.42, hs * 1.05, hs * 1.05, hs * 1.05); else M.beard.setMatrixAt(i, ZERO);
       if (L.bag === 'suitcase') { _p2.set(0.42 / sc, 0.36 / sc, 0.05 / sc).applyMatrix4(_m); M.bag.setMatrixAt(i, _m2.compose(_p2, _q, _s.set(0.36, 0.62, 0.24))); }
       else if (L.bag === 'tote') { const b = T.kBoneHandL * 3; on(M.bag, T.kBoneHandL, T.rp[b], T.rp[b + 1], T.rp[b + 2], 0.1, 0.26, 0.3, true, -0.2); }
       else if (L.bag === 'backpack') { const b = T.kBoneSpine * 3; on(M.bag, T.kBoneSpine, T.rp[b], T.rp[b + 1] - 0.03, T.back - 0.07 / sc, 0.3, 0.38, 0.14); }
@@ -307,6 +328,8 @@ export class People {
     if (L.hairLong) put(M.hairBack, i, 0, hy + 0.06, 0, 0.05); else M.hairBack.setMatrixAt(i, ZERO);
     if (L.hat === 'straw' || L.hat === 'fedora') put(M.hat, i, 0, hy + 0.1, 0, -0.08, L.hat === 'fedora' ? 0.8 : 1, 1, L.hat === 'fedora' ? 0.8 : 1); else M.hat.setMatrixAt(i, ZERO);
     if (L.hat === 'cap') put(M.cap, i, 0, hy + 0.035, 0.0, -0.05); else M.cap.setMatrixAt(i, ZERO);
+    if (L.hat === 'santa') put(M.santa, i, 0, hy + 0.045, 0.0, -0.05); else M.santa.setMatrixAt(i, ZERO);
+    if (L.beard) put(M.beard, i, 0, hy - 0.035, 0.085, 0); else M.beard.setMatrixAt(i, ZERO);
     if (L.glasses) put(M.glasses, i, 0, hy + 0.02, 0.118, 0); else M.glasses.setMatrixAt(i, ZERO);
     if (skirt && p.pose !== 'lie') put(M.skirt, i, 0, hipY + 0.06, p.pose === 'sit' ? 0.12 : 0, p.pose === 'sit' ? -1.1 : 0, 1, L.legs === 'dress' ? 0.62 : 0.42, 1); else M.skirt.setMatrixAt(i, ZERO);
     // сумка / чемодан / рюкзак

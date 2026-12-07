@@ -3,6 +3,7 @@
 
 import { DMG } from './rules.js';
 import { kindOpen } from './career.js';
+import { NY, SANTA_LOOK } from './ny.js';
 
 // w — как часто попадается (из 100); parK — во сколько раз больше обычного времени на дорогу; fareK — надбавка к тарифу;
 // cast — кто приходит (вид человека, см. castOf в people.js); n — сколько человек; look — облик первого пассажира.
@@ -19,6 +20,10 @@ export const KINDS = {
   // зрители концерта у «Рио» (events.js): сами не выпадают (w: 0) — их подбрасывает концерт
   gig: { w: 0, name: 'На концерт', hint: 'Зрители едут к «Рио». Тариф ×1,3.', fareK: 1.3, n: [1, 3], nolug: true },
   after: { w: 0, name: 'С концерта', hint: 'Публика разъезжается, компании большие. Тариф ×1,6.', fareK: 1.6, n: [2, 4], nolug: true },
+  // Новый год (ny.js): Дед Мороз (иногда со Снегурочкой) — только в праздник; к ёлке и с праздника — их подбрасывает новогодняя ночь
+  santa: { w: 0, ny: 9, name: 'Дед Мороз', hint: 'Развозит подарки: мешок — в багажник. Тариф ×1,5, за плавную езду — чаевые ×1,6.', fareK: 1.5, tipK: 1.6, n: [1, 2], lug: true, look: SANTA_LOOK },
+  nyto: { w: 0, name: 'К ёлке', hint: 'Новогодняя ночь: город едет к ёлке у мэрии. Тариф ×1,3.', fareK: 1.3, n: [1, 3], nolug: true },
+  nyfrom: { w: 0, name: 'С праздника', hint: 'Праздник у ёлки кончился, компании большие. Тариф ×1,6.', fareK: 1.6, n: [2, 4], nolug: true },
 };
 export const KIND_IDS = Object.keys(KINDS);
 const VIP_FROM = ['casino', 'club', 'hotel', 'villa', 'marina', 'rio'];
@@ -29,7 +34,7 @@ const TOUR_FROM = ['pier', 'hotel', 'beach', 'marina', 'light', 'park'];
 export function pickKind(R, rating, from, lvl = 99) {
   let sum = 0; const w = {};
   for (const k of KIND_IDS) {
-    let v = kindOpen(k, lvl) ? KINDS[k].w : 0; // «хрупкий груз» и VIP появляются с уровнем водителя
+    let v = kindOpen(k, lvl) ? (NY.on && KINDS[k].ny ? KINDS[k].ny : KINDS[k].w) : 0; // «хрупкий груз» и VIP появляются с уровнем водителя; Дед Мороз — в праздник
     if (k === 'vip') v = rating < KINDS.vip.minRating ? 0 : VIP_FROM.includes(from.id) ? v * 2.2 : v * 0.5;
     if (k === 'tourist') v = TOUR_FROM.includes(from.id) ? v * 1.9 : v * 0.6;
     w[k] = v; sum += v;
@@ -65,6 +70,9 @@ export const LINES = {
 export const TEXT_LINES = {
   gig: { hello: ['К «Рио», на концерт!'], mid: ['Говорят, сегодня аншлаг.'], crash: ['Эй, нам ещё танцевать!'], good: ['Успели! Спасибо!'], bad: ['Весь настрой сбили…'] },
   after: { hello: ['Вот это был концерт!'], mid: ['До сих пор в ушах звенит.'], crash: ['Эй, полегче, шеф!'], good: ['Спасибо, шеф! Лучший вечер.'], bad: ['Испортили вечер…'] },
+  santa: { hello: ['Хо-хо-хо! С наступающим!'], mid: ['Снега нет — зато какие огни!', 'Под пальмами тоже ждут подарков!'], crash: ['Осторожно, подарки!'], good: ['Держи подарок — с Новым годом!'], bad: ['Эх, помял ты мне подарки…'] },
+  nyto: { hello: ['К ёлке у мэрии, пожалуйста!'], mid: ['Успеть бы к курантам!'], crash: ['Эй, нам ещё праздновать!'], good: ['Успели! С наступающим!'], bad: ['Чуть праздник не испортили…'] },
+  nyfrom: { hello: ['Какой был салют!'], mid: ['С Новым годом, шеф!'], crash: ['Полегче, праздник же!'], good: ['Спасибо, шеф! С Новым годом!'], bad: ['Испортили праздник…'] },
 };
 // реплика для заказа: { id — номер записи голоса, text }; i — какой из вариантов (у «в пути» их может быть два)
 export function lineFor(o, key, i = 0) {

@@ -5,7 +5,7 @@ const res = []; let fail = 0;
 const ok = (name, cond, info = '') => { res.push(`${cond ? '  ок ' : 'СБОЙ '} ${name}${info ? ' — ' + info : ''}`); if (!cond) fail++; };
 const b = await launch();
 const ctx = await b.newContext({ viewport: { width: 960, height: 540 }, hasTouch: false });
-const mk = async () => { const p = await ctx.newPage(); p.logs = []; p.on('console', m => { if (m.type() === 'error') p.logs.push(m.text()); }); p.on('pageerror', e => p.logs.push('pageerror: ' + e.message)); await p.goto(URL0); await p.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 }); return p; };
+const mk = async () => { const p = await ctx.newPage(); p.logs = []; p.on('console', m => { if (m.type() === 'error') p.logs.push(m.text()); }); p.on('pageerror', e => p.logs.push('pageerror: ' + e.message)); await p.goto(URL0 + '?ny=1'); await p.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 }); return p; }; // ?ny=1 — Новый год включён в любой день (проверки не зависят от даты)
 let page = await mk();
 const ev = (js) => page.evaluate(`(() => { const d = window.__dbg; ${js} })()`);
 const d6 = (t) => t === 'красный свет, авария, опасная езда у пешехода'; // квитанция называет каждое нарушение один раз
@@ -19,7 +19,7 @@ ok('после справки идёт игра', await ev(`return d.G.state`) =
 ok('новая игра: первый уровень, опыта нет, на сегодня три задания', await ev(`const D = d.S.daily, t = new Date(), day = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return d.S.xp === 0 && d.career.lvl === 1 && !!D && D.day === day && D.tasks.length === 3 && !D.bonus && D.streak === 0`));
 await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 999; d.weather.left = 900;`); // первый дождь отодвинут: сколько игрового времени уйдёт до проверок погоды, зависит от светофоров
 // развитие, зоны спроса, концерт и сюжет в общих проверках выключены (у них свои разделы 7ж, 7и и 7к): уровень 4 — открыты все районы и все виды пассажиров, а надбавок уровня ещё нет
-await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.story.off = true; d.S.xp = 300;`);
+await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.story.off = true; d.S.xp = 300;`); // новогодняя ночь — только в своём разделе (7щ)
 
 // 1б. модели машин из Tripo
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
@@ -1041,6 +1041,48 @@ ok('ореолы светофоров — лицом к камере в любо
   && cmIso.mode === 'iso' && !cmIso.lod && cmIso.hid === 0 && cmIso.cars && cmIso.wet && cmIso.bill === 0, CM);
 ok('камера сзади не заходит в дом за машиной; цель позади камеры — указатель у края; карта — в изометрии, после неё — снова вид сзади', cmWall && cmW2 && cmW2.camD < 0.8 && !cmW2.inside
   && cmBack.behind && cmBack.off && cmMap === 'iso,true,map' && cmMap2 === 'chase,true,0.8', CM);
+// 7щ. Новый год (этап 11.2): ёлка у мэрии, гирлянды, новогодняя ночь, салют над морем, Дед Мороз
+const nyA = await ev(`const N = d.NY, D = (y, m, dd) => new Date(y, m, dd), T = N.tree, hall = d.poiById('hall'), near = T ? d.queryColliders(T.x, T.z, 6, []) : [], G = d.garlands;
+  const pos = G ? G.pts.geometry.attributes.position : null, smp = G ? G.sample.map(s => { let lo = 1e9, hi = 0, y0 = 1e9, y1 = -1e9; for (let i = s.i; i < s.i + s.n; i++) { const h = Math.hypot(pos.getX(i) - s.x, pos.getZ(i) - s.z); lo = Math.min(lo, h); hi = Math.max(hi, h); y0 = Math.min(y0, pos.getY(i)); y1 = Math.max(y1, pos.getY(i)); } return s.rot || (lo > 0.08 && hi < 2.4 && y0 > s.y && y1 < s.y + s.h); }) : [];
+  return { on: N.on, year: N.year === new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0), season: [D(2026, 11, 1), D(2027, 0, 10), D(2027, 0, 11), D(2026, 10, 30), D(2026, 11, 31)].map(x => N.season(x)).join(),
+    tree: !!T && Math.hypot(T.x - hall.stop.x, T.z - hall.stop.z) < 30 && T.h > 9, col: near.some(c => c.tag === 'tree' && c.t === 1 && c.r > 3.5), fountain: near.some(c => c.tag === 'fountain'),
+    palms: G ? G.palms : 0, all: d.STAMPS.list.length, bulbs: G ? G.count : 0, treeBulbs: G ? G.count - G.palmBulbs : 0, smp: smp.length && smp.every(Boolean),
+    hosts: d.nyShow ? d.nyShow.hosts.map(p => [p.look.hat, !!p.look.beard, Math.hypot(p.x - T.x, p.z - T.z) < 5.5]).join() : '', mesh: d.people.m.santa.visible && d.people.m.beard.visible }`);
+// новогодняя ночь: до курантов — заказы к ёлке, после праздника — от мэрии
+const nyB = await ev(`const o = d.orders, E = d.nyEve, st0 = o.story, cc = o.concert, n0 = o.night; o.story = null; o.concert = null; if (o.state !== 'free') o.cancel(); o.forceKind = null; o.rain = false; o.night = false;
+  const R = { to: 0, toHall: 0, fare: 0, from: 0, fromHall: 0 };
+  E.start('soon');
+  for (let i = 0; i < 60; i++) { o.makeOffer(); const f = o.offer; if (f.kind === 'nyto') { R.to++; if (f.to.id === 'hall' && f.from.id !== 'hall') R.toHall++; if (f.fare === Math.round((5 + 12.5 * f.len * 0.0025) * (1 + 0.2 * (f.n - 1)) * 1.3)) R.fare++; } o.decline(); }
+  E.start('out');
+  for (let i = 0; i < 60; i++) { o.makeOffer(); const f = o.offer; if (f.kind === 'nyfrom') { R.from++; if (f.from.id === 'hall' && f.n >= 2) R.fromHall++; } o.decline(); }
+  o.story = st0; o.concert = cc; o.night = n0; o.next = 1e9; E.start('none'); return R`);
+// праздник: куранты, публика у ёлки, салют над площадью
+await ev(`d.S.set.cam = 'iso'; d.G.camSnap = true; const T = d.NY.tree; d.car.place(T.x + 9, T.z + 13, -0.6); d.night(1); for (const k of ['bell', 'fw_boom', 'fw_crackle', 'fw_launch']) d.sound.plays[k] = 0; d.fireworks.count.bursts = 0; d.fireworks.count.rockets = 0; d.nyEve.off = false; d.nyEve.start('show'); d.G.steps = 8;`);
+await page.waitForFunction(() => { const E = window.__dbg.nyEve; return E.phase !== 'show' || E.dur - E.left > 26; }, null, { timeout: 240000 }); await frames(page, 2);
+const nyC = await ev(`const S = d.nyShow, T = d.NY.tree, E = d.nyEve, ppl = S.crowd.filter(m => m.p).map(m => m.p);
+  const r = { ph: E.phase, strikes: E.strikes, bell: d.sound.plays.bell || 0, here: S.here, ring: ppl.every(p => { const q = Math.hypot(p.x - T.x, p.z - T.z); return q > 4.6 && q < 9.5; }),
+    clear: ppl.every(p => !d.queryColliders(p.x, p.z, 0.3, []).some(c => c.t === 1 && c.tag !== 'tree' && Math.hypot(c.x - p.x, c.z - p.z) < c.r) && Math.hypot(p.x - T.x, p.z - T.z) > 3.8),
+    party: ppl.filter(p => p.acts && p.acts.includes('cheer')).length, rockets: d.fireworks.count.rockets, bursts: d.fireworks.count.bursts, boom: (d.sound.plays.fw_boom || 0) + (d.sound.plays.fw_crackle || 0), launch: d.sound.plays.fw_launch || 0 };
+  d.G.steps = 1; E.start('none'); E.off = true; return r`);
+// салют над морем: по ночам, залп с воды у берега; днём — нет
+const nyD = await ev(`const K = d.nySky, F = d.fireworks, s0 = K.salvos, pier = d.poiById('pier').stop, view = { iso: false, f: d.VIEW.f, r: d.VIEW.r, cx: pier.x, cz: pier.z, ok: () => true };
+  K.next = 0; K.update(0.1, 0.2, null, view); const day = K.salvos === s0;
+  let s = null; for (let k = 0; k < 8 && !s; k++) { K.next = 0; K.update(0.1, 1, null, view); s = K.salvos > s0 ? K.lastSea : null; }
+  const sea = F.rockets.filter(q => q.sea); let land = false; if (s) for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; if (d.surface(s.x + Math.cos(a) * 90, s.z + Math.sin(a) * 90) !== 'water') land = true; }
+  return { day, found: !!s, water: !!s && d.surface(s.x, s.z) === 'water' && !d.mapInfo.onHwy(s.x, s.z), land, rockets: sea.length, low: sea.length > 0 && sea.every(q => q.y0 < 0) }`);
+// Дед Мороз: в праздник среди пассажиров; с ним Снегурочка, мешок-подарок — в багажник
+const nyE = await ev(`const o = d.orders, P = d.people, c = {}; for (let i = 0; i < 3000; i++) { const k = d.pickKind(o.R, 4.7, d.pois[i % d.pois.length], 9); c[k] = (c[k] || 0) + 1; }
+  d.order('market', 'club', 2, true, 'santa'); o.accept(); const a = o.pax[0], b = o.pax[1];
+  const r = { santa: c.santa || 0, ev: (c.nyto || 0) + (c.nyfrom || 0), hat: a && a.look.hat, beard: !!(a && a.look.beard), bag: a && a.look.bag, lug: !!o.order.lug, model: !!a && (!P.folk || P.typeOf(a).id === 'pd-suit'),
+    snow: b ? [b.look.hat, b.look.legs, b.look.top === 0x8fd0ff, !b.look.beard].join() : '', hello: d.TEXT_LINES.santa.hello[0], K: d.KINDS.santa.fareK };
+  o.cancel(); o.next = 1e9; d.night(null); d.car.place(4.8, 16, 0); d.G.cam.x = 4.8; d.G.cam.z = 16; return r`);
+const NYJ = JSON.stringify({ nyA, nyB, nyC, nyD, nyE });
+ok('Новый год: с 1 декабря по 10 января по дате устройства, год — наступающий; у мэрии вместо фонтана — ёлка-препятствие, у неё Дед Мороз и Снегурочка', nyA.on && nyA.year && nyA.season === 'true,true,false,false,true' && nyA.tree && nyA.col && !nyA.fountain && nyA.hosts === 'santa,true,true,santa,false,true' && nyA.mesh, NYJ);
+ok('гирлянды: на четырёх пальмах из пяти, лампочки вьются по стволу; на ёлке — две спирали', nyA.palms > 0.7 * nyA.all && nyA.palms < 0.9 * nyA.all && nyA.all > 600 && nyA.smp && nyA.treeBulbs === 340 && nyA.bulbs > 20000, NYJ);
+ok('новогодняя ночь: до курантов город едет к ёлке (тариф ×1,3), после праздника — от мэрии компаниями', nyB.to > 12 && nyB.toHall === nyB.to && nyB.fare === nyB.to && nyB.from > 25 && nyB.fromHall === nyB.from, NYJ);
+ok('праздник у ёлки: куранты бьют 12 раз, публика встаёт вокруг ёлки и пляшет, салют над площадью — с громом', nyC.strikes === 12 && nyC.bell === 12 && nyC.here >= 18 && nyC.ring && nyC.clear && nyC.party >= 12 && nyC.rockets >= 3 && nyC.bursts >= 2 && nyC.boom >= 2 && nyC.launch >= 3, NYJ);
+ok('салют над морем: ночью — залп с воды недалеко от берега, днём — нет', nyD.day && nyD.found && nyD.water && nyD.land && nyD.rockets >= 2 && nyD.low, NYJ);
+ok('Дед Мороз — в праздник среди пассажиров (с колпаком, бородой и мешком в багажнике), со Снегурочкой; к ёлке и с праздника сами не выпадают', nyE.santa > 120 && nyE.ev === 0 && nyE.hat === 'santa' && nyE.beard && nyE.bag === 'suitcase' && nyE.lug && nyE.model && nyE.snow === 'santa,dress,true,true' && /Хо-хо-хо/.test(nyE.hello) && nyE.K === 1.5, NYJ);
 await ev(`delete d.input.poll; return 1`);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
@@ -1052,7 +1094,8 @@ await page.waitForFunction(() => !window.__dbg.sound.recMusic, null, { timeout: 
 ok('плеер молчит — включается музыка из кода', await ev(`return d.sound.recMusic === false && d.sound.viaBlob === true`));
 await page.waitForTimeout(400); const errs1 = page.logs.slice();
 // сохранение «до уровней»: опыта и заданий в нём нет — игра должна засчитать сделанные поездки и составить задания сама
-await ev(`const k = 'taksi-save-v1', o = JSON.parse(localStorage.getItem(k)); delete o.xp; delete o.daily; window.__sv = [o.paint.marina, o.rims.marina, o.bat.noche].join(); delete o.bat.canela; delete o.paint.palma; o.rims.costa = 'нет такого';
+// игра сама сохраняется раз в 6 с езды — до закрытия страницы она не должна затереть правку сохранения
+await ev(`d.G.fuelSave = -1e9; const k = 'taksi-save-v1', o = JSON.parse(localStorage.getItem(k)); delete o.xp; delete o.daily; window.__sv = [o.paint.marina, o.rims.marina, o.bat.noche].join(); delete o.bat.canela; delete o.paint.palma; o.rims.costa = 'нет такого';
   o.owned.push('mvolt'); o.up.mvolt = { tires: 1, brakes: 0, engine: 0, susp: 0 }; o.car = 'mvolt'; window.__ref = 900 + d.UPG.tires.price[0]; localStorage.setItem(k, JSON.stringify(o));`); // ездил на снятой с продажи Marina Volt с одним улучшением
 const ref7 = await ev(`return window.__ref`);
 const sv7 = await ev(`return window.__sv`);
@@ -1071,7 +1114,9 @@ const errs2 = page.logs.slice(); await page.close();
 // 9. телефон: сенсорный стик ведёт машину
 const tctx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 page = await tctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs.push('pageerror: ' + e.message));
-await page.goto(URL0); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
+await page.goto(URL0 + '?ny=0'); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 }); // телефон — без Нового года
+ok('вне праздника (?ny=0): у мэрии фонтан, нет ни ёлки, ни гирлянд, ни салюта, ни Деда Мороза', await ev(`const h = d.poiById('hall'), near = d.queryColliders(h.stop.x, h.stop.z - 16, 14, []); let s = 0; for (let i = 0; i < 2000; i++) if (d.pickKind(d.orders.R, 4.7, d.pois[i % d.pois.length], 9) === 'santa') s++;
+  return !d.NY.on && !d.NY.tree && !d.garlands && !d.fireworks && !d.nyShow && d.nyEve.off && near.some(c => c.tag === 'fountain') && !near.some(c => c.tag === 'tree') && !d.people.m.santa.visible && s === 0`));
 await page.tap('#m-play'); await frames(page, 2); await page.tap('[data-a="helpok"]'); await frames(page, 2);
 ok('новая игра: сюжет с начала', await ev(`return d.S.story.done === 0 && d.story.total === 6`));
 ok('телефон: сенсорный интерфейс включён', await ev(`return document.querySelector('#ui').classList.contains('touch') && getComputedStyle(document.querySelector('#touch')).display !== 'none'`));
@@ -1137,7 +1182,7 @@ const errs3 = page.logs.slice();
 const fctx = await b.newContext({ viewport: { width: 960, height: 540 } });
 await fctx.route('**/models/**', r => r.abort()); await fctx.route('**/audio/**', r => r.abort());
 page = await fctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs.push('pageerror: ' + e.message));
-await page.goto(URL0); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
+await page.goto(URL0 + '?ny=1'); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
 ok('без моделей: игра запускается на машинах из кода', await ev(`return d.car.model === null && d.car.wheels.length === 4 && d.traffic.protos.every(p => !p.model)`));
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 30000 }).catch(() => {});
 ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 43 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));

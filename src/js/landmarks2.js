@@ -14,9 +14,11 @@ import { placeModel } from './sites.js';
 import { MODELS } from './models.js';
 import { carSolid } from './vehicles.js';
 import { districtPlan } from './district.js';
+import { NY, nyTree } from './ny.js';
 
 export function makeArt2(atlas, A) {
   A.hall = letters(atlas, 'МЭРИЯ', { px: 84, fg: '#fff6ea', stroke: '#7a3a2a' });
+  if (NY.on) A.ny = atlas.board(`С НОВЫМ ${NY.year} ГОДОМ!`, { px: 50, ls: 2, bg: '#1d6a44', fg: '#fff6ea', border: '#ffcf40', radius: 12, bw: 6 }); // Новый год (этап 11.2)
   A.dealer = letters(atlas, 'АВТОСАЛОН', { px: 90, fg: '#fff6ea', stroke: '#3f8f86' });
   A.gas = atlas.board('БЕНЗИН', { px: 60, ls: 5, bg: '#fff6ea', fg: '#c8362c', border: '#3f8f86', radius: 10, bw: 6 });
   A.charge = atlas.board('ЗАРЯДКА', { px: 60, ls: 5, bg: '#17332f', fg: '#62eeae', border: '#62eeae', radius: 10, bw: 6 });
@@ -82,9 +84,12 @@ function hallBlock(world, A) {
       b.box(sx2, CURB + 0.95, sz2, sw + 0.3, sh + 0.3, 0.12, 0xb86a4a); const M = frameS(sx2 - sw / 2, sz2 + 0.07); tb.setM(M); signQuad(tb, A.hall, sw / 2, 1.1, sh, 0.01); tb.setM(null); }
     pool(ch.halo, cx, hz1 + 3.2, 13, 0x7a5a30);
     { const L = S.light(0); if (L) glowQuad(ch.halo, L[0], L[1], L[2], 3, 0x5a4a20); }
-    // площадь: фонтан, флагштоки, газоны, пальмы
+    // площадь: фонтан (в праздник — ёлка), флагштоки, газоны, пальмы
     const pz = (hz1 + z1) / 2 + 1.5;
-    fountain(world, cx, pz, 3.3);
+    if (NY.on) nyTree(world, cx, pz); else fountain(world, cx, pz, 3.3);
+    // в праздник слева от ступеней — щит «С Новым годом!», как вывеска мэрии справа
+    if (NY.on && A.ny) { const sh = 0.72, sw = sh * A.ny.asp, sx2 = cx - 9.9, sz2 = hz1 + 2.4; for (const dx of [-sw / 2 - 0.15, sw / 2 + 0.15]) { b.box(sx2 + dx, CURB, sz2, 0.16, 2.1, 0.16, trim); addCircle(sx2 + dx, sz2, 0.14, 'post'); }
+      b.box(sx2, CURB + 0.98, sz2, sw + 0.3, sh + 0.3, 0.12, 0xb86a4a); const M = frameS(sx2 - sw / 2, sz2 + 0.07); tb.setM(M); signQuad(tb, A.ny, sw / 2, 1.13, sh, 0.01); tb.setM(null); }
     flagpole(b, cx - 6.5, hz1 + 2.2, 8.5, 0x8fd9bb); flagpole(b, cx + 6.5, hz1 + 2.2, 8.5, 0xff8fa8);
     for (const s of [-1, 1]) {
       const gx0 = s < 0 ? x0 + 1.2 : cx + 9.5, gx1 = s < 0 ? cx - 9.5 : x1 - 1.2;

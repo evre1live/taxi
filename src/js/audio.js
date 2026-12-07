@@ -352,6 +352,19 @@ export class Sound {
       case 'thunder': this.noise(t, 2.6, 0.32 * k, 'lowpass', 150); this.noise(t + 0.25, 1.6, 0.18 * k, 'lowpass', 330); break;
     }
   }
+  // салют и куранты (Новый год, этап 11.2) — синтез, записей нет. k — громкость по расстоянию, pan — сторона,
+  // delay — звук приходит позже вспышки (340 м/с)
+  fw(name, k = 1, pan = 0, delay = 0) {
+    this.plays[name] = (this.plays[name] || 0) + 1;
+    const c = this.ctx; if (!c || k < 0.01 || this.muted || this.paused) return;
+    const t = c.currentTime + 0.005 + delay; let out = this.sfx;
+    if (pan && c.createStereoPanner) { const sp = c.createStereoPanner(); sp.pan.value = Math.max(-1, Math.min(1, pan)); sp.connect(this.sfx); out = sp; }
+    if (name === 'fw_launch') { this.tone('sine', 700 + Math.random() * 300, 2300, t, 0.85, 0.028 * k, out, 0.05); this.noise(t, 0.5, 0.05 * k, 'bandpass', 2600, 1.2, out); }
+    else if (name === 'fw_boom' || name === 'fw_crackle') {
+      this.noise(t, 1.5, 0.4 * k, 'lowpass', 340, 0.7, out); this.tone('sine', 72, 30, t, 0.7, 0.3 * k, out); this.noise(t + 0.06, 2.2, 0.1 * k, 'lowpass', 900, 0.7, out);
+      if (name === 'fw_crackle') for (let i = 0; i < 16; i++) this.noise(t + 0.35 + Math.random() * 1.4, 0.03, 0.09 * k, 'highpass', 3500 + Math.random() * 3500, 0.7, out);
+    } else if (name === 'bell') { const f = 392; for (const [m, d, a] of [[1, 3.2, 0.16], [2, 1.8, 0.06], [2.76, 1.2, 0.05], [5.4, 0.6, 0.025], [0.5, 4, 0.05]]) this.tone('sine', f * m, f * m, t, d, a * k, out, 0.004); }
+  }
   // ---------- музыка ----------
   tick() {
     const c = this.ctx; if (!c || this.recMusic || !this.musicOn || this.muted || this.mv <= 0.001 || c.state !== 'running') { if (c) this.next = Math.max(this.next, c.currentTime + 0.1); return; }

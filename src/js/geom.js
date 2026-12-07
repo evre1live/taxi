@@ -33,6 +33,8 @@ export const WET = []; WET.on = false;
 export const WXF = { m: null };
 export function wetLight(x, y, z, w, col) { if (!WET.on) return; const M = WXF.m; if (M) { const e = M.elements, X = e[0] * x + e[8] * z + e[12], Z = e[2] * x + e[10] * z + e[14]; x = X; z = Z; } WET.push({ x, y, z, w, col }); }
 
+// пальмы, поставленные при стройке города (on — записывать): по ним Новый год вешает гирлянды (ny.js)
+export const STAMPS = { on: false, list: [] };
 export class Batch {
   constructor() {
     this.pos = []; this.nor = []; this.col = []; this.fx = [];
@@ -246,6 +248,7 @@ export class Batch {
   }
   // вставить другой Batch с преобразованием (для повторяющихся объектов)
   stamp(src, x = 0, y = 0, z = 0, ry = 0, sc = 1, tint) {
+    if (src.trunk && STAMPS.on) STAMPS.list.push({ t: src.trunk, x, y, z, ry, sc, m: this.m ? this.m.clone() : null }); // пальма: её ствол нужен гирляндам (ny.js)
     const c = Math.cos(ry) * sc, sn = Math.sin(ry) * sc, cn = Math.cos(ry), snn = Math.sin(ry);
     const P = src.pos, N = src.nor, C = src.col, FX = src.fx, n = P.length / 3;
     const M = this.m;

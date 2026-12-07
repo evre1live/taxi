@@ -72,6 +72,7 @@ export function palmProto(seed, o = {}) {
     });
   }
   if (o.nuts !== false) for (let k = 0; k < 3; k++) { const a = R() * 6.28; b.ball(top[0] + Math.cos(a) * 0.3, top[1] - 0.18, top[2] + Math.sin(a) * 0.3, 0.17, 0.2, 0.17, 0x8a5a3a, { ws: 5, hs: 3, s: 0.1 }); }
+  b.trunk = { lx, lz, h, r0 }; // ствол: точка на высоте t — (lx·t², h·t, lz·t²), толщина r0·(1 − 0.42·t)
   return b;
 }
 
