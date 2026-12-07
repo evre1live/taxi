@@ -1,5 +1,5 @@
 // Сохранение: деньги, машины, улучшения, настройки. Хранится в браузере игрока.
-import { CAR_ORDER, CARS, PAINTS, RIMS } from './vehicles.js';
+import { CAR_ORDER, CARS, PAINTS, RIMS, RETIRED } from './vehicles.js';
 import { STORY } from './story.js';
 
 const KEY = 'taksi-save-v1';
@@ -18,6 +18,7 @@ function fresh() {
   return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, bat, paint, rims, dents, xp: 0, daily: null, story: { done: 0 }, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0, bonus: 0 }, set: { zoom: 1, arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
 }
 export const S = fresh();
+export const refunds = []; // что вернули при загрузке за снятые с продажи машины: [{ id, name, sum }]
 export function load() {
   try {
     const raw = localStorage.getItem(KEY); if (!raw) return false;
@@ -25,7 +26,14 @@ export function load() {
     const f = fresh();
     S.money = Number.isFinite(d.money) ? d.money : f.money;
     S.owned = Array.isArray(d.owned) ? d.owned.filter(c => CAR_ORDER.includes(c)) : f.owned; if (!S.owned.includes('palma')) S.owned.unshift('palma');
-    S.car = S.owned.includes(d.car) ? d.car : 'palma';
+    // машины, снятые с продажи: за них и за их улучшения возвращаются деньги; ездил на такой — пересаживается на её кузов, если он куплен
+    refunds.length = 0;
+    if (Array.isArray(d.owned)) for (const c of new Set(d.owned)) {
+      const R = RETIRED[c]; if (!R) continue; let sum = R.price; const u = d.up && d.up[c];
+      if (u) for (const k of UPG_ORDER) for (let i = 0; i < Math.max(0, Math.min(3, u[k] | 0)); i++) sum += UPG[k].price[i];
+      refunds.push({ id: c, name: R.name, sum }); S.money += sum;
+    }
+    S.car = S.owned.includes(d.car) ? d.car : RETIRED[d.car] && S.owned.includes(RETIRED[d.car].base) ? RETIRED[d.car].base : 'palma';
     for (const c of CAR_ORDER) for (const k of UPG_ORDER) S.up[c][k] = Math.max(0, Math.min(3, (d.up && d.up[c] && d.up[c][k]) | 0));
     Object.assign(S.stats, d.stats || {}); Object.assign(S.set, d.set || {});
     for (const c of CAR_ORDER) { // в старых сохранениях бака и вмятин нет: бак полный, кузов целый

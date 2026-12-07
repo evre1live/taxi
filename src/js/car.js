@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Batch, shade } from './geom.js';
 import { C } from './config.js';
 import { CARS, buildCar, specOf } from './vehicles.js';
-import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, carSeats, paintUniforms, setPaint } from './models.js';
+import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, GLASS_TINT, carSeats, paintUniforms, setPaint } from './models.js';
 import { queryColliders, surfaceR, nodes, CURB } from './map.js';
 import { makeMain, TEX, addKeepA } from './gfx.js';
 import { DMG } from './rules.js';
@@ -90,7 +90,7 @@ export class PlayerCar {
       const xr = new THREE.Mesh(tm.geo, M.xrayMat); xr.renderOrder = DYN - 1; xr.userData.shared = true;
       this.bodyG.add(body, xr, lampGlow(me.L0, me.L1, me.W, sig));
       // стёкла — оболочка кабины; стекло открытой двери не рисуется
-      if (tm.glassGeo) { const gl = new THREE.Mesh(tm.glassGeo, glassMat(cut)); gl.renderOrder = DYN; gl.userData.shared = true; gl.userData.own = true; this.bodyG.add(gl); }
+      if (tm.glassGeo) { const gl = new THREE.Mesh(tm.glassGeo, glassMat(cut, GLASS_TINT[me.id] || 0)); gl.renderOrder = DYN; gl.userData.shared = true; gl.userData.own = true; this.bodyG.add(gl); }
       this.doors = []; this.lid = null; this.wheels = [];
       if (pr) {
         // двери: 0 — левая по ходу (+X), 1 — правая; петля у передней кромки, у минивэна дверь сдвижная

@@ -148,18 +148,21 @@ export function carSeats(meta) {
 // Стёкла машины. У моделей Tripo окна — пустые проёмы, а салон настоящий; стеклом служит оболочка кабины (tools/cars.py), утопленная
 // внутрь: за стойками и крышей её не видно, в проёмах она темнит салон и отражает небо. cut — те же данные о дверях, что у кузова:
 // пока дверь открыта, стекла в её проёме нет.
-export function glassMat(cut = null) {
-  const m = new THREE.MeshLambertMaterial({ color: 0x0a2a30, transparent: true, depthWrite: false });
+// Тонировка стёкол по моделям (0 — обычное стекло, 1 — глухая тонировка): у новых моделей салон сквозь стекло выглядел неряшливо
+export const GLASS_TINT = { 'taxi-noche': 0.8, 'taxi-canela': 0.72, 'taxi-bahia': 0.8 };
+export function glassMat(cut = null, tint = 0) {
+  const m = new THREE.MeshLambertMaterial({ color: tint > 0 ? 0x05141a : 0x0a2a30, transparent: true, depthWrite: false });
   m.defines = {}; if (cut) m.defines.CAR_CUT = '';
+  const uTint = m.userData.tint = { value: tint };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = U.uNight; if (cut) Object.assign(sh.uniforms, cut);
+    sh.uniforms.uNight = U.uNight; sh.uniforms.uTint = uTint; if (cut) Object.assign(sh.uniforms, cut);
     // оболочка идёт по прямой от пояса к крыше, а стойки чуть утоплены — стекло отодвигается от камеры на 7 см вдоль взгляда
     // (у прямоугольной камеры место на экране от этого не меняется): стойки и рамки дверей остаются поверх стекла
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLoc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vLoc = position;')
       .replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.z -= 0.07; gl_Position = projectionMatrix * mvPosition;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uNight; varying vec3 vLoc;
+uniform float uNight; uniform float uTint; varying vec3 vLoc;
 #ifdef CAR_CUT
 uniform vec3 uBoxMin[3]; uniform vec3 uBoxMax[3]; uniform vec3 uBoxOn;
 #endif`)
@@ -171,7 +174,7 @@ uniform vec3 uBoxMin[3]; uniform vec3 uBoxMax[3]; uniform vec3 uBoxOn;
   { // под скользящим углом в стекле отражается небо; вечером стекло темнее
     float fr = pow(1.0 - abs(normal.z), 1.5), sk = 1.0 - 0.82 * uNight;
     totalEmissiveRadiance += vec3(0.46, 0.66, 0.72) * (0.1 + fr * 0.6) * sk;
-    diffuseColor.a = clamp(0.4 + 0.45 * fr + 0.12 * uNight, 0.0, 0.92); }`);
+    diffuseColor.a = clamp(mix(0.4 + 0.45 * fr + 0.12 * uNight, 0.95, uTint), 0.0, 0.96); totalEmissiveRadiance *= 1.0 - 0.35 * uTint; }`);
   };
   m.customProgramCacheKey = () => 'carGlass' + (cut ? 'cut' : '');
   return m;

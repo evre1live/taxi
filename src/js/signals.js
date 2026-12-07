@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { nodes, edges, armOffsets, SW, CURB, addCircle } from './map.js';
 import { C, CAM, CF, CR } from './config.js';
 import { TEX, U, addKeepA } from './gfx.js';
+import { holoBars } from './fx.js';
 
 export const SIG = { T: 20, G: 8, Y: 2 };                 // цикл, зелёный и жёлтый, секунды
 const LIT = { r: 0xff3a30, y: 0xffb300, g: 0x2bff7e }, DIM = { r: 0x34141a, y: 0x33260f, g: 0x103322 };
@@ -95,10 +96,9 @@ export class Signals {
     this.toCam = Tc;
     const glow = this.glow = new THREE.InstancedMesh(gg, addKeepA(new THREE.MeshBasicMaterial({ map: TEX.glow, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })), H);
     glow.renderOrder = 7;
-    const sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2);
-    const strip = this.strip = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), A);
-    strip.renderOrder = 2;
-    for (let i = 0; i < A; i++) { const t = this.arms[i].strip; q.setFromAxisAngle(up, t.ry); p.set(t.x, 0.02, t.z); s.set(t.w, 1, t.d); M.compose(p, q, s); strip.setMatrixAt(i, M); strip.setColorAt(i, new THREE.Color(LIT.r)); }
+    // цветные полосы у стоп-линий — объёмным светящимся стеклом, как стрелки маршрута (fx.js)
+    const strip = this.strip = holoBars(this.arms.map(a => a.strip));
+    for (let i = 0; i < A; i++) strip.setColorAt(i, new THREE.Color(LIT.r));
     for (const m of [lamp, glow, strip]) { m.frustumCulled = false; m.matrixAutoUpdate = false; g.add(m); }
     for (const n of this.list) n.sig.dirty = true;
     this.paint(); this.setNight(0);
@@ -126,7 +126,6 @@ export class Signals {
     if (!this.lamp) return;
     const hdr = U.uHdr.value, real = hdr > 1;
     this.lamp.material.color.setScalar(real ? 1.25 + (hdr - 1) * (0.3 + 0.7 * n) : 1);
-    this.strip.material.color.setScalar(real ? 0.8 + (hdr - 1) * 0.55 * n : 0.82 + 0.18 * n);
     this.glow.material.color.setScalar((0.2 + 0.5 * n) * (real ? 0.6 : 1));
   }
 }
