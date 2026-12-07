@@ -1,0 +1,22 @@
+[
+ {
+  "file": "ev_motor-1.mp3",
+  "bytes": 98253,
+  "md5": "a865932f5a241550cdb9f17de4c38a4e"
+ },
+ {
+  "file": "ev_charge-1.mp3",
+  "bytes": 66070,
+  "md5": "042be805cf3bc72b837a90a59a4d45fa"
+ },
+ {
+  "file": "ev_plug-1.mp3",
+  "bytes": 34305,
+  "md5": "b6cf2e43658fffb510a17bd1f932ee4d"
+ },
+ {
+  "file": "ev_charged-1.mp3",
+  "bytes": 34305,
+  "md5": "28257ad4572a8db45b6635e6384bdb3c"
+ }
+]
