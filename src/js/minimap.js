@@ -1,8 +1,8 @@
 // Мини-карта: заранее нарисованный план города + маршрут, цель и стрелка игрока.
-import { ISLANDS, BEACH, CANAL, BRIDGES, VBRIDGES, ANHOR, VX, HZ, RT, VT, HT, blocks, pois, HWY } from './map.js';
+import { ISLANDS, BEACH, CANAL, BRIDGES, VBRIDGES, ANHOR, VX, HZ, RT, VT, HT, blocks, pois, HWY, WB, WBRIDGES, edges } from './map.js';
 import { CAM } from './config.js';
 
-const PX = 2, X0 = -240, Z0 = -205, W = 705, H = 605; // с Приморским шоссе (этап 10.2)
+const PX = 1.6, X0 = -510, Z0 = -235, W = 975, H = 635; // с Приморским шоссе (этап 10.2) и Западным берегом (10.3)
 
 export class Minimap {
   constructor(canvas) {
@@ -29,7 +29,13 @@ export class Minimap {
     // шоссе и съезды — светлые ленты над водой
     g.strokeStyle = '#efcdb0'; g.lineJoin = 'round'; g.lineCap = 'round';
     for (const e of [...HWY.edges, ...HWY.ramps]) { g.lineWidth = (e.hw * 2 + 1.2) * PX; g.beginPath(); e.pts.forEach((p, i) => { const x = (p[0] - X0) * PX, y = (p[1] - Z0) * PX; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); }
-    void CANAL; void BRIDGES;
+    // Западный берег: суша, улицы лентами, кварталы
+    const poly = (P) => { g.beginPath(); P.forEach((p, i) => { const x = (p[0] - X0) * PX, y = (p[1] - Z0) * PX; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); };
+    g.fillStyle = '#6b3a4c'; poly(WB.land); g.fill();
+    for (const B of WBRIDGES) { g.fillStyle = '#efcdb0'; R(B.x0, B.z - B.hw - 1.2, B.xs + 2, B.z + B.hw + 1.2); }
+    g.fillStyle = '#efcdb0'; poly(WB.ringCurb); g.fill();
+    for (const b of WB.blocks) if (b.curb) { g.fillStyle = b.park ? '#4f7257' : '#4a2236'; poly(b.curb); g.fill(); }
+    void CANAL; void BRIDGES; void edges;
   }
   // снимок города в 2,5D (citymap.js): когда готов, мини-карта рисуется из него, до того — плоский план
   setBake(b) { this.bake = b; }

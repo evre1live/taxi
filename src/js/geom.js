@@ -29,7 +29,9 @@ const _m = new THREE.Matrix4();
 
 // огни, которые вечером отражаются в асфальте и в воде (полосы строит street.js); on — запись включена (город, а не заготовки)
 export const WET = []; WET.on = false;
-export function wetLight(x, y, z, w, col) { if (WET.on) WET.push({ x, y, z, w, col }); }
+// WXF.m — поворот и сдвиг, под которыми сейчас строится дом (Западный берег): огни для отражений — в мировых координатах
+export const WXF = { m: null };
+export function wetLight(x, y, z, w, col) { if (!WET.on) return; const M = WXF.m; if (M) { const e = M.elements, X = e[0] * x + e[8] * z + e[12], Z = e[2] * x + e[10] * z + e[14]; x = X; z = Z; } WET.push({ x, y, z, w, col }); }
 
 export class Batch {
   constructor() {
@@ -285,7 +287,8 @@ export class Batch {
 export class TBatch {
   constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.m = null; }
   get tris() { return this.pos.length / 9; }
-  setM(m) { this.m = m; return this; }
+  // base — постоянный поворот слоя (дома под углом на Западном береге): setM кладёт свою матрицу поверх него
+  setM(m) { this.m = m ? (this.base ? this.base.clone().multiply(m) : m) : (this.base || null); return this; }
   v(x, y, z, nx, ny, nz, u, v, c = 0xffffff) {
     const M = this.m;
     if (M) {

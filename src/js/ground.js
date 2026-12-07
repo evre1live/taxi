@@ -1,5 +1,5 @@
 // Земля: асфальт, тротуары со скруглёнными углами, бордюры, стенки набережных, разметка.
-import { groundCells, surface, CURB, WATER_Y, nodes, edges, armOffsets, onBridge, islandAt, MAIN, EAST, VX, HZ, RT, VT, HT, pois, SW } from './map.js';
+import { groundCells, surface, CURB, WATER_Y, nodes, edges, armOffsets, onBridge, islandAt, MAIN, EAST, VX, HZ, RT, VT, HT, pois, SW, stopAlong } from './map.js';
 import { C } from './config.js';
 import { shade } from './geom.js';
 
@@ -98,7 +98,7 @@ function quay(ch, c) {
 function markings(world) {
   const Y = 0.012;
   for (const e of edges) {
-    if (e.hwy) continue; // шоссе и съезды размечает highway.js
+    if (e.hwy || e.gen) continue; // шоссе и съезды размечает highway.js, улицы Западного берега — westside.js
     const a = nodes[e.a], bn = nodes[e.b];
     const dx = e.dx, dz = e.dz;
     const P = (s, l) => [a.x + dx * s - dz * l, a.z + dz * s + dx * l];
@@ -120,7 +120,7 @@ function markings(world) {
   // стоянки у точек посадки: жёлтый пунктирный карман
   for (const p of pois) {
     const st = p.stop, L = 7.4, Wd = 2.5;
-    const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1;
+    const [ax, az] = stopAlong(st);
     const b = world.at(st.x, st.z).main;
     const seg = (s0, s1, l0, l1) => {
       const q = (s, l) => [st.x + ax * s + st.nx * l, st.z + az * s + st.nz * l];

@@ -29,7 +29,7 @@ ok('знаковые места: модели зданий встали вмес
 ok('стены модели — препятствие, вход — у остановки', await ev(`const s = d.world.sites.find(x => x.id === 'lm-rio'), p = d.poiById('rio'), r = s.rect; const hit = d.queryColliders((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 4, []).some(c => c.tag === 'b' && Math.abs(c.x0 - r[0]) < 0.01 && Math.abs(c.z1 - r[3]) < 0.01); return hit && Math.abs((r[0] + r[2]) / 2 - p.stop.x) < 0.5 && r[3] < p.stop.z && p.stop.z - r[3] < 8`));
 await page.waitForFunction(() => window.__dbg.G.aoN >= 2, null, { timeout: 20000 }).catch(() => {});
 ok('тени в углах пересняты с моделями зданий', await ev(`return d.G.aoN >= 2 && !!d.G.ao && d.U.uAo.value === d.G.ao.rt.texture`), 'съёмок: ' + await ev(`return d.G.aoN || 1`));
-ok('у каждого адреса города своя модель (заправки и детейлинги — одна на троих; две зарядки и парк «Анхор» собраны в коде)', await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)), ch = d.pois.filter(p => p.func === 'charge'); return d.pois.length === 32 && ch.length === 2 && ch.every(p => p.model === null) && d.pois.filter(p => p.func !== 'charge' && p.id !== 'lake').every(p => have.has(p.model || p.id)) && d.world.sites.filter(x => x.id === 'lm-gas').length === 3 && d.world.sites.filter(x => x.id === 'lm-detail').length === 3`), await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)); return d.pois.filter(p => !have.has(p.model || p.id)).map(p => p.id).join(',')`));
+ok('у каждого адреса города своя модель (заправки и детейлинги — одна на троих; две зарядки, парк «Анхор» и адреса Западного берега собраны в коде)', await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)), ch = d.pois.filter(p => p.func === 'charge'); return d.pois.length === 37 && ch.length === 2 && ch.every(p => p.model === null) && d.pois.filter(p => p.func !== 'charge' && !['lake', 'garden', 'gallery', 'college', 'cinema', 'mall'].includes(p.id)).every(p => have.has(p.model || p.id)) && d.world.sites.filter(x => x.id === 'lm-gas').length === 3 && d.world.sites.filter(x => x.id === 'lm-detail').length === 3`), await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)); return d.pois.filter(p => !have.has(p.model || p.id)).map(p => p.id).join(',')`));
 ok('огни модели светят вечером и отражаются в асфальте', await ev(`const m = d.model('lm-rio'); return m.meta.glow && m.meta.lights.length >= 3 && m.mat.map === m.tex && m.tex.image.width === 1024`));
 ok('поток — из моделей, кузова перекрашены', await ev(`return d.traffic.protos.length >= 10 && d.traffic.protos.every(p => p.model) && new Set(d.traffic.protos.map(p => p.tex.uuid)).size === d.traffic.protos.length`));
 ok('в магазине миниатюры шести машин, все разные', await ev(`const ids = Object.keys(d.CARS); return ids.length === 6 && ids.every(k => (d.ui.thumbs[k] || '').length > 2000) && new Set(ids.map(k => d.ui.thumbs[k])).size === 6`));
@@ -233,12 +233,12 @@ await ev(`if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;
   window.__runRed = (cop) => { const n = window.__n22; d.traffic.ghost = true; window.__far(); if (cop) window.__cop(0, window.__eW, window.__eW.a, window.__eW.len - 45); d.police.reset(); d.police.cool = 0; d.police.last = {}; d.car.place(n.x - 34, n.z + 1.6, Math.PI / 2); window.__inp = { thr: 1, steer: 0, hand: false, abs: null };
     for (let i = 0; i < 130 && d.police.state === 'calm' && d.car.x < n.x + 12; i++) { window.__sig(n, 'h', 'r'); d.sim(1 / 30); } };
   window.__halt = () => { window.__inp = { thr: -1, steer: 0, hand: false, abs: null }; d.sim(1.3); window.__inp = { thr: 0, steer: 0, hand: true, abs: null }; d.sim(1.6); window.__inp.hand = false; };`);
-ok('светофоры: 21 перекрёсток, сигнал на каждом плече, двум улицам разом зелёный не горит', await ev(`const S = d.signals, n = S.list[0], t0 = S.time; let bad = 0, seq = '';
+ok('светофоры: 24 перекрёстка (три — у мостов на Западный берег), сигнал на каждом плече, двум улицам разом зелёный не горит', await ev(`const S = d.signals, n = S.list[0], t0 = S.time; let bad = 0, seq = '';
   // ровно один круг с начала зелёного у первого перекрёстка: откуда ни начни проверку, порядок сигналов выйдет один и тот же
   for (let i = 0; i < 400; i++) { S.time = n.sig.off + 0.02 + i * 0.05; S.phase(); for (const q of S.list) if (q.sig.h !== 'r' && q.sig.v !== 'r') bad++; const c = n.sig.h + n.sig.v; if (!seq.endsWith(c + ' ')) seq += c + ' '; }
   S.time = t0; S.phase(); for (const q of S.list) q.sig.dirty = true; S.paint();
   window.__sigSeq = seq + '· ' + [S.list.length, S.arms.length, S.heads.length, S.lamp.count, S.strip.count, bad].join('/');
-  return S.list.length === 21 && S.arms.length === 84 && S.heads.length === 112 && S.lamp.count === 336 && S.strip.count === 84 && bad === 0 && S.list.every(q => q.out.length === 4) && seq === 'gr yr rg ry '`), await ev(`return window.__sigSeq`));
+  return S.list.length === 24 && S.arms.length === 96 && S.heads.length === 128 && S.lamp.count === 384 && S.strip.count === 96 && bad === 0 && S.list.every(q => q.out.length === 4) && seq === 'gr yr rg ry '`), await ev(`return window.__sigSeq`));
 const fl = await ev(`const T = d.traffic; let red = 0, grn = 0; d.car.place(37, -2, 0); window.__far();
   for (let i = 0; i < 30 * 70; i++) { const B = T.cars.map(c => ({ st: c.st, to: c.to, kind: c.e.kind, s: c.s, e: c.e })); d.sim(1 / 30);
     T.cars.forEach((c, k) => { const b = B[k], n = d.nodes[b.to]; if (!n.sig || b.st !== 'edge' || c.cop) return; const line = b.e.len - ((b.kind === 'h' ? n.bx : n.bz) + 4.6 + 4.1) - c.len / 2;
@@ -341,13 +341,13 @@ const dl = await ev(`const o = d.orders, C = d.career, mk = (id, need, pay, x) =
   return out`);
 ok('задания дня: набор по дате один и тот же, первое — простое, серия дней считается', dl.gen);
 ok('задания дня: поездки двигают счёт, штраф обнуляет «аккуратные поездки», награды и премия за все три приходят', JSON.stringify(dl.mid) === '[[1,false],[1,true],[1,false]]' && dl.afterFine === 0 && dl.t1.join() === 'tips' && dl.t2.join() === 'trips' && dl.t3.join() === 'clean' && !dl.all2 && dl.all3 && dl.all3.pay === 50 && dl.bonus && dl.streak === 1 && dl.done
-  && dl.money === dl.wantMoney && dl.xp === dl.wantXp && dl.lvls.join() === '5' && dl.toasts.some(t => t === 'Задание выполнено: проверка trips · +$30') && dl.toasts.some(t => t.startsWith('Все задания дня выполнены! +$50')) && dl.toasts.some(t => t.includes('Уровень 5 · Таксист. Открыто: Costa XL в автосалоне, бензин дешевле на 10%')), JSON.stringify(dl));
+  && dl.money === dl.wantMoney && dl.xp === dl.wantXp && dl.lvls.join() === '5' && dl.toasts.some(t => t === 'Задание выполнено: проверка trips · +$30') && dl.toasts.some(t => t.startsWith('Все задания дня выполнены! +$50')) && dl.toasts.some(t => t.includes('Уровень 5 · Таксист. Открыто: район «Западный берег», Costa XL в автосалоне, бензин дешевле на 10%')), JSON.stringify(dl));
 ok('новый день — новые задания, серия продолжается', dl.newDay === true && dl.again === false && dl.day === '2020-01-03' && dl.streak2 === 1 && dl.fresh, JSON.stringify([dl.newDay, dl.again, dl.day, dl.streak2, dl.fresh]));
 // меню и пауза показывают уровень и задания
 const pn = await ev(`const C = d.career; d.S.xp = 390; d.S.daily = { day: '2020-01-03', tasks: [{ id: 'trips', text: 'Выполни 5 заказов', need: 5, pay: 30, xp: 30, have: 2, done: false }, { id: 'km', text: 'Проедь с пассажирами 3 км', need: 3, pay: 30, xp: 30, have: 1.62, done: false, unit: 'км' }, { id: 'earn', text: 'Заработай $150', need: 150, pay: 35, xp: 35, have: 150, done: true, money: true }], bonus: false, streak: 3 };
   d.H.pause(); const e = document.querySelector('#p-career'), txt = e.textContent.replace(/\\s+/g, ' '), bar = e.querySelector('.cr-bar i').style.width, shown = getComputedStyle(e).display !== 'none', rows = [...e.querySelectorAll('.cr-task')].map(r => [r.querySelector('.t').textContent, r.querySelector('.p').textContent, r.querySelector('.r').textContent, r.classList.contains('done')]);
   d.H.resume(); d.ui.renderMenu(); const menu = document.querySelector('#m-career').querySelectorAll('.cr-task').length; return { txt, bar, shown, rows, menu, state: d.G.state }`);
-ok('пауза и меню: уровень со шкалой опыта, что откроет следующий, три задания с ходом и наградой', pn.shown && pn.bar === '50%' && pn.txt.includes('Уровень 4') && pn.txt.includes('Водитель') && pn.txt.includes('90 / 180') && pn.txt.includes('Уровень 5: Costa XL в автосалоне, бензин дешевле на 10%') && pn.txt.includes('дней подряд: 3') && pn.txt.includes('Все три — ещё +$80')
+ok('пауза и меню: уровень со шкалой опыта, что откроет следующий, три задания с ходом и наградой', pn.shown && pn.bar === '50%' && pn.txt.includes('Уровень 4') && pn.txt.includes('Водитель') && pn.txt.includes('90 / 180') && pn.txt.includes('Уровень 5: район «Западный берег», Costa XL в автосалоне, бензин дешевле на 10%') && pn.txt.includes('дней подряд: 3') && pn.txt.includes('Все три — ещё +$80')
   && JSON.stringify(pn.rows) === JSON.stringify([['Выполни 5 заказов', '2 из 5', '+$30', false], ['Проедь с пассажирами 3 км', '1,6 из 3 км', '+$30', false], ['Заработай $150', 'выполнено', '✓', true]]) && pn.menu === 3 && pn.state === 'play', JSON.stringify(pn));
 // надбавки уровня и машины по уровню
 const pk = await ev(`const P = d.perks, c = d.car; d.S.xp = 300; const p4 = P(4), p5 = P(5), p6 = P(6), p9 = P(9), p20 = P(20);
@@ -571,7 +571,7 @@ await ev(`const T = d.traffic, N = d.nodes, oth = (e, n) => e.a === n ? e.b : e.
   // машина потока k — на ребро e от узла from, в точку s
   window.__ptPut = (k, e, from, s, lane = 0, v = 0) => { const c = T.cars[k], Q = N[c.to]; if (Q.lock === c) Q.lock = null; T.setHot(c, false); c.e = e; c.from = from; c.to = oth(e, from); c.s = s; c.st = 'edge'; c.turn = null; c.next = null; c.hold = null; c.rel = null; c.lane = lane; c.v = v; c.bumped = 0; c.shift = 0; c.pass = null; c.passCd = 0; c.wait = 0; c.idle = 0; T.place(c); c.a = Math.atan2(c.fx, c.fz); return c; };
   // длинная улица и длинный проспект; улица, которая упирается в перекрёсток без светофора, и соседнее плечо этого перекрёстка
-  const long = (f) => d.edges.filter(q => !q.bridge && f(q)).sort((a, b2) => b2.len - a.len || a.id - b2.id)[0];
+  const long = (f) => d.edges.filter(q => !q.bridge && !q.wb && f(q)).sort((a, b2) => b2.len - a.len || a.id - b2.id)[0]; // улицы островов (на Западном береге — кривые и под углом)
   const E1 = window.__ptE1 = long(q => q.type === 'st'), E2 = window.__ptE2 = long(q => q.type === 'ave'), E3 = window.__ptE3 = long(q => q.type === 'st' && !N[q.b].sig && N[q.b].out.length >= 3), E4 = window.__ptE4 = d.edges[N[E3.b].out.find(i => i !== E3.id)];
   // остальные машины стоят на дальних улицах и в сценах не участвуют
   window.__ptPark = () => { const used = new Set([E1, E2, E3, E4].flatMap(e => [...N[e.a].out, ...N[e.b].out])), free = d.edges.filter(q => !q.bridge && !used.has(q.id)); for (const n of N) n.lock = null; T.cars.forEach((c, k) => { const e = free[(k >> 1) % free.length]; window.__ptPut(k, e, k % 2 ? e.a : e.b, e.len / 2 + (k >> 1 >= free.length ? 9 : 0)); c.bumped = 1e9; }); };
@@ -652,7 +652,7 @@ const mp = await ev(`const B = d.bake;
   const box = (cv, x, z, r) => { const p = B.px(x, 0, z), t = document.createElement('canvas'); t.width = t.height = r * 2 + 1; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, -Math.round(p[0]) + r, -Math.round(p[1]) + r); return g.getImageData(0, 0, t.width, t.height).data; };
   const at = (cv, x, z) => [...box(cv, x, z, 0)].slice(0, 3);
   const greens = (cv, x, z) => { const D = box(cv, x, z, 30); let n = 0; for (let i = 0; i < D.length; i += 4) if (D[i + 1] > D[i] + 20 && D[i + 1] > D[i + 2] + 30) n++; return n; };
-  const P = d.poiById('park').stop, sea = at(B.canvas, -250, -205), seaN = at(B.canvasN, -250, -205), park = greens(B.canvas, P.x, P.z - 22), parkN = at(B.canvasN, P.x, P.z - 22), cp = B.px(d.car.x, 0, d.car.z);
+  const P = d.poiById('park').stop, sea = at(B.canvas, -200, -212), seaN = at(B.canvasN, -200, -212), park = greens(B.canvas, P.x, P.z - 22), parkN = at(B.canvasN, P.x, P.z - 22), cp = B.px(d.car.x, 0, d.car.z);
   return { ready: B.ready, W: B.W, H: B.H, n: B.n, mini: d.mini.bake === B, sea, park, seaN, parkN, inside: cp[0] > 0 && cp[1] > 0 && cp[0] < B.W && cp[1] < B.H }`);
 const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
 ok('мини-карта — два снимка всего города в 2,5D (днём и ночью) той же камерой, что игра: днём вода голубая и парк зелёный, ночью всё тёмное', mp.ready && mp.mini && mp.n >= 8 && mp.W > 1800 && mp.H > 1300 && mp.inside && mp.sea[2] > mp.sea[0] + 40 && mp.park > 200 && lum(mp.sea) > 160 && lum(mp.seaN) < 60 && lum(mp.parkN) < 80 && mp.seaN[2] > mp.seaN[0] + 25, JSON.stringify(mp));
@@ -868,6 +868,43 @@ ok('отбойник держит: машина на полном газу уп�
 ok('поток на шоссе: машина на изгибе разгоняется больше 15 м/с и не съезжает с полотна', hwC.moved > 60 && hwC.road && hwC.vmax > 15, JSON.stringify(hwC));
 ok('маршрут от пирса к маяку идёт по шоссе и не задевает воду; автопилот довозит пассажира', hwD.via && hwD.dry && hwD.len < 700 && hwD.st !== 'ride' && hwD.water === 0 && hwD.onF > 5, JSON.stringify(hwD));
 ok('катера кружат мимо шоссе и островов', hwE.n === 3 && hwE.bad === 0, JSON.stringify(hwE));
+// 7ф. Западный берег (этап 10.3): улицы под любыми углами, кварталы любой формы, мосты, поток и маршруты
+const wbA = await ev(`const W = d.mapInfo.WB, N = d.nodes, E = d.edges, gen = N.filter(n => n.gen), ge = E.filter(e => e.gen), br = d.mapInfo.WBRIDGES, sf = d.surface;
+  const odd = ge.filter(e => { const a = e.da; return Math.abs(a[0]) > 0.05 && Math.abs(a[1]) > 0.05; }).length, curved = ge.filter(e => e.pts.length > 6).length;
+  const lots = W.blocks.filter(b => b.lot), shapes = new Set(lots.map(b => b.lot.length > 6 ? 'many' : b.lot.length)).size;
+  let inLot = 0, onWalk = 0, onRoad = 0, nr = 0;
+  for (const b of lots) { const c = b.lot.reduce((a, p) => [a[0] + p[0] / b.lot.length, a[1] + p[1] / b.lot.length], [0, 0]); if (sf(c[0], c[1]) === 'block') inLot++; const p = b.curb[0], q = b.lot.reduce((m, r) => Math.hypot(r[0] - p[0], r[1] - p[1]) < Math.hypot(m[0] - p[0], m[1] - p[1]) ? r : m); if (sf((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) === 'walk') onWalk++; }
+  for (const e of ge) { const p = d.mapInfo.edgePoint(e, e.a, e.len / 2, {}); nr++; if (sf(p.x, p.z) === 'road') onRoad++; }
+  const anch = br.map(B => { const e = E[B.edge], n = N[e.a].gen ? N[e.b] : N[e.a]; return !!n.sig && n.out.length === 4; });
+  return { gen: gen.length, ge: ge.length, odd, curved, lots: lots.length, plazas: W.blocks.filter(b => b.plaza).length, shapes, inLot, onWalk, onRoad, nr, sig: gen.filter(n => n.sig).length, br: br.length, anch, deck: br.every(B => sf((B.x0 + B.xs) / 2, B.z) === 'road' && sf((B.x0 + B.xs) / 2, B.z + B.hw + 1.5) === 'walk' && sf((B.x0 + B.xs) / 2, B.z + B.half + 3) === 'water') }`);
+// поток: за три минуты машины заезжают на Западный берег, не застревают на перекрёстках под углом и не оказываются в воде
+const wbB = await ev(`const T = d.traffic, wb = new Set(d.edges.filter(e => e.wb).map(e => e.id)), seen = new Set(); let water = 0, maxIdle = 0, idleAt = null, turns = 0;
+  for (let i = 0; i < 1800; i++) { d.sim(0.1); for (const c of T.cars) { if (wb.has(c.e.id)) seen.add(c); if (d.surface(c.x, c.z) === 'water') water++; if (wb.has(c.e.id) && c.st === 'turn' && d.nodes[c.to].gen) turns++; if (wb.has(c.e.id) && (c.idle || 0) > maxIdle) { maxIdle = c.idle; idleAt = [Math.round(c.x), Math.round(c.z)]; } } }
+  return { cars: T.cars.length, wb: seen.size, water, maxIdle: +maxIdle.toFixed(1), idleAt, turns }`);
+// маршруты: от адресов города к точкам Западного берега — ни одной точки над водой; автопилот довозит
+const wbC = await ev(`const ge = d.edges.filter(e => e.gen); let wet = 0, n = 0, maxLen = 0;
+  for (const P of d.pois.filter(p => !p.svc).slice(0, 12)) for (let k = 0; k < 4; k++) { const e = ge[(k * 13 + n * 7) % ge.length], p = d.mapInfo.edgePoint(e, e.a, e.len / 2, {});
+    const r = d.routeTo(P.stop.x, P.stop.z, Math.sin(P.stop.ang), Math.cos(P.stop.ang), { stop: { x: p.x - p.dz * 2, z: p.z + p.dx * 2, nx: -p.dz, nz: p.dx }, edge: e.id, t: 0.5, tdx: p.dx, tdz: p.dz }); n++; maxLen = Math.max(maxLen, r.len);
+    if (r.pts.some(q => d.surface(q[0], q[1]) === 'water')) wet++; }
+  return { n, wet, maxLen: Math.round(maxLen) }`);
+// своя машина: в балюстраду набережной и в парапет моста упирается, в воду не падает
+const wbD = await ev(`const c = d.car, L = d.mapInfo.WB.land, rc = d.mapInfo.WB.ringCurb;
+  if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;
+  // место на набережной без скамеек и пальм рядом, вдали от мостов
+  let i = 0, o = null, start = null;
+  for (let k = Math.floor(L.length * 0.4); k < L.length; k++) { const p = L[k], q = rc[k], l = Math.hypot(p[0] - q[0], p[1] - q[1]); o = [(p[0] - q[0]) / l, (p[1] - q[1]) / l]; start = [p[0] - o[0] * 3.6, p[1] - o[1] * 3.6];
+    if (d.queryColliders(start[0] + o[0] * 1.5, start[1] + o[1] * 1.5, 3.2, []).every(c2 => c2.t === 2) && Math.abs(start[1] - 38) > 30 && Math.abs(start[1] + 38) > 30 && Math.abs(start[1] - 245) > 30) { i = k; break; } }
+  c.place(start[0], start[1], Math.atan2(o[0], o[1])); c.vx = 0; c.vz = 0; c.impactTag = ''; window.__inp = { thr: 1, steer: 0, hand: false, abs: null }; let hit = '';
+  for (let k = 0; k < 60; k++) { d.sim(1 / 30); if (c.impactTag) hit = c.impactTag; } window.__inp = { thr: 0, steer: 0, hand: false, abs: null }; d.sim(0.5);
+  const s1 = d.surface(c.x, c.z);
+  const B = d.mapInfo.WBRIDGES[1]; c.place((B.x0 + B.xs) / 2, B.z, 0); c.vx = 0; c.vz = 0; c.impactTag = ''; window.__inp = { thr: 1, steer: 0, hand: false, abs: null }; let hit2 = '';
+  for (let k = 0; k < 60; k++) { d.sim(1 / 30); if (c.impactTag) hit2 = c.impactTag; } window.__inp = { thr: 0, steer: 0, hand: false, abs: null }; d.sim(0.5);
+  return { i, hit, s1, hit2, s2: d.surface(c.x, c.z), dz: +(c.z - B.z).toFixed(1), half: B.half }`);
+ok('Западный берег: перекрёстки под любыми углами, кривые улицы, кварталы разной формы; на перекрёстках берега светофоров нет, у мостов на острове — есть',
+  wbA.gen > 30 && wbA.ge > 50 && wbA.odd > 30 && wbA.curved >= 6 && wbA.lots >= 18 && wbA.shapes >= 3 && wbA.inLot === wbA.lots && wbA.onWalk >= wbA.lots - 1 && wbA.onRoad === wbA.nr && wbA.sig === 0 && wbA.br === 3 && wbA.anch.every(Boolean) && wbA.deck, JSON.stringify(wbA));
+ok('поток на Западном береге: машины заезжают, поворачивают на перекрёстках под углом, не стоят дольше 25 с и не бывают в воде', wbB.wb >= 6 && wbB.water === 0 && wbB.maxIdle < 25 && wbB.turns > 20, JSON.stringify(wbB));
+ok('маршруты с острова на Западный берег идут по мостам и не задевают воду', wbC.n >= 40 && wbC.wet === 0, JSON.stringify(wbC));
+ok('балюстрада набережной и парапет моста держат машину на берегу', wbD.s1 !== 'water' && wbD.s2 !== 'water' && !!wbD.hit && !!wbD.hit2, JSON.stringify(wbD));
 await ev(`delete d.input.poll; return 1`);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);

@@ -219,12 +219,13 @@ export class Traffic {
         if (!c.next) { const opts = T.out.filter(i => i !== e.id); c.next = opts.length ? edges[opts[R.int(0, opts.length - 1)]] : e; const nl = c.next.lanes === 2 ? (R() < 0.5 ? 0 : 1) : 0; c.nextLane = nl; }
         // куда уходит следующее ребро от узла и откуда въезжаем (у узла рёбра идут вдоль осей)
         const nx = dirAt(c.next, c.to), ni = dirAt(e, c.to), ix = -ni[0], iz = -ni[1];
-        const straight = nx[0] === ix && nx[1] === iz;
+        const straight = T.gen ? nx[0] * ix + nx[1] * iz > 0.985 : nx[0] === ix && nx[1] === iz; // у перекрёстков под любым углом — «почти прямо»
         // жёлтый: едем, только если пересечём стоп-линию до красного и при этом либо уже у самой линии, либо спокойно затормозить перед ней не выйдет
         const yGo = () => { const dS = sStop - c.s; return dS / Math.max(c.v, 0.1) < this.signals.redIn(T, e.kind) - 0.15 && (dS < 3 || c.v * c.v / 11 > dS); };
         // манёвр на этом перекрёстке: прямо, направо или налево (разворот в тупике считается левым поворотом)
         c.mv = straight ? 'S' : Math.sign(nx[0] * iz - nx[1] * ix) < 0 ? 'R' : 'L';
         // занять перекрёсток
+        if (!hot && T.gen && T.out.length < 3) c.hold = T; // излом улицы без перекрёстка: ехать без очереди
         if (!hot && !c.pass && c.hold !== T && c.s > sStop - (fwy ? Math.max(12, c.v * c.v / 7.2 + 6) : 12)) { // на шоссе — заранее: иначе машина тормозила бы перед каждым съездом
           // перекрёсток занимает только первый в очереди, иначе задний запрёт переднего
           let first = true; for (const o of this.cars) if (o !== c && o.e === e && o.to === c.to && o.st === 'edge' && o.lane === c.lane && o.s > c.s) { first = false; break; }
@@ -337,7 +338,8 @@ export class Traffic {
         }
       }
       // отпустить перекрёсток, когда уехали
-      if (c.rel && c.st === 'edge' && c.s > edgeBack(c.rel, c.e) + SW * 0.5 + 5) { if (c.rel.lock === c) c.rel.lock = null; if (c.hold === c.rel) c.hold = null; c.rel = null; }
+      // (у перекрёстков под углом — как только задний бампер покинул перекрёсток: перегоны там бывают короткими, и машина, ждущая следующий узел, не должна держать прошлый)
+      if (c.rel && c.st === 'edge' && c.s > (c.rel.gen ? edgeBack(c.rel, c.e) + c.len / 2 + 0.6 : edgeBack(c.rel, c.e) + SW * 0.5 + 5)) { if (c.rel.lock === c) c.rel.lock = null; if (c.hold === c.rel) c.hold = null; c.rel = null; }
       const ta = Math.atan2(c.fx, c.fz) - (c.latV ? Math.atan2(c.latV, Math.max(c.v, 0.8)) : 0); let d = ta - c.a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; c.a += d * Math.min(1, dt * 9);
       // колёса: катятся по своему радиусу, передние повёрнуты на угол, который даёт такой поворот машины на такой скорости
       if (c.spinU && dt > 0) {

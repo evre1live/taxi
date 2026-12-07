@@ -1,5 +1,5 @@
 // Заказы: предложение → подача → посадка → поездка → высадка → оплата.
-import { rides as pois, routeTo, poiDistance, poiTrip, parTime, CURB } from './map.js';
+import { rides as pois, routeTo, poiDistance, poiTrip, parTime, CURB, stopAlong } from './map.js';
 import { CARS } from './vehicles.js';
 import { S, save } from './save.js';
 import { rng } from './geom.js';
@@ -62,7 +62,7 @@ export class Orders {
     if (this.state !== 'offer') return;
     const o = this.order = { kind: 'normal', ...this.offer, time: 0, crashes: 0, scares: 0, jolts: 0, cargo: 5, said: {}, joltCd: 0 }; this.offer = null; this.lastFrom = o.from; this.sayCd = 0;
     // пассажиры ждут у бордюра
-    const st = o.from.stop, ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1;
+    const st = o.from.stop, [ax, az] = stopAlong(st);
     this.pax = [];
     for (let i = 0; i < o.n; i++) {
       const k = i - (o.n - 1) / 2;
@@ -78,7 +78,7 @@ export class Orders {
   decline() { if (this.state !== 'offer') return; this.offer = null; this.next = this.R.range(2.5, 5); this.set('free'); }
   inZone(poi) {
     const st = poi.stop, c = this.car, dx = c.x - st.x, dz = c.z - st.z;
-    const along = st.kind === 'h' ? dx : dz, lat = st.kind === 'h' ? dz : dx;
+    const [ux, uz] = stopAlong(st), along = dx * ux + dz * uz, lat = -dx * uz + dz * ux;
     return Math.abs(along) < 3.9 && Math.abs(lat) < 2.1;
   }
   side(pt) { const c = this.car, lx = Math.cos(c.a), lz = -Math.sin(c.a); return ((pt.x - c.x) * lx + (pt.z - c.z) * lz) >= 0 ? 1 : -1; }
@@ -116,7 +116,8 @@ export class Orders {
       const dp = c.doorPoint(sd, {}), k = i - (o.n - 1) / 2;
       p.jobs = [{ t: 'wait', d: 0.45 + i * 0.5 }, { t: 'do', f: q => { q.x = dp.x; q.z = dp.z; q.vis = true; q.inCar = false; q.dirty = true; q.a = Math.atan2(st.nx, st.nz); if (i === 0) this.pay(); } }];
       if (i === 0 && o.lug) p.jobs.push({ t: 'do', f: () => { c.lidTarget = 1; this.h.sfx('trunk_open'); } }, { t: 'walk', x: c.trunkPoint({}).x, z: c.trunkPoint({}).z }, { t: 'wait', d: 0.3 }, { t: 'do', f: q => { q.look.bag = 'suitcase'; q.dirty = true; } }, { t: 'do', f: () => { c.lidTarget = 0; this.h.sfx('trunk_close'); } });
-      p.jobs.push({ t: 'walk', x: o.to.wait.x + (st.kind === 'h' ? k * 0.7 : 0), z: o.to.wait.z + (st.kind === 'h' ? 0 : k * 0.7), sp: 1.7 }, { t: 'walk', x: o.to.door.x, z: o.to.door.z, sp: 1.6 }, { t: 'do', f: q => { q.gone = true; } });
+      const [ux, uz] = stopAlong(st);
+      p.jobs.push({ t: 'walk', x: o.to.wait.x + ux * k * 0.7, z: o.to.wait.z + uz * k * 0.7, sp: 1.7 }, { t: 'walk', x: o.to.door.x, z: o.to.door.z, sp: 1.6 }, { t: 'do', f: q => { q.gone = true; } });
     });
     this.set('alight');
   }

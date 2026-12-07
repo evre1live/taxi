@@ -21,6 +21,7 @@ export const DISTRICTS = [
   { id: 'harbor', name: 'Гавань', lvl: 2, pois: ['pier', 'marina', 'hotel', 'villa'] },
   { id: 'east', name: 'Восточный остров', lvl: 3, pois: ['rio', 'casino', 'club', 'beach', 'light'] },
   { id: 'south', name: 'Новый город', lvl: 4, pois: ['square', 'lake', 'bazaar', 'stadium'] },
+  { id: 'west', name: 'Западный берег', lvl: 5, pois: ['garden', 'gallery', 'college', 'cinema', 'mall'] },
 ];
 const POI_LVL = {}; for (const d of DISTRICTS) for (const p of d.pois) POI_LVL[p] = d.lvl;
 export const poiOpen = (id, lvl) => (POI_LVL[id] || 1) <= lvl;

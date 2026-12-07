@@ -1,5 +1,6 @@
 // Пешеходы: гуляют вокруг кварталов и по набережным, переходят по «зебрам», отскакивают от машины.
-import { blocks, CURB, ISLANDS, BRIDGES, VBRIDGES, CANAL, ANHOR, PW, VX, HZ, RT, VT, HT, BW, nodes, HWY } from './map.js';
+import { blocks, CURB, ISLANDS, BRIDGES, VBRIDGES, CANAL, ANHOR, PW, VX, HZ, RT, VT, HT, BW, nodes, HWY, WB, WBRIDGES, SW } from './map.js';
+import { offsetLine, cumOf } from './west.js';
 import { rng } from './geom.js';
 import { randomLook } from './people.js';
 
@@ -43,6 +44,7 @@ export class Peds {
     // набережные
     // набережная: прямая линия; там, где её пересекает съезд на шоссе, линия рвётся (люди не гуляют по проезжей части)
     const cuts = HWY.ramps.map(e => ({ a: e.pts[0], b: e.pts[e.pts.length - 1], w: e.hw + 2.2 }));
+    for (const B of WBRIDGES) cuts.push({ a: [B.x0, B.z], b: [B.x1 + 4, B.z], w: B.hw + 2.2 }); // мосты на Западный берег режут набережную острова
     const line1 = (x0, z0, x1, z1) => { if (Math.hypot(x1 - x0, z1 - z0) < 4) return; const p = { closed: false, pts: [[x0, z0], [x1, z1]], len: Math.hypot(x1 - x0, z1 - z0), links: [] }; P.push(p); return p; };
     const line = (x0, z0, x1, z1) => {
       const hz = Math.abs(z1 - z0) < 1e-6;
@@ -61,9 +63,21 @@ export class Peds {
     }
     for (const B of BRIDGES) for (const s of [-1, 1]) line(CANAL.x0 - 4, B.z + s * (B.hw + BW * 0.5), CANAL.x1 + 4, B.z + s * (B.hw + BW * 0.5));
     for (const B of VBRIDGES) for (const s of [-1, 1]) line(B.x + s * (B.hw + BW * 0.5), ANHOR.z0 - 4, B.x + s * (B.hw + BW * 0.5), ANHOR.z1 + 4); // мосты через Анхор
+    // Западный берег: по тротуару вокруг каждого квартала (по середине тротуара), по набережной и по мостам
+    for (const B of WBRIDGES) for (const s of [-1, 1]) line1(B.x0 - 4, B.z + s * (B.hw + BW * 0.5), B.xs + 4, B.z + s * (B.hw + BW * 0.5));
+    const poly = (pts, closed) => { const C = cumOf(closed ? pts.concat([pts[0]]) : pts), p = { closed, pts, cum: C, len: C[C.length - 1], links: [], few: true }; if (p.len > 8) P.push(p); return p; };
+    for (const b of WB.blocks) if (b.curb) poly(b.lot ? offsetLine(b.curb, SW * 0.5, true) : b.curb.map(q => q.slice()), true);
+    { // набережная вдоль кольца — посередине между бордюром и краем суши; мосты рвут её на куски
+      const mid = WB.ringCurb.map((q, i) => [(q[0] + WB.land[i][0]) / 2, (q[1] + WB.land[i][1]) / 2]);
+      const cut = q => WBRIDGES.some(B => Math.abs(q[1] - B.z) < B.hw + 2.2 && q[0] > B.x0 - 30);
+      let start = mid.findIndex(cut); if (start < 0) start = 0;
+      let run = [];
+      for (let k = 1; k <= mid.length; k++) { const q = mid[(start + k) % mid.length]; if (cut(q)) { if (run.length > 3) poly(run, false); run = []; } else run.push(q); }
+      if (run.length > 3) poly(run, false);
+    }
     // расселить
     for (const p of P) {
-      const n = p.closed ? 3 + (R() < 0.5 ? 1 : 0) : Math.max(1, Math.round(p.len / 75));
+      const n = p.few ? Math.max(1, Math.round(p.len / (p.closed ? 120 : 90))) : p.closed ? 3 + (R() < 0.5 ? 1 : 0) : Math.max(1, Math.round(p.len / 75));
       for (let k = 0; k < n; k++) this.spawn(p, R() * p.len);
     }
   }
@@ -75,6 +89,13 @@ export class Peds {
     this.walkers.push({ p: pr, path, s, dir: R() < 0.5 ? 1 : -1, sp: R.range(1.0, 1.55), lat: R.range(-0.55, 0.55), st: 'walk', t: 0, ox: 0, oz: 0, cool: R() * 6, link: null, k: 0 });
   }
   at(path, s, out) {
+    if (path.cum) { // ломаная (Западный берег): замкнутая или открытая
+      const C = path.cum, L = path.len, P = path.pts, n = P.length; s = path.closed ? ((s % L) + L) % L : Math.max(0, Math.min(L, s));
+      let lo = 0, hi = C.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (C[m] <= s) lo = m; else hi = m - 1; }
+      const a = P[lo % n], b = P[(lo + 1) % n], l = C[lo + 1] - C[lo] || 1, k = (s - C[lo]) / l;
+      out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.dx = (b[0] - a[0]) / l; out.dz = (b[1] - a[1]) / l;
+      return out;
+    }
     if (path.closed) {
       const w = path.w, d = path.d, L = path.len; s = ((s % L) + L) % L;
       const [X0, Z0] = path.pts[0];

@@ -231,7 +231,7 @@ export class RouteFx {
   }
   setZone(poi) {
     if (!poi) { this.zone.visible = false; return; }
-    const st = poi.stop; this.zone.visible = true; this.zone.position.set(st.x, 0.03, st.z); this.zone.rotation.y = st.kind === 'h' ? 0 : Math.PI / 2;
+    const st = poi.stop; this.zone.visible = true; this.zone.position.set(st.x, 0.03, st.z); this.zone.rotation.y = st.kind === 'g' ? Math.atan2(-st.tdz, st.tdx) : st.kind === 'h' ? 0 : Math.PI / 2;
   }
   // цвет стрелок: мятный — к пассажиру и к адресу, янтарный — к заправке или зарядке
   setTint(hex) { this.uni.uCol.value.setHex(hex); this.uni.uHi.value.setHex(hex).lerp(new THREE.Color(1, 1, 1), 0.6); }

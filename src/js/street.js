@@ -33,7 +33,7 @@ function nearStop(x, z, r) { for (const p of pois) if (Math.hypot(p.stop.x - x, 
 export function buildStreets(world) {
   const R = rng(4242);
   for (const e of edges) {
-    if (e.bridge || e.hwy) continue; // на мостах и шоссе — свои фонари и ограждения
+    if (e.bridge || e.hwy || e.gen) continue; // на мостах и шоссе — свои фонари и ограждения, улицы Западного берега обставляет westside.js
     const a = nodes[e.a], bn = nodes[e.b], dx = e.dx, dz = e.dz;
     const P = (s, l) => [a.x + dx * s - dz * l, a.z + dz * s + dx * l];
     const oa = armOffsets(a, e), ob = armOffsets(bn, e);

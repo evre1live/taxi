@@ -1,4 +1,5 @@
 // Карта Пальма-Бэй: три острова, сетка дорог, кварталы, точки посадки и высадки, граф дорог.
+import { westPlan, inPoly, offsetLine, armDir } from './west.js';
 export const SW = 4.6;      // тротуар
 export const PW = 6.0;      // набережная
 export const BW = 3.4;      // тротуар на мосту
@@ -36,7 +37,7 @@ export const BRIDGES = [
 export const ANHOR = { x0: SOUTH.x0, x1: SOUTH.x1, z0: MAIN.z1, z1: SOUTH.z0 };
 export const VBRIDGES = [1, 2, 3].map(i => ({ i, x: VX[i], hw: vhw(i), half: vhw(i) + BW, kind: i === 2 ? 'arch' : 'stone' }));
 export const BEACH = { x0: EAST.x1, x1: EAST.x1 + 26, z0: Z0 + 6, z1: Z1 - 6 };
-export const BOUNDS = { x0: -260, x1: 470, z0: -230, z1: 440 };
+export const BOUNDS = { x0: -540, x1: 470, z0: -250, z1: 440 }; // с Западным берегом (этап 10.3)
 
 const sameIsland = (a, b) => (a <= 4) === (b <= 4);
 
@@ -58,6 +59,7 @@ function addEdge(a, b, type, kind, o = {}) {
   if (!e.pts) e.pts = [[a.x, a.z], [b.x, b.z]];
   const axis = (p, q) => { const ux = q[0] - p[0], uz = q[1] - p[1]; return Math.abs(ux) >= Math.abs(uz) ? [Math.sign(ux), 0] : [0, Math.sign(uz)]; };
   e.da = axis(e.pts[0], e.pts[1]); e.db = axis(e.pts[e.pts.length - 1], e.pts[e.pts.length - 2]);
+  if (e.gen) { e.da = armDir(e.pts, true); e.db = armDir(e.pts, false); e.dx = e.da[0]; e.dz = e.da[1]; } // улицы Западного берега идут под любыми углами
   e.cum = [0]; for (let i = 1; i < e.pts.length; i++) e.cum.push(e.cum[i - 1] + Math.hypot(e.pts[i][0] - e.pts[i - 1][0], e.pts[i][1] - e.pts[i - 1][1]));
   e.len = e.cum[e.cum.length - 1]; e.cost = e.len * (type === 'fwy' ? 0.72 : 1);
   if (e.pts.length > 2) { e.dx = e.da[0]; e.dz = e.da[1]; }
@@ -116,16 +118,51 @@ export const HWY = { nodes: [], edges: [], ramps: [] };
   ramp(nodeAt(4, 6), E1, 'съезд к Новому городу');
   ramp(nodeAt(0, 6), W2, 'съезд у базара');
 }
+// ---------- Западный берег (этап 10.3) ----------
+// Материк за рекой: план строит west.js (бульвар вдоль реки и окружная кольцом, сетки под разными углами, кривые улочки,
+// кварталы любой формы). Его узлы — перекрёстки под любыми углами (gen): у каждого плеча свой размер перекрёстка (back)
+// и своё место «зебры» (cross). Три моста продолжают ул. Лимонную, бульвар Заката и проспект Навои.
+export const WB = westPlan(RT, [nodeAt(0, 1).id, nodeAt(0, 2).id, nodeAt(0, 5).id], { SW });
+export const WBRIDGES = [];
+export const WBX = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }; // рамка суши Западного берега
+{
+  const map = WB.nodes.map(n => {
+    if (n.anchor !== undefined) return nodes[n.anchor];
+    const g = { id: nodes.length, i: -2, j: -2, x: n.x, z: n.z, out: [], gen: true, r: n.r, bx: n.r, bz: n.r, back: {}, cross: {} };
+    nodes.push(g); return g;
+  });
+  for (const w of WB.edges) {
+    const a = map[w.a], b = map[w.b], o = { pts: w.pts.map(p => p.slice()), wb: true, name: w.name, ring: w.ring };
+    if (w.bridge) { o.bridge = true; o.hj = (a.gen ? b : a).j; } else o.gen = true;
+    w.gid = addEdge(a, b, w.type, w.bridge ? 'h' : 'g', o).id;
+  }
+  WB.nodes.forEach((n, k) => { const g = map[k]; if (!g.gen) return; for (const A of n.arms) { const gid = WB.edges[A.e].gid; g.back[gid] = A.box; g.cross[gid] = A.cross; } });
+  for (const p of WB.land) { WBX.x0 = Math.min(WBX.x0, p[0]); WBX.x1 = Math.max(WBX.x1, p[0]); WBX.z0 = Math.min(WBX.z0, p[1]); WBX.z1 = Math.max(WBX.z1, p[1]); }
+  // внешний бордюр кольца: за ним до воды — набережная
+  WB.ringCurb = offsetLine(WB.ring, WB.ccw ? -RT.ave.hw : RT.ave.hw, true);
+  for (const w of WB.edges) if (w.bridge) {
+    const e = edges[w.gid], z = w.pts[0][1];
+    // где мост выходит на сушу Западного берега: самая восточная точка края суши на этой линии
+    const L = WB.land, xe = (zz) => { let x = -Infinity; for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; if ((a[1] - zz) * (b[1] - zz) <= 0 && a[1] !== b[1]) x = Math.max(x, a[0] + (b[0] - a[0]) * (zz - a[1]) / (b[1] - a[1])); } return x; };
+    const x0 = Math.min(xe(z - e.hw - BW), xe(z), xe(z + e.hw + BW)); // край суши идёт наискось: мост начинается от самой западной его точки
+    WBRIDGES.push({ z, hw: e.hw, half: e.hw + BW, x0, x1: VX[0] - RT.st.hw, xs: VX[0] - RT.st.hw - PW, edge: e.id, j: e.hj, kind: 'stone' });
+  }
+  for (const b of WB.blocks) { const P = b.curb || b.poly; b.bb = [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]; }
+}
 // полуразмер перекрёстка вдоль направления движения
 export function boxHalf(node, dx, dz) { return dx !== 0 ? node.bx : node.bz; }
 // направление ребра от узла n внутрь ребра (у узла ребро всегда идёт вдоль оси)
 export function dirAt(e, n) { return n === e.a ? e.da : e.db; }
 // от центра узла до начала полос ребра e
-export function edgeBack(node, e) { const d = dirAt(e, node.id); return boxHalf(node, d[0], d[1]); }
+export function edgeBack(node, e) { if (node.gen) return node.back[e.id]; const d = dirAt(e, node.id); return boxHalf(node, d[0], d[1]); }
 // расстояние от центра узла до стоп-линии и до середины перехода вдоль плеча
 export function armOffsets(node, e) {
   const along = edgeBack(node, e);
   if (node.sea) return { box: along, cross: along + 1.5, stop: along + 2.5 }; // узел шоссе над водой: ни тротуаров, ни переходов
+  if (node.gen) { // перекрёсток под любым углом; на коротком перегоне «зебр» нет, и стоп-линия — сразу за краем перекрёстка
+    const o = nodes[e.a === node.id ? e.b : e.a], oc = o.gen ? o.cross[e.id] : armOffsets(o, e).cross, room = e.len - node.cross[e.id] - oc >= 6;
+    return { box: along, cross: node.cross[e.id], stop: room ? node.cross[e.id] + 2.1 : along + 2.0, room };
+  }
   // на набережной/мосту тротуар поперечной дороги может быть шире — берём обычный
   return { box: along, cross: along + SW + 2.0, stop: along + SW + 4.1 };
 }
@@ -174,12 +211,25 @@ export const blockById = id => blocks.find(b => b.id === id);
 
 // ---------- классификация точки ----------
 export function onBridge(x, z) {
+  if (x < VX[0] - RT.st.hw && x > WBX.x0) { for (const b of WBRIDGES) if (Math.abs(z - b.z) < b.half && x > b.x0 && x < b.x1) return b; return null; }
   if (x > CANAL.x0 && x < CANAL.x1 && z > Z0 && z < Z1) { for (const b of BRIDGES) if (Math.abs(z - b.z) < b.half) return b; return null; }
   if (z > ANHOR.z0 && z < ANHOR.z1 && x > ANHOR.x0 && x < ANHOR.x1) for (const b of VBRIDGES) if (Math.abs(x - b.x) < b.half) return b;
   return null;
 }
 export function islandAt(x, z) { for (const I of ISLANDS) if (x >= I.x0 && x <= I.x1 && z >= I.z0 && z <= I.z1) return I; return null; }
-export function isLand(x, z) { return !!islandAt(x, z) || !!onBridge(x, z); }
+export function isLand(x, z) { return !!islandAt(x, z) || !!onBridge(x, z) || westLand(x, z); }
+// суша Западного берега (без мостов)
+export function westLand(x, z) { return x > WBX.x0 && x < WBX.x1 && z > WBX.z0 && z < WBX.z1 && inPoly(WB.land, x, z); }
+// поверхность на Западном береге: квартал, тротуар (у кварталов — до бордюра, у кольца — набережная) или дорога
+function westSurface(x, z) {
+  for (const b of WB.blocks) {
+    if (!b.curb || x < b.bb[0] || x > b.bb[2] || z < b.bb[1] || z > b.bb[3]) continue;
+    if (inPoly(b.curb, x, z)) return b.lot && inPoly(b.lot, x, z) ? 'block' : 'walk';
+  }
+  if (inPoly(WB.ringCurb, x, z)) return 'road';
+  for (const B of WBRIDGES) if (Math.abs(z - B.z) < B.hw && x > B.x0 - 30) return 'road'; // мост поперёк набережной (у восточного края суши)
+  return 'walk';
+}
 function hSpanHas(j, x, pad) {
   if (j === 1 || j === 2) return x > VX[0] - pad && x < VX[7] + pad;
   for (const I of ISLANDS) if (j >= I.j0 && j <= I.j1 && x > VX[I.i0] - pad && x < VX[I.i1] + pad) return true;
@@ -187,7 +237,13 @@ function hSpanHas(j, x, pad) {
 }
 // 'road' | 'walk' | 'block' | 'water'
 export function surface(x, z) {
+  if (x < VX[0] - RT.st.hw - PW) { // к западу от острова: река, мосты, Западный берег
+    const b = onBridge(x, z); if (b) return Math.abs(z - b.z) < b.hw ? 'road' : 'walk';
+    if (westLand(x, z)) return westSurface(x, z);
+    return onHwy(x, z) ? 'road' : 'water';
+  }
   if (!isLand(x, z)) return onHwy(x, z) ? 'road' : 'water';
+  for (const B of WBRIDGES) if (Math.abs(z - B.z) < B.hw && x < VX[0]) return 'road'; // мост поперёк набережной острова
   if (onHwy(x, z)) return 'road'; // съезд поперёк набережной
   for (const I of ISLANDS) if (z > HZ[I.j0] - hhw(I.j0) && z < HZ[I.j1] + hhw(I.j1)) for (let i = I.i0; i <= I.i1; i++) if (Math.abs(x - VX[i]) < vhw(i)) return 'road';
   for (const B of VBRIDGES) if (Math.abs(x - B.x) < B.hw && z > HZ[3] && z < HZ[4]) return 'road'; // мост и съезды поперёк набережных
@@ -225,6 +281,7 @@ export function groundCells() {
   for (let j = 0; j < HZ.length; j++) { const h = hhw(j); [HZ[j] - h - hNorth(j), HZ[j] - h, HZ[j] + h, HZ[j] + h + hSouth(j)].forEach(v => zs.add(+v.toFixed(3))); }
   for (const b of BRIDGES) { zs.add(+(b.z - b.half).toFixed(3)); zs.add(+(b.z + b.half).toFixed(3)); }
   for (const b of VBRIDGES) { xs.add(+(b.x - b.half).toFixed(3)); xs.add(+(b.x + b.half).toFixed(3)); }
+  for (const b of WBRIDGES) { zs.add(+(b.z - b.half).toFixed(3)); zs.add(+(b.z + b.half).toFixed(3)); }
   for (const I of ISLANDS) { xs.add(+I.x0.toFixed(3)); xs.add(+I.x1.toFixed(3)); zs.add(+I.z0.toFixed(3)); zs.add(+I.z1.toFixed(3)); }
   const X = [...xs].sort((a, b) => a - b), Z = [...zs].sort((a, b) => a - b);
   const cells = [];
@@ -248,11 +305,17 @@ function gadd(o, x0, z0, x1, z1) {
     const k = gkey(ix + 2048, iz + 2048); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(o);
   }
 }
+// XF.m — поворот и сдвиг, под которыми сейчас строится дом (Западный берег): прямоугольник препятствия
+// становится четырьмя отрезками в мировых координатах, круг — переносится
+export const XF = { m: null };
+const xfP = (x, z) => { const e = XF.m.elements; return [e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14]]; };
 export function addRect(x0, z0, x1, z1, tag) {
+  if (XF.m) { const P = [xfP(x0, z0), xfP(x1, z0), xfP(x1, z1), xfP(x0, z1)]; let o = null; for (let i = 0; i < 4; i++) o = addSeg(P[i][0], P[i][1], P[(i + 1) % 4][0], P[(i + 1) % 4][1], 0.08, tag); return o; }
   const o = { t: 0, x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), tag };
   colliders.rects.push(o); gadd(o, o.x0, o.z0, o.x1, o.z1); return o;
 }
 export function addCircle(x, z, r, tag) {
+  if (XF.m) [x, z] = xfP(x, z);
   const o = { t: 1, x, z, r, tag };
   colliders.circles.push(o); gadd(o, x - r, z - r, x + r, z + r); return o;
 }
@@ -285,6 +348,13 @@ function stopV(i, z, side) {
   const hw = vhw(i);
   return { x: VX[i] + s * (hw - 1.45), z, ang: side === 'W' ? 0 : Math.PI, nx: s, nz: 0, kind: 'v', i, curb: VX[i] + s * hw };
 }
+// остановка у бордюра ребра Западного берега: s метров от узла a, side: 1 — справа по ходу a→b, −1 — слева
+export function stopG(ei, s, side) {
+  const e = edges[ei], p = edgePoint(e, e.a, s, {}), nx = -p.dz * side, nz = p.dx * side; // нормаль к бордюру
+  return { x: p.x + nx * (e.hw - 1.45), z: p.z + nz * (e.hw - 1.45), ang: Math.atan2(p.dx * side, p.dz * side), nx, nz, kind: 'g', edge: ei, t: s / e.len, tdx: p.dx, tdz: p.dz, curb: e.hw };
+}
+// направление вдоль бордюра у остановки: [x, z]
+export const stopAlong = st => st.kind === 'g' ? [st.tdx, st.tdz] : st.kind === 'h' ? [1, 0] : [0, 1];
 export function addPoi(id, name, stop, o = {}) {
   const p = { id, name, short: o.short || name, stop, door: o.door || { x: stop.x + stop.nx * 4.6, z: stop.z + stop.nz * 4.6 }, wait: { x: stop.x + stop.nx * 2.9, z: stop.z + stop.nz * 2.9 }, func: o.func || null, weight: o.weight || 1, svc: !!o.svc, model: o.model || null }; // svc — служебное место (заправка): пассажиры туда не ездят
   // ребро дороги, на котором стоит остановка
@@ -293,6 +363,7 @@ export function addPoi(id, name, stop, o = {}) {
     if (stop.kind === 'h' && e.kind === 'h' && e.hj === stop.j && stop.x > Math.min(a.x, b.x) && stop.x <= Math.max(a.x, b.x)) { p.edge = e.id; p.t = (stop.x - a.x) / (b.x - a.x); }
     if (stop.kind === 'v' && e.kind === 'v' && e.vi === stop.i && stop.z > Math.min(a.z, b.z) && stop.z <= Math.max(a.z, b.z)) { p.edge = e.id; p.t = (stop.z - a.z) / (b.z - a.z); }
   }
+  if (stop.kind === 'g') { p.edge = stop.edge; p.t = stop.t; p.tdx = stop.tdx; p.tdz = stop.tdz; }
   pois.push(p); return p;
 }
 export const poiById = id => pois.find(p => p.id === id);
@@ -337,6 +408,21 @@ addPoi('detail3', 'Детейлинг «Юнусабад»', stopH(6, -36.6, 'N'
 addPoi('dealer3', 'Автосалон «Сити»', stopH(6, 130, 'N'), { func: 'shop', short: 'Автосалон', svc: true, model: 'dealer2' });
 // что делают в месте для машины — в подсказке у входа и на экранах
 export const PLACE_DO = { shop: 'продажа машин', service: 'улучшения', detail: 'ремонт и покраска' };
+// ---------- адреса Западного берега (этап 10.3) ----------
+// остановка у бордюра ближайшей улицы берега к месту (x, z) — с той стороны, где место; подальше от перекрёстков
+function stopNear(x, z) {
+  let best = null;
+  for (const e of edges) { if (!e.gen) continue; const p = projectOnEdge(e, x, z); if (!best || p.d < best.d) best = { e, ...p }; }
+  const e = best.e, s = best.t * e.len, side = ((x - best.px) * -best.tz + (z - best.pz) * best.tx) > 0 ? 1 : -1;
+  return stopG(e.id, e.len < 56 ? e.len / 2 : Math.max(26, Math.min(e.len - 26, s)), side);
+}
+export const WPOI = [
+  ['garden', 'Ботанический сад', 'Ботсад', -380, 20],
+  ['gallery', 'Галерея «Закат»', 'Галерея', -330, -120],
+  ['college', 'Колледж искусств', 'Колледж', -430, -150],
+  ['cinema', 'Кинотеатр «Ривьера»', 'Кинотеатр', -356, 160],
+  ['mall', 'ТЦ «Ракушка»', 'ТЦ «Ракушка»', -400, 322],
+].map(([id, name, short, x, z]) => addPoi(id, name, stopNear(x, z), { short }));
 export const rides = pois.filter(p => !p.svc); // адреса, между которыми ездят пассажиры
 
 // ---------- маршруты ----------
@@ -394,14 +480,18 @@ export const laneOff = e => e.med + e.lw * (e.lanes - 0.5);
 export function turnPath(n, e1, e2, off1, off2, out, seg = 6) {
   const node = nodes[n];
   const a1 = dirAt(e1, n), a2 = dirAt(e2, n), d1x = -a1[0], d1z = -a1[1], d2x = a2[0], d2z = a2[1]; // въезд в узел и выезд из него — вдоль осей
-  const h1 = boxHalf(node, d1x, d1z) + SW * 0.5, h2 = boxHalf(node, d2x, d2z) + SW * 0.5;
+  const h1 = edgeBack(node, e1) + SW * 0.5, h2 = edgeBack(node, e2) + SW * 0.5;
   const A = [node.x - d1x * h1 - d1z * off1, node.z - d1z * h1 + d1x * off1];
   const B = [node.x + d2x * h2 - d2z * off2, node.z + d2z * h2 + d2x * off2];
-  const straight = d1x === d2x && d1z === d2z;
-  if (straight) { out.push(A, B); return; }
+  const dot = d1x * d2x + d1z * d2z;
+  if (node.gen ? dot > 0.985 : (d1x === d2x && d1z === d2z)) { out.push(A, B); return; }
   let C;
-  if (d1x === -d2x && d1z === -d2z) C = [node.x + d1x * 2, node.z + d1z * 2];
-  else C = [node.x - d1z * off1 - d2z * off2, node.z + d1x * off1 + d2x * off2];
+  if (node.gen ? dot < -0.985 : (d1x === -d2x && d1z === -d2z)) C = [node.x + d1x * 2, node.z + d1z * 2];
+  else if (!node.gen) C = [node.x - d1z * off1 - d2z * off2, node.z + d1x * off1 + d2x * off2];
+  else { // перекрёсток под любым углом: вершина дуги — где сходятся линии въезда и выезда
+    const den = d1x * d2z - d1z * d2x, t = den ? ((B[0] - A[0]) * d2z - (B[1] - A[1]) * d2x) / den : -1;
+    C = t > 0 && t < h1 + h2 + 8 ? [A[0] + d1x * t, A[1] + d1z * t] : [(A[0] + B[0]) / 2 * 0.6 + node.x * 0.4, (A[1] + B[1]) / 2 * 0.6 + node.z * 0.4];
+  }
   for (let i = 0; i <= seg; i++) { const t = i / seg, u = 1 - t; out.push([u * u * A[0] + 2 * u * t * C[0] + t * t * B[0], u * u * A[1] + 2 * u * t * C[1] + t * t * B[1]]); }
 }
 // Маршрут от машины до остановки. Возвращает { pts:[[x,z]...], len }
@@ -410,7 +500,7 @@ export function turnPath(n, e1, e2, off1, off2, out, seg = 6) {
 const PEN = 26;
 const sid = (e, to) => e.id * 2 + (to === e.b ? 0 : 1);
 const dirTo = (e, to) => { const d = dirAt(e, to); return [-d[0], -d[1]]; }; // направление движения, когда въезжаем по ребру e в узел to
-export function nodeBoxAt(x, z, m = SW * 0.5) { for (const n of nodes) if (Math.abs(x - n.x) < n.bx + m && Math.abs(z - n.z) < n.bz + m) return n; return null; }
+export function nodeBoxAt(x, z, m = SW * 0.5) { for (const n of nodes) if (n.gen ? Math.hypot(x - n.x, z - n.z) < n.r + m : Math.abs(x - n.x) < n.bx + m && Math.abs(z - n.z) < n.bz + m) return n; return null; }
 export function routeTo(x, z, hx, hz, poi) {
   const te = edges[poi.edge], E2 = edges.length * 2;
   // откуда начинаем: внутри перекрёстка — любое из его плеч, иначе — ближайшее ребро в обе стороны
@@ -427,7 +517,8 @@ export function routeTo(x, z, hx, hz, poi) {
   init.forEach((s, k) => relax(s.cost, s.e, s.to, -(k + 2)));
   for (;;) { let u = -1, bd = Infinity; for (let i = 0; i < E2; i++) if (!done[i] && dist[i] < bd) { bd = dist[i]; u = i; } if (u < 0) break; done[u] = 1; const e = edges[u >> 1]; relax(dist[u], e, (u & 1) ? e.a : e.b, u); }
   // остановка справа по ходу a→b?
-  const rightAB = (poi.stop.nx * -te.dz + poi.stop.nz * te.dx) > 0, sAB = poi.t * te.len;
+  const tdx = poi.tdx ?? te.dx, tdz = poi.tdz ?? te.dz; // направление ребра у остановки (на кривых улицах — своё)
+  const rightAB = (poi.stop.nx * -tdz + poi.stop.nz * tdx) > 0, sAB = poi.t * te.len;
   let best = Infinity, code = 0, endTo = te.b;
   for (const to of [te.b, te.a]) {
     const ab = to === te.b, sStop = ab ? sAB : te.len - sAB, side = ab === rightAB ? 0 : PEN, i = sid(te, to);
@@ -451,7 +542,7 @@ export function routeTo(x, z, hx, hz, poi) {
     // по изгибам ребра до узла
     curvePts(curE, other(curE, curTo), sCur, curE.len - edgeBack(n, curE) - SW * 0.5, laneOff(curE), pts);
     if (e2 === curE) { // разворот в узле
-      const d = dirTo(curE, curTo), off = laneOff(curE), h = boxHalf(n, d[0], d[1]) + SW * 0.5;
+      const d = dirTo(curE, curTo), off = laneOff(curE), h = edgeBack(n, curE) + SW * 0.5;
       pts.push([n.x - d[0] * h - d[1] * off, n.z - d[1] * h + d[0] * off], [n.x, n.z], [n.x - d[0] * h + d[1] * off, n.z - d[1] * h - d[0] * off]);
     } else turnPath(curTo, curE, e2, laneOff(curE), laneOff(e2), pts);
     sCur = edgeBack(n, e2) + SW * 0.5;

@@ -14,7 +14,7 @@ export const viewV = (x, y, z) => (x * CF.x + z * CF.z) * SP + y * CP;
 // точка кадра (u, v) → точка на земле
 export function groundAt(u, v, o = { x: 0, z: 0 }) { const f = v / SP; o.x = CR.x * u + CF.x * f; o.z = CR.z * u + CF.z * f; return o; }
 // город с водой по краям
-export const CITY = { x0: -260, x1: 465, z0: -215, z1: 400, y1: 34 }; // с Новым городом (этап 9.2) и Приморским шоссе (10.2)
+export const CITY = { x0: -505, x1: 465, z0: -235, z1: 405, y1: 34 }; // с Новым городом (9.2), Приморским шоссе (10.2) и Западным берегом (10.3)
 // масштаб карты на весь экран: zoom камеры движка (вид на 26,5 / zoom метров по вертикали)
 export const MAPZ = { min: 0.042, max: 0.62, open: 0.13 };
 export const WAY_COL = 0xa98bff; // своя точка и путь к ней — сиреневые
@@ -88,7 +88,7 @@ export class MapStyle {
 // ---------- снимок города для мини-карты ----------
 // Два снимка в оформлении карты — днём и ночью; мини-карта смешивает их по времени суток.
 export class CityBake {
-  constructor(engine, { pxm = 2.3, tile = 1024 } = {}) { // с Новым городом снимок выше: точек на метр меньше, чтобы холсты не выросли
+  constructor(engine, { pxm = 1.9, tile = 1024 } = {}) { // с Новым городом снимок выше: точек на метр меньше, чтобы холсты не выросли
     this.E = engine; this.pxm = pxm; this.T = tile; this.ready = false; this.queue = null; this.n = 0;
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
     for (const x of [CITY.x0, CITY.x1]) for (const z of [CITY.z0, CITY.z1]) for (const y of [0, CITY.y1]) {
