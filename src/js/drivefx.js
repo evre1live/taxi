@@ -15,12 +15,12 @@ class Puffs {
     this.p = A('position', 3); this.v = A('aV', 3); this.b = A('aB', 2); this.s = A('aS', 2); this.c = A('aC', 4);
     for (let i = 0; i < n; i++) this.b.setXY(i, -1e6, 1);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uT: { value: 0 }, uPx: { value: 30 }, uG: { value: add ? 9 : 0 }, uLit: { value: 1 } },
-      vertexShader: `attribute vec3 aV; attribute vec2 aB; attribute vec2 aS; attribute vec4 aC; uniform float uT; uniform float uPx; uniform float uG; uniform float uLit; varying vec4 vC;
+      uniforms: { uT: { value: 0 }, uPx: { value: 30 }, uG: { value: add ? 9 : 0 }, uLit: { value: 1 }, uPersp: { value: 0 } },
+      vertexShader: `attribute vec3 aV; attribute vec2 aB; attribute vec2 aS; attribute vec4 aC; uniform float uT; uniform float uPx; uniform float uG; uniform float uLit; uniform float uPersp; varying vec4 vC;
 void main(){ float age = uT - aB.x, k = clamp(age / aB.y, 0.0, 1.0), live = step(0.0, age) * step(age, aB.y);
   vec3 p = position + aV * age * (1.0 - 0.4 * k); p.y -= 0.5 * uG * age * age; p.y = max(p.y, 0.04);
   vC = vec4(aC.rgb * uLit, aC.a * live * (1.0 - k) * smoothstep(0.0, 0.1, k));
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); gl_PointSize = max(1.0, mix(aS.x, aS.y, sqrt(k)) * uPx) * live; }`,
+  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(1.0, mix(aS.x, aS.y, sqrt(k)) * uPx / (uPersp > 0.5 ? max(0.6, -mv.z) : 1.0)) * live; }`, // с перспективой — меньше вдали
       fragmentShader: `varying vec4 vC; void main(){ float a = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)); if (a * vC.a < 0.004) discard; gl_FragColor = vec4(vC.rgb, vC.a * a);
 #include <colorspace_fragment>
 }`,
@@ -34,7 +34,7 @@ void main(){ float age = uT - aB.x, k = clamp(age / aB.y, 0.0, 1.0), live = step
     this.p.setXYZ(i, x, y, z); this.v.setXYZ(i, vx, vy, vz); this.b.setXY(i, t, life); this.s.setXY(i, s0, s1); this.c.setXYZW(i, r, g, b, a);
     this.dirty = true;
   }
-  flush(t, px, lit) { this.mat.uniforms.uT.value = t; this.mat.uniforms.uPx.value = px; this.mat.uniforms.uLit.value = lit; if (this.dirty) { this.dirty = false; for (const a of [this.p, this.v, this.b, this.s, this.c]) a.needsUpdate = true; } }
+  flush(t, px, lit, persp = false) { this.mat.uniforms.uT.value = t; this.mat.uniforms.uPx.value = px; this.mat.uniforms.uLit.value = lit; this.mat.uniforms.uPersp.value = persp ? 1 : 0; if (this.dirty) { this.dirty = false; for (const a of [this.p, this.v, this.b, this.s, this.c]) a.needsUpdate = true; } }
 }
 
 export class DriveFx {
@@ -114,8 +114,9 @@ export class DriveFx {
     } else for (const s of this.last) if (s) s.on = false;
     this.markMat.uniforms.uT.value = t;
     if (this.dirtyM) { this.dirtyM = false; this.mp.needsUpdate = true; this.mm.needsUpdate = true; }
-    const cam = engine.camera, px = (engine.viewport ? engine.viewport.h : engine.height) * engine.pixelRatio / Math.max(1e-3, cam.top - cam.bottom);
-    this.smoke.flush(t, px, 1 - 0.4 * night); this.spark.flush(t, px, 1);
+    const cam = engine.camera, Hp = (engine.viewport ? engine.viewport.h : engine.height) * engine.pixelRatio, persp = !cam.isOrthographicCamera;
+    const px = persp ? Hp * cam.projectionMatrix.elements[5] / 2 : Hp / Math.max(1e-3, cam.top - cam.bottom); // точек на метр (с перспективой — на метр на расстоянии 1 м)
+    this.smoke.flush(t, px, 1 - 0.4 * night, persp); this.spark.flush(t, px, 1, persp);
   }
   clear() { for (let i = 0; i < NQ * 4; i++) this.mm.setXY(i, -1e6, 0); this.dirtyM = true; for (const s of this.last) if (s) s.on = false; }
 }

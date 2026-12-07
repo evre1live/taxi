@@ -1004,6 +1004,43 @@ ok('порт и аэропорт — модели Tripo: контейнеров�
 ok('контейнеры — копии одной сетки с рисованной фактурой (непрозрачной: ночью не светится) разных цветов, по участкам', fm.cont > 90 && fm.sum === fm.cont && fm.cells >= 6 && fm.share && fm.cols >= 6 && fm.opaque, JSON.stringify(fm));
 ok('вывески на пустых щитах моделей (контора, склад, зал аэропорта), красный огонь на вышке; все вывески города поместились в атлас', fm.signs && fm.beacon && fm.lost === 0, JSON.stringify(fm));
 ok('самолёт над полосой — та же модель, что у выходов; стекло зала и вышки вечером горит тёплым светом', fm.plane === 'ap-plane' && fm.warm, JSON.stringify(fm));
+// 7ш. Виды камеры (этап 11.1): классика, следом, сзади, сверху
+await ev(`d.S.set.cam = 'iso'; d.G.camSnap = true; d.car.place(4.8, 16, 0); d.G.cam.x = 4.8; d.G.cam.z = 16; if (d.G.state !== 'play') d.setState('play');`); await frames(page, 3);
+const cmSeq = await ev(`const seq = []; for (let i = 0; i < 4; i++) { d.H.cam(); seq.push(d.S.set.cam); } return seq.join()`);
+const cmM = {};
+for (const m of ['iso', 'follow', 'chase', 'top']) {
+  await ev(`d.S.set.cam = '${m}'; d.G.camSnap = true; d.car.place(4.8, 16, 0); d.G.cam.x = 4.8; d.G.cam.z = 16;`); await frames(page, 4);
+  cmM[m] = await ev(`const E = d.engine, c = E.camera, V = d.VIEW, car = d.car, fx = Math.sin(car.a), fz = Math.cos(car.a), ex = c.position.x - car.x, ez = c.position.z - car.z, T = d.THREE;
+    const g = d.signals.glow.geometry.attributes.position, nrm = new T.Vector3().crossVectors(new T.Vector3(g.getX(1) - g.getX(0), g.getY(1) - g.getY(0), g.getZ(1) - g.getZ(0)), new T.Vector3(g.getX(2) - g.getX(0), g.getY(2) - g.getY(0), g.getZ(2) - g.getZ(0))).normalize(), cf = new T.Vector3(); c.getWorldDirection(cf);
+    return { mode: E.mode, persp: !!c.isPerspectiveCamera, sky: E.sky.mesh.visible, fog: E.scene.fog.near < 1e5, bill: d.U.uBill.value, f: [+V.f.x.toFixed(2), +V.f.z.toFixed(2)], fwd: +(V.f.x * fx + V.f.z * fz).toFixed(2),
+      behind: +(ex * fx + ez * fz).toFixed(1), h: +c.position.y.toFixed(1), glow: +Math.abs(nrm.dot(cf)).toFixed(2), lod: !!d.world.lodOn, hid: d.world.lod.filter(L => !L.m.visible).length, wet: d.world.mats.wet.visible };`);
+}
+// стик в виде «сзади»: «вверх» — туда, куда смотрит машина
+await ev(`d.S.set.cam = 'chase'; d.G.camSnap = true; d.car.place(4.8, 16, 0);`); await frames(page, 4);
+const cmStick = await ev(`const I = d.input, m0 = I.mode; I.mode = 'stick'; I.stick.on = true; I.stick.x0 = 100; I.stick.y0 = 100; I.stick.x = 100; I.stick.y = 40; Object.getPrototypeOf(I).poll.call(I); const a = I.abs; I.stick.on = false; I.mode = m0; return a ? +(a.x * Math.sin(d.car.a) + a.z * Math.cos(d.car.a)).toFixed(2) : null`);
+// стена позади машины: камера «сзади» встаёт перед ней, а не в доме
+const cmWall = await ev(`const q = d.queryColliders(4.8, 16, 60, []).filter(o => o.tag === 'b' && o.t === 0 && o.x1 - o.x0 > 8).sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - 4.8, a.z1 - 16) - Math.hypot((b.x0 + b.x1) / 2 - 4.8, b.z1 - 16))[0];
+  if (!q) return null; const x = (q.x0 + q.x1) / 2; d.car.place(x, q.z1 + 2.6, 0); d.G.camSnap = true; window.__wall = q; return [q.x0, q.z0, q.x1, q.z1].map(v => +v.toFixed(1))`);
+await frames(page, 24);
+const cmW2 = await ev(`const q = window.__wall, c = d.engine.camera.position; return q ? { camD: +d.G.camD.toFixed(2), inside: c.x > q.x0 && c.x < q.x1 && c.z > q.z0 && c.z < q.z1, dz: +(c.z - q.z1).toFixed(1) } : null`);
+// цель позади камеры — указатель у края экрана; карта — всегда изометрия, после неё — снова вид «сзади»
+const cmBack = await ev(`const o = {}, c = d.engine.camera, b = new d.THREE.Vector3(); c.getWorldDirection(b); d.engine.project(c.position.x - b.x * 30, 1, c.position.z - b.z * 30, o); return { behind: !!o.behind, off: o.x < 0 || o.x > d.engine.width || o.y < 0 || o.y > d.engine.height }`);
+await ev(`d.openMap()`); await frames(page, 3);
+const cmMap = await ev(`return [d.engine.mode, d.engine.camera.isOrthographicCamera, d.G.state].join()`);
+await ev(`d.closeMap()`); await frames(page, 3);
+const cmMap2 = await ev(`return [d.engine.mode, d.engine.camera.isPerspectiveCamera, d.engine.persp.near].join()`);
+await ev(`d.S.set.cam = 'iso'; d.G.camSnap = true; d.car.place(4.8, 16, 0);`); await frames(page, 3);
+const cmIso = await ev(`return { mode: d.engine.mode, lod: !!d.world.lodOn, hid: d.world.lod.filter(L => !L.m.visible).length, cars: d.traffic.cars.every(c => !c.mesh || c.mesh.visible), wet: d.world.mats.wet.visible, bill: d.U.uBill.value }`);
+const CM = JSON.stringify({ cmSeq, cmM, cmStick, cmWall, cmW2, cmBack, cmMap, cmMap2, cmIso });
+ok('камера: кнопка переключает виды по кругу — следом, сзади, сверху, классика', cmSeq === 'follow,chase,top,iso', CM);
+ok('классика — прежняя изометрия; следом, сзади и сверху — камера с перспективой; небо и дымка — только сзади', !cmM.iso.persp && !cmM.iso.sky && !cmM.iso.fog && cmM.iso.bill === 0 && cmM.iso.f[0] === -0.54 && cmM.iso.f[1] === -0.84
+  && ['follow', 'chase', 'top'].every(m => cmM[m].persp && cmM[m].mode === m && cmM[m].bill === 1) && cmM.chase.sky && cmM.chase.fog && !cmM.follow.sky && !cmM.top.sky && !cmM.follow.fog, CM);
+ok('следом и сзади камера позади машины и смотрит туда же, сверху — север вверху; стик «вверх» в виде сзади — вперёд по машине', cmM.follow.fwd > 0.95 && cmM.follow.behind < -5 && cmM.follow.h > 20
+  && cmM.chase.fwd > 0.95 && cmM.chase.behind < -6 && cmM.chase.behind > -14 && cmM.chase.h > 2 && cmM.chase.h < 4 && cmM.top.f[0] === 0 && cmM.top.f[1] === -1 && cmM.top.h > 30 && cmStick > 0.9, CM);
+ok('ореолы светофоров — лицом к камере в любом виде; дальние мелочи в виде сзади прячутся, в классике всё на месте', cmM.chase.glow > 0.95 && cmM.follow.glow > 0.95 && cmM.chase.lod && cmM.chase.hid > 50 && !cmM.chase.wet
+  && cmIso.mode === 'iso' && !cmIso.lod && cmIso.hid === 0 && cmIso.cars && cmIso.wet && cmIso.bill === 0, CM);
+ok('камера сзади не заходит в дом за машиной; цель позади камеры — указатель у края; карта — в изометрии, после неё — снова вид сзади', cmWall && cmW2 && cmW2.camD < 0.8 && !cmW2.inside
+  && cmBack.behind && cmBack.off && cmMap === 'iso,true,map' && cmMap2 === 'chase,true,0.8', CM);
 await ev(`delete d.input.poll; return 1`);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);

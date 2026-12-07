@@ -16,11 +16,8 @@ export function halo(tb, x, y, z, size, col) {
   glowQuad(tb, x, y, z, size, col);
 }
 // только ореол, без отражения в асфальте (у моделей зданий отражения берутся из их огней)
-export function glowQuad(tb, x, y, z, size, col) {
-  const s = size / 2, r = BR, u = BU;
-  tb.quad([x - r[0] * s - u[0] * s, y - u[1] * s, z - r[2] * s - u[2] * s], [x + r[0] * s - u[0] * s, y - u[1] * s, z + r[2] * s - u[2] * s],
-    [x + r[0] * s + u[0] * s, y + u[1] * s, z + r[2] * s + u[2] * s], [x - r[0] * s + u[0] * s, y + u[1] * s, z - r[2] * s + u[2] * s], [0, 0], [1, 0], [1, 1], [0, 1], col);
-}
+// (в классическом виде квадрат повёрнут к камере заранее; в других видах его разворачивает шейдер слоя — TBatch.glow)
+export function glowQuad(tb, x, y, z, size, col) { tb.glow(x, y, z, size / 2, BR, BU, col); }
 // пятно света на земле: записывается в список, ночью оно освещает землю и стены рядом (карта света, lightmap.js)
 export const POOLS = [];
 export function pool(tb, x, z, size, col, y = CURB + 0.03) { void tb; POOLS.push({ x, z, y, size, col }); }

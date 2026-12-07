@@ -210,10 +210,14 @@ uniform vec3 uBoxMin[3]; uniform vec3 uBoxMax[3]; uniform vec3 uBoxOn;
 // огни одной машины: свои значения у каждой
 export function sigUniforms(meta) { return { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.Vector3(meta.L0 + 0.75, meta.L1 - 0.75, 1.18) } }; }
 // вспышки огней над фонарями: стоп-сигналы (красные, сзади) и поворотники (янтарные, по углам) — чтобы читались сверху и днём
-const GLOW_VS = `attribute float aK; uniform vec4 uSig; uniform float uTime; uniform float uHdr; uniform float uNight; varying vec3 vCol; varying vec2 vUv;
+const GLOW_VS = `attribute float aK; uniform vec4 uSig; uniform float uTime; uniform float uHdr; uniform float uNight; uniform float uBill; uniform float uS; varying vec3 vCol; varying vec2 vUv;
 void main(){ float rear = step(aK, 1.5), left = 1.0 - mod(aK, 2.0), blink = (left > 0.5 ? uSig.y : uSig.z) * step(0.5, fract(uTime * 1.45));
   vCol = (vec3(1.0, 0.1, 0.07) * rear * uSig.x * 0.85 + vec3(1.0, 0.5, 0.06) * blink) * (0.75 + 0.25 * uNight) * (1.0 + (uHdr - 1.0) * 0.45);
-  vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+  vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0);
+  if (uBill > 0.5) { // не классический вид: пятно у фонаря встаёт лицом к камере (сбоку и сзади плоское пятно не видно)
+    vec2 o = (uv - 0.5) * 2.0 * uS; vec3 c = (modelMatrix * vec4(position - vec3(o.x, 0.0, o.y), 1.0)).xyz;
+    wp = vec4(c + vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * o.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * o.y, 1.0); }
+  gl_Position = projectionMatrix * viewMatrix * wp; }`;
 const GLOW_FS = `varying vec3 vCol; varying vec2 vUv; void main(){ float a = smoothstep(0.5, 0.0, length(vUv - 0.5)); a *= a; if (max(vCol.r, vCol.g) * a < 0.004) discard; gl_FragColor = vec4(vCol * a, 1.0);
 #include <colorspace_fragment>
 }`;
@@ -223,7 +227,7 @@ export function lampGlow(L0, L1, W, sig, size = 0.95) {
     const o = k * 4; P.push(x - s, y, z - s, x + s, y, z - s, x + s, y, z + s, x - s, y, z + s); UV.push(0, 0, 1, 0, 1, 1, 0, 1); K.push(k, k, k, k); I.push(o, o + 2, o + 1, o, o + 3, o + 2);
   });
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I);
-  const m = new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { uSig: sig.uSig, uTime: U.uTime, uHdr: U.uHdr, uNight: U.uNight }, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const m = new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, uniforms: { uSig: sig.uSig, uTime: U.uTime, uHdr: U.uHdr, uNight: U.uNight, uBill: U.uBill, uS: { value: s } }, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   addKeepA(m);
   const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 9; mesh.userData.own = true;
   return mesh;

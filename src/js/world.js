@@ -1,7 +1,7 @@
 // Контейнер города: геометрия копится по кускам (чанкам) и в конце превращается в сетки.
 import * as THREE from 'three';
 import { Batch, TBatch } from './geom.js';
-import { makeMain, makeDepth, makeTex, TEX, U, addKeepA } from './gfx.js';
+import { makeMain, makeDepth, makeTex, TEX, U, addKeepA, billPatch } from './gfx.js';
 import { placeholder } from './sites.js';
 
 const CX = 37.5, CZ = 38;
@@ -20,6 +20,7 @@ export class World {
     this.boats = [];
     this.sites = [];      // знаковые места моделями (см. sites.js)
     this.caps = [];       // запасные версии из кода для моделей Tripo (см. capture)
+    this.lod = [];        // куски слоёв города с серединой и радиусом: в видах с перспективой дальние мелочи прячутся (lodPass)
   }
   // Запасная версия из кода, пока модель Tripo в пути или если она не пришла: всё, что строится через возвращённый «мир»,
   // копится в своём наборе слоёв, а в finalize становится отдельной группой сеток (cap.group) — её можно убрать целиком.
@@ -47,10 +48,10 @@ export class World {
       sign: makeTex(a, { alphaTest: 0.4 }),
       decal: makeTex(a, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       neon: new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, vertexColors: true }),
-      nglow: addKeepA(new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true })),
-      halo: addKeepA(new THREE.MeshBasicMaterial({ map: TEX.glow, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true })),
+      nglow: addKeepA(new THREE.MeshBasicMaterial({ map: a, transparent: true, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true })),
+      halo: billPatch(addKeepA(new THREE.MeshBasicMaterial({ map: TEX.glow, transparent: true, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true }))),
       // отражения огней в вечернем асфальте и в воде
-      wet: addKeepA(new THREE.MeshBasicMaterial({ map: TEX.streak, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true, color: 0x000000 })),
+      wet: addKeepA(new THREE.MeshBasicMaterial({ map: TEX.streak, transparent: true, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, vertexColors: true, color: 0x000000 })),
     };
     return this.mats;
   }
@@ -72,13 +73,23 @@ export class World {
         if (f.depth) mesh.customDepthMaterial = M.depth;
         if (f.order) mesh.renderOrder = f.order;
         mesh.matrixAutoUpdate = false; mesh.name = name + ':' + c.k;
-        into.add(mesh);
+        into.add(mesh); { const bs = mesh.geometry.boundingSphere; this.lod.push({ m: mesh, x: bs.center.x, z: bs.center.z, r: bs.radius, k: name }); }
         this.stats.tris += b.tris; this.stats.meshes++;
         c[name] = null;
       }
     }
     this.chunks.clear();
     for (const S of this.sites) if (!S.mesh && !S.ph) { if (S.cap && S.cap.group) { S.ph = S.cap.group; continue; } S.ph = placeholder(S, M.main, M.depth); this.group.add(S.ph); this.stats.meshes++; }
+  }
+  // Виды с перспективой (этап 11.1) видят город далеко: куски слоёв прячутся по расстоянию от камеры — мелочи (вывески, наклейки, неон)
+  // раньше, земля и дома — у дымки. Ореолы днём не видны — их и не рисуем. cam = null — классический вид: всё как было.
+  lodPass(cam, far, night) {
+    if (!cam) { if (this.lodOn) { for (const L of this.lod) L.m.visible = true; this.lodOn = false; } return; }
+    this.lodOn = true;
+    const cx = cam.position.x, cz = cam.position.z, D = this._lodD || (this._lodD = {});
+    D.main = far * 0.9; D.roof = far * 0.85; D.road = far * 0.72; D.hwy = far * 0.85; D.tile = far * 0.6; D.pave = far * 0.6; D.grass = far * 0.7; D.grain = far * 0.6; D.wood = far * 0.55;
+    D.sign = far * 0.42; D.decal = far * 0.3; D.neon = far * 0.5; D.nglow = far * 0.5; D.halo = night > 0.12 ? far * 0.75 : -1; D.wet = -1;
+    for (const L of this.lod) { const d = D[L.k]; if (d === undefined) continue; L.m.visible = d > 0 && Math.hypot(L.x - cx, L.z - cz) - L.r < d; }
   }
   // яркость неона и ореолов по времени суток
   setNight(n) {

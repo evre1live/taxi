@@ -55,7 +55,9 @@ export class Minimap {
     // пространство картинки: P(x, z) — пиксель, ppm — пикселей на метр, hd — направление езды в картинке (угол от «вверх»)
     const P = B ? (x, z) => B.px(x, 0, z, [0, 0]) : (x, z) => [(x - X0) * PX, (z - Z0) * PX], ppm = B ? B.pxm : PX;
     const hp = P(car.x + Math.sin(car.a), car.z + Math.cos(car.a)), cp = P(car.x, car.z), hd = Math.atan2(hp[0] - cp[0], -(hp[1] - cp[1]));
-    const view = 150, k = w / (view * ppm), th = rotate ? -hd : B ? 0 : CAM.yaw;
+    // в видах «следом», «сзади» и «сверху» вверху мини-карты — то, куда смотрит камера (extra.viewF — её «вверх» на земле)
+    const vf = extra && extra.viewF, fp = vf ? P(car.x + vf.x, car.z + vf.z) : null, hf = fp ? Math.atan2(fp[0] - cp[0], -(fp[1] - cp[1])) : 0;
+    const view = 150, k = w / (view * ppm), th = vf ? -hf : rotate ? -hd : B ? 0 : CAM.yaw;
     // снимок в 2,5D: днём светлый, ночью тёмный — смешиваются по времени суток (как мини-карта GTA 6)
     const nk = B ? Math.max(0, Math.min(1, (extra && extra.night) || 0)) : 0;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = B ? mixHex('#98cdea', '#241a52', nk) : '#3d5b63'; g.fillRect(0, 0, w, h);

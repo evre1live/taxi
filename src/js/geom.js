@@ -299,7 +299,22 @@ export class TBatch {
       x = X; y = Y; z = Z; nx = NX / l; ny = NY / l; nz = NZ / l;
     }
     this.pos.push(x, y, z); this.nor.push(nx, ny, nz); this.uv.push(u, v); this.col.push(c >> 16 & 255, c >> 8 & 255, c & 255);
+    if (this.bbC) { this.bbC.push(x, y, z); this.bbO.push(0, 0); }
   }
+  // ореол: квадрат 2s × 2s с серединой (cx, cy, cz) в плоскости r–u (в классическом виде — лицом к камере). Для других видов у вершин
+  // записаны середина (aC) и смещение угла (aO): шейдер слоя разворачивает квадрат к камере (gfx.js, U.uBill)
+  glow(cx, cy, cz, s, r, u, col = 0xffffff) {
+    if (!this.bbC) { this.bbC = this.pos.slice(); this.bbO = new Array(this.pos.length / 3 * 2).fill(0); }
+    const C = this.tf(cx, cy, cz), K = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]], P = K.map(([a, b]) => [cx + r[0] * a * s + u[0] * b * s, cy + r[1] * a * s + u[1] * b * s, cz + r[2] * a * s + u[2] * b * s]);
+    const ux = P[1][0] - P[0][0], uy = P[1][1] - P[0][1], uz = P[1][2] - P[0][2], vx = P[3][0] - P[0][0], vy = P[3][1] - P[0][1], vz = P[3][2] - P[0][2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      this.v(P[i][0], P[i][1], P[i][2], nx, ny, nz, K[i][2], K[i][3], col);
+      const n = this.bbC.length; this.bbC[n - 3] = C[0]; this.bbC[n - 2] = C[1]; this.bbC[n - 1] = C[2]; this.bbO[this.bbO.length - 2] = K[i][0] * s; this.bbO[this.bbO.length - 1] = K[i][1] * s;
+    }
+  }
+  // точка в координатах слоя (с его поворотом, если он есть)
+  tf(x, y, z) { const M = this.m; if (!M) return [x, y, z]; const e = M.elements; return [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]]; }
   // четырёхугольник a,b,c,d (против часовой), uv по вершинам
   quad(a, b, c, d, ua, ub, uc, ud, col = 0xffffff) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
@@ -329,7 +344,9 @@ export class TBatch {
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.nor), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
     g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.col), 3, true));
+    if (this.bbC) { g.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(this.bbC), 3)); g.setAttribute('aO', new THREE.BufferAttribute(new Float32Array(this.bbO), 2)); }
     g.computeBoundingSphere(); g.computeBoundingBox();
+    if (this.bbC) g.boundingSphere.radius += 2.5; // развёрнутый к камере ореол выходит за прежние углы
     return g;
   }
 }

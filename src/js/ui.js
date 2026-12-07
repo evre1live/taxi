@@ -99,6 +99,7 @@ export class UI {
   <div class="pill cop hide" id="cop" title="Патруль рядом">${ICON.cop}</div>
   <div class="pill wanted hide" id="wanted"><span id="wn-t"></span><div class="wbar"><i id="wn-b"></i></div></div>
   <button class="pill" id="btn-pause" aria-label="Пауза">${ICON.pauseS}</button>
+  <button class="pill" id="btn-cam" aria-label="Вид камеры" title="Вид камеры (C)">${ICON.cam}</button>
   <canvas id="minimap" width="392" height="396"></canvas>
   <div class="pill" id="toast"></div>
   <div class="say hide" id="say"><span id="say-t"></span></div>
@@ -169,6 +170,7 @@ export class UI {
     });
     this.el('of-btn').addEventListener('click', () => H.accept());
     this.el('btn-pause').addEventListener('click', () => H.pause());
+    this.el('btn-cam').addEventListener('click', () => H.cam()); // классика → следом → сзади → сверху
     this.el('minimap').addEventListener('click', () => H.map && H.map()); // мини-карта открывает карту на весь экран
     this.el('sh-btn').addEventListener('click', () => this.shopAction());
     this.el('g-btn').addEventListener('click', () => { if (this.garSel === 'repair') H.repair(); else if (this.garSel === 'look') { if (this.lookSel) H.lookApply(this.lookSel.paint, this.lookSel.rim); } else H.upgrade(this.garSel); });
@@ -306,6 +308,7 @@ export class UI {
     const slider = (id, v) => `<div class="sl" data-sl="${id}"><div class="tr"></div><div class="fi" style="width:${v * 100}%"></div><div class="kn" style="left:${v * 100}%"></div></div>`;
     const seg = (id, opts, cur) => `<div class="seg" data-seg="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     if (this.tab === 'game') body.innerHTML = `
+      <div class="srow">${ICON.cam}<i class="bar"></i><span>Камера</span>${seg('cam', [['iso', 'Классика'], ['follow', 'Следом'], ['chase', 'Сзади'], ['top', 'Сверху']], st.cam || 'iso')}</div>
       <div class="srow">${ICON.cam}<i class="bar"></i><span>Масштаб камеры</span><span class="val" id="v-zoom">${Math.round(st.zoom * 100)}%</span>${slider('zoom', (st.zoom - 0.7) / 0.8)}</div>
       <div class="srow">${ICON.nav}<i class="bar"></i><span>Стрелки маршрута</span><button class="tg ${st.arrows ? 'on' : ''}" data-tg="arrows" role="switch" aria-checked="${st.arrows}" aria-label="Стрелки маршрута"></button></div>
       <div class="srow">${ICON.map}<i class="bar"></i><span>Вращение мини-карты</span><button class="tg ${st.mapRot ? 'on' : ''}" data-tg="mapRot" role="switch" aria-checked="${st.mapRot}" aria-label="Вращение мини-карты"></button></div>
@@ -316,7 +319,7 @@ export class UI {
       <div class="srow">${ICON.vol}<i class="bar"></i><span>Звуки</span><span class="val" id="v-sfx">${Math.round(st.sfx * 100)}%</span>${slider('sfx', st.sfx)}</div>`;
     else body.innerHTML = `
       <div class="srow">${ICON.pad}<i class="bar"></i><span>На телефоне</span>${seg('touch', [['stick', 'Стик'], ['pedals', 'Руль и педали']], st.touch)}</div>
-      <div class="srow col"><div class="keys"><div><kbd>W A S D</kbd>или стрелки — газ, тормоз, руль</div><div><kbd>Пробел</kbd>ручной тормоз</div><div><kbd>E</kbd>принять заказ · <kbd>H</kbd>сигнал</div><div><kbd>Esc</kbd>пауза · <kbd>K</kbd>карта · <kbd>M</kbd>музыка</div><div>Стик на телефоне: куда тянешь — туда едет.</div></div></div>`;
+      <div class="srow col"><div class="keys"><div><kbd>W A S D</kbd>или стрелки — газ, тормоз, руль</div><div><kbd>Пробел</kbd>ручной тормоз</div><div><kbd>E</kbd>принять заказ · <kbd>H</kbd>сигнал</div><div><kbd>Esc</kbd>пауза · <kbd>K</kbd>карта · <kbd>M</kbd>музыка · <kbd>C</kbd>камера</div><div>Стик на телефоне: куда тянешь — туда едет.</div></div></div>`;
     for (const t of body.querySelectorAll('[data-tg]')) t.onclick = () => { const k = t.dataset.tg; S.set[k] = !S.set[k]; t.classList.toggle('on', S.set[k]); t.setAttribute('aria-checked', S.set[k]); H.click && H.click(); H.setting(k, S.set[k]); };
     for (const g of body.querySelectorAll('[data-seg]')) for (const b of g.querySelectorAll('button')) b.onclick = () => { const k = g.dataset.seg; S.set[k] = b.dataset.v; for (const o of g.querySelectorAll('button')) o.classList.toggle('on', o === b); H.click && H.click(); H.setting(k, S.set[k]); };
     for (const sl of body.querySelectorAll('[data-sl]')) {

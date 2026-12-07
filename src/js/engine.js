@@ -1,8 +1,9 @@
-// Рендерер, изометрическая камера, свет и тени.
+// Рендерер, камеры (изометрическая и с перспективой — виды этапа 11.1), небо, свет и тени.
 import * as THREE from 'three';
 import { CAM, CF, CR } from './config.js';
 import { Post } from './post.js';
 import { U } from './gfx.js';
+import { Sky } from './sky.js';
 
 const HDR = 2.8; // во сколько раз вечерние огни ярче белого при включённой обработке кадра
 
@@ -21,7 +22,12 @@ export class Engine {
     r.shadowMap.type = THREE.PCFShadowMap;
     r.setClearColor(0x157f78, 1);
     this.scene = new THREE.Scene();
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 120, 520);
+    this.camera = this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 120, 520);
+    this.persp = new THREE.PerspectiveCamera(55, 1, 0.8, 320); // виды «следом», «сзади» и «сверху»; ближе 0,8 м не рисуется (листва, столбы у самой камеры)
+    this.mode = 'iso';
+    // туман есть всегда (иначе при смене вида все материалы пересобираются), но действует только в виде «сзади»
+    this.scene.fog = new THREE.Fog(0xf3d3c6, 1e6, 1e6 + 1);
+    this.sky = new Sky(); this.scene.add(this.sky.mesh);
     this.dirF = new THREE.Vector3(CF.x * Math.cos(CAM.pitch), -Math.sin(CAM.pitch), CF.z * Math.cos(CAM.pitch));
     this.target = new THREE.Vector3();
     this.zoom = 1; this.viewH = CAM.viewH; this.aspect = 1; this.halfW = 1; this.halfH = 1;
@@ -76,6 +82,30 @@ export class Engine {
     const c = this.camera;
     c.left = -this.halfW; c.right = this.halfW; c.top = this.halfH; c.bottom = -this.halfH;
     c.updateProjectionMatrix();
+    this.persp.aspect = a; this.persp.updateProjectionMatrix();
+  }
+  // вид камеры: iso — изометрия (как всегда), остальные — камера с перспективой. far — дальность (туман тает к ней) для вида «сзади»
+  setView(mode, far = 320) {
+    const iso = mode === 'iso';
+    this.mode = mode; this.camera = iso ? this.ortho : this.persp;
+    U.uBill.value = iso ? 0 : 1;
+    this.sky.mesh.visible = mode === 'chase';
+    const f = this.scene.fog;
+    if (mode === 'chase') { f.near = far * 0.36; f.far = far * 0.94; } else { f.near = 1e6; f.far = 1e6 + 1; }
+    if (this.persp.far !== far) { this.persp.far = far; this.persp.updateProjectionMatrix(); }
+    this.shadowDirty = true;
+  }
+  // камера с перспективой: из точки eye смотрит на target; тени — коробка size × size вокруг точки sc на земле
+  lookPersp(eye, target, up, fov, sc, size) {
+    const c = this.persp;
+    if (Math.abs(c.fov - fov) > 0.01) { c.fov = fov; c.updateProjectionMatrix(); }
+    c.position.copy(eye); c.up.copy(up); c.lookAt(target); c.updateMatrixWorld();
+    this.target.copy(target);
+    if (this.mode === 'chase') this.sky.update(c, U.uTime.value);
+    this.tick = (this.tick || 0) + 1;
+    if (this.shadowSkip && (this.tick & 1) && !this.shadowDirty) return;
+    this.shadowDirty = false;
+    this.aimShadow(sc, size, size);
   }
   // 0 — золотой час, 0,5 — закат, 1 — ночь: улицы тёмные, светят фонари, окна, неон и фары (свет фонарей — карта света, lightmap.js)
   setNight(n) {
@@ -96,6 +126,7 @@ export class Engine {
       g(this.sun.color, 1 - 0.55 * r, 0.6 * r); g(this.fill.color, 1 - 0.2 * r, 0.5 * r); g(this.hemi.color, 1 - 0.06 * r, 0.55 * r); g(this.hemi.groundColor, 1 - 0.1 * r, 0.5 * r);
     }
     this.sun.shadow.intensity = 1 - 0.6 * r;
+    this.sky.set(n, r, this.sunDir); this.scene.fog.color.copy(this.sky.hor); // небо и дымка у горизонта (вид «сзади»)
   }
   // сила дождя 0…1: свет пересчитывается, когда она заметно изменилась
   setWeather(r) { if (Math.abs(r - (this.rain || 0)) > 0.004 || (r === 0 && this.rain)) { this.rain = r; this.setNight(this.night); return true; } return false; }
@@ -132,11 +163,15 @@ export class Engine {
     this.sun.target.updateMatrixWorld();
   }
   // мировая точка на земле → экран (CSS-пиксели)
+  // точка позади камеры с перспективой (out.behind) уходит далеко за край экрана в свою сторону — указатель цели смотрит верно
   project(x, y, z, out) {
+    _v1.set(x, y, z).applyMatrix4(this.camera.matrixWorldInverse); const behind = !this.camera.isOrthographicCamera && _v1.z > -0.1;
     _v1.set(x, y, z).project(this.camera);
     const vp = this.viewport;
     const w = vp ? vp.w : this.width, h = vp ? vp.h : this.height, ox = vp ? vp.x : 0, oy = vp ? vp.y : 0;
-    out.x = ox + (_v1.x * 0.5 + 0.5) * w; out.y = oy + (-_v1.y * 0.5 + 0.5) * h;
+    let nx = _v1.x, ny = _v1.y;
+    if (behind) { const l = Math.hypot(nx, ny) || 1; nx = -nx / l * 50; ny = -ny / l * 50; if (Math.abs(ny) < 1e-3) ny = -50; }
+    out.x = ox + (nx * 0.5 + 0.5) * w; out.y = oy + (-ny * 0.5 + 0.5) * h; out.behind = behind;
     return out;
   }
   render(scene = this.scene, camera = this.camera) {

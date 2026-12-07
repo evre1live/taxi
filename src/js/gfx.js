@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rng } from './geom.js';
 
 // uHdr — во сколько раз вечерние огни ярче белого, когда включена обработка кадра (без неё 1: ярче белого экран не покажет)
-export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 }, uHdr: { value: 1 },
+export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 }, uHdr: { value: 1 }, uBill: { value: 0 }, // uBill: 1 — ореолы разворачиваются к камере (не классический вид)
   uRain: { value: 0 }, uWet: { value: 0 }, uWetQ: { value: 1 }, // дождь: сила, намокание земли, подробно ли рисовать (лужи и рябь) — weather.js
   uAo: { value: null }, uAoB: { value: new THREE.Vector4(0, 0, 1, 1) }, uAoK: { value: 0 }, // карта затенения углов (ao.js): высоты города, размытые узко и широко
   uLm: { value: null }, uLmB: { value: new THREE.Vector4(0, 0, 1, 1) }, uLmS: { value: 1 }, uLmK: { value: 0 } }; // ночной свет фонарей и неона (lightmap.js); uLmK — сила (0 днём)
@@ -100,6 +100,23 @@ export function makeTex(map, opts = {}) {
     lightPatch(sh);
   };
   m.customProgramCacheKey = () => 'tex' + (opts.alphaTest || 0) + (opts.transparent ? 't' : '') + (opts.side || 0) + (wet ? 'w' + wet : '');
+  return m;
+}
+// Ореолы лицом к камере (этап 11.1): у вершин квадрата — середина aC и смещение угла aO (TBatch.glow). В классическом виде квадрат
+// и так повёрнут к камере (uBill = 0); в других видах угол ставится по осям экрана: строки матрицы вида — «вправо» и «вверх» камеры.
+// У вершин без смещения (aO = 0) ничего не меняется.
+export function billPatch(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uBill = U.uBill;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aC;\nattribute vec2 aO;\nuniform float uBill;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  if (uBill > 0.5 && abs(aO.x) + abs(aO.y) > 0.0) {
+    vec3 cr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), cu = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    transformed = aC + cr * aO.x + cu * aO.y;
+  }`);
+  };
+  m.customProgramCacheKey = () => 'bill';
   return m;
 }
 // Прибавляющий слой (огни, блики), который не трогает альфу кадра: в ней лежит метка луж для отражений (post.js).

@@ -32,6 +32,8 @@ svg{display:block}
 @keyframes pop{30%{transform:scale(1.16)}}
 #btn-pause{position:absolute;right:calc(var(--h)*17);top:calc(var(--h)*94);width:calc(var(--h)*62);height:calc(var(--h)*56);display:flex;align-items:center;justify-content:center;border-radius:calc(var(--h)*15)}
 #btn-pause svg{width:calc(var(--h)*24);height:calc(var(--h)*26)}
+#btn-cam{position:absolute;right:calc(var(--h)*89);top:calc(var(--h)*94);width:calc(var(--h)*62);height:calc(var(--h)*56);display:flex;align-items:center;justify-content:center;border-radius:calc(var(--h)*15);padding:0}
+#btn-cam svg{width:calc(var(--h)*30);height:calc(var(--h)*27)}
 .card{padding:calc(var(--h)*14) calc(var(--h)*18) calc(var(--h)*16);min-width:calc(var(--h)*364)}
 .card .row{display:flex;align-items:center;gap:calc(var(--h)*13);font-weight:600;font-size:calc(var(--h)*30)}
 .card .line{height:calc(var(--h)*2);background:rgba(248,206,180,.4);margin:calc(var(--h)*11) 0 calc(var(--h)*12)}
@@ -98,9 +100,9 @@ svg{display:block}
 /* сенсорное управление */
 #touch{position:absolute;inset:0;display:none;z-index:1}
 /* карточки и кнопки интерфейса — поверх сенсорной зоны стика, иначе «Принять» не нажать */
-.tl,.money,#btn-pause,#minimap,#hint,#toast,.fuel,.cop,.wanted{z-index:3}
+.tl,.money,#btn-pause,#btn-cam,#minimap,#hint,#toast,.fuel,.cop,.wanted{z-index:3}
 /* топливо, значок полиции, плашка «остановитесь» */
-.fuel{position:absolute;right:calc(var(--h)*87);top:calc(var(--h)*94);height:calc(var(--h)*56);padding:0 calc(var(--h)*14) 0 calc(var(--h)*12);gap:calc(var(--h)*9);border-radius:calc(var(--h)*15)}
+.fuel{position:absolute;right:calc(var(--h)*159);top:calc(var(--h)*94);height:calc(var(--h)*56);padding:0 calc(var(--h)*14) 0 calc(var(--h)*12);gap:calc(var(--h)*9);border-radius:calc(var(--h)*15)}
 .fuel svg{width:calc(var(--h)*24);height:calc(var(--h)*26);flex:none;color:var(--cream)}
 .fuel .fbar{width:calc(var(--h)*62);height:calc(var(--h)*14);border-radius:calc(var(--h)*7);background:#6c4454;overflow:hidden}
 .fuel .fbar i{display:block;height:100%;width:100%;background:var(--mint);transform-origin:left center}
@@ -109,7 +111,7 @@ svg{display:block}
 .fuel .fbar.bat{height:calc(var(--h)*7)}.fuel .fbar.bat i{background:#7fd8ff}
 .fuel.ev svg{color:#7fd8ff}.fuel.ev .fbar i{background:#7fd8ff}.fuel.ev.low svg{color:#ff7d6b}.fuel.ev.low .fbar i{background:#ff7d6b}
 @keyframes lowf{50%{border-color:#ff7d6b}}
-.cop{position:absolute;right:calc(var(--h)*222);top:calc(var(--h)*94);width:calc(var(--h)*56);height:calc(var(--h)*56);padding:0;justify-content:center;border-radius:calc(var(--h)*15)}
+.cop{position:absolute;right:calc(var(--h)*294);top:calc(var(--h)*94);width:calc(var(--h)*56);height:calc(var(--h)*56);padding:0;justify-content:center;border-radius:calc(var(--h)*15)}
 .cop svg{width:calc(var(--h)*28);height:calc(var(--h)*30);color:#8fb8ff}
 .cop.hot{animation:copf .5s steps(2,jump-none) infinite}
 @keyframes copf{0%{background:#2a4a9a;border-color:#8fb8ff}100%{background:#9a2a2a;border-color:#ff9a8a}}

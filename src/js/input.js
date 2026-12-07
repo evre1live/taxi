@@ -1,5 +1,5 @@
 // Управление: клавиатура, сенсорный стик и кнопки, геймпад.
-import { CF, CR } from './config.js';
+import { VIEW } from './config.js'; // стик и геймпад — по экрану: «вверх» — туда, куда смотрит камера
 
 export class Input {
   constructor() {
@@ -15,6 +15,7 @@ export class Input {
       if (k === 'Escape' || k === 'KeyP') this.fire('pause');
       if (k === 'KeyH') this.fire('horn');
       if (k === 'KeyM') this.fire('mute');
+      if (k === 'KeyC') this.fire('cam'); // сменить вид камеры
       if (k === 'KeyK' || k === 'Tab') { this.fire('map'); if (k === 'Tab') e.preventDefault(); } // карта
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(k)) e.preventDefault();
     });
@@ -57,7 +58,7 @@ export class Input {
     if (this.mode === 'stick') {
       if (st.on) {
         const r = this._R ? this._R() : 60; let dx = (st.x - st.x0) / r, dy = (st.y - st.y0) / r; const l = Math.hypot(dx, dy);
-        if (l > 0.14) { const m = Math.min(1, l); dx /= l; dy /= l; this.abs = { x: CR.x * dx + CF.x * -dy, z: CR.z * dx + CF.z * -dy, mag: m }; }
+        if (l > 0.14) { const m = Math.min(1, l), F = VIEW.f, Rr = VIEW.r; dx /= l; dy /= l; this.abs = { x: Rr.x * dx + F.x * -dy, z: Rr.z * dx + F.z * -dy, mag: m }; }
       }
       if (b.brake) { thr = -1; this.abs = null; }
     } else {
@@ -71,7 +72,7 @@ export class Input {
       const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, l = Math.hypot(ax, ay);
       const rt = gp.buttons[7] ? gp.buttons[7].value : 0, lt = gp.buttons[6] ? gp.buttons[6].value : 0;
       if (rt > 0.05 || lt > 0.05) { thr += rt - lt; if (Math.abs(ax) > 0.15) steer += ax; }
-      else if (l > 0.25) this.abs = { x: CR.x * ax / l + CF.x * -ay / l, z: CR.z * ax / l + CF.z * -ay / l, mag: Math.min(1, l) };
+      else if (l > 0.25) { const F = VIEW.f, Rr = VIEW.r; this.abs = { x: Rr.x * ax / l + F.x * -ay / l, z: Rr.z * ax / l + F.z * -ay / l, mag: Math.min(1, l) }; }
       if (gp.buttons[0] && gp.buttons[0].pressed) { if (!this._gpA) this.fire('accept'); this._gpA = true; } else this._gpA = false;
       if (gp.buttons[9] && gp.buttons[9].pressed) { if (!this._gpS) this.fire('pause'); this._gpS = true; } else this._gpS = false;
       if (gp.buttons[1] && gp.buttons[1].pressed) hand = true;

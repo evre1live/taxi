@@ -93,7 +93,7 @@ export class Signals {
     // ореол всегда повёрнут к камере: камера смотрит под одним углом, поэтому поворот считается один раз
     const cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch), R = new THREE.Vector3(CR.x, 0, CR.z), Uv = new THREE.Vector3(CF.x * sp, cp, CF.z * sp), Tc = new THREE.Vector3(-CF.x * cp, sp, -CF.z * cp);
     const gg = new THREE.PlaneGeometry(1, 1); { const a = gg.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i); a.setXYZ(i, R.x * x + Uv.x * y, R.y * x + Uv.y * y, R.z * x + Uv.z * y); } }
-    this.toCam = Tc;
+    this.toCam = Tc; this.glowXY = []; { const a = gg.attributes.position, p0 = new THREE.PlaneGeometry(1, 1).attributes.position; for (let i = 0; i < a.count; i++) this.glowXY.push(p0.getX(i), p0.getY(i)); } this.glowIso = { R, Uv };
     const glow = this.glow = new THREE.InstancedMesh(gg, addKeepA(new THREE.MeshBasicMaterial({ map: TEX.glow, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })), H);
     glow.renderOrder = 7;
     // цветные полосы у стоп-линий — объёмным светящимся стеклом, как стрелки маршрута (fx.js)
@@ -121,6 +121,17 @@ export class Signals {
     this.glow.instanceMatrix.needsUpdate = true;
   }
   update(dt) { this.time += dt; if (this.phase()) this.paint(); }
+  // ореолы ламп — лицом к камере: в классическом виде — как построены, в других видах — по осям экрана (этап 11.1)
+  faceCam(cam) {
+    if (!this.glow) return;
+    const a = this.glow.geometry.attributes.position, XY = this.glowXY;
+    let R = this.glowIso.R, Uv = this.glowIso.Uv;
+    if (cam) { const e = cam.matrixWorld.elements; R = _r.set(e[0], e[1], e[2]); Uv = _u.set(e[4], e[5], e[6]); }
+    else if (!this._bill) return;
+    this._bill = !!cam;
+    for (let i = 0; i < a.count; i++) { const x = XY[i * 2], y = XY[i * 2 + 1]; a.setXYZ(i, R.x * x + Uv.x * y, R.y * x + Uv.y * y, R.z * x + Uv.z * y); }
+    a.needsUpdate = true;
+  }
   // яркость: с обработкой кадра горящая лампа ярче белого и светится сама, ночью — сильнее
   setNight(n) {
     if (!this.lamp) return;
@@ -130,3 +141,4 @@ export class Signals {
   }
 }
 const _c = new THREE.Color(), _m = new THREE.Matrix4();
+const _r = new THREE.Vector3(), _u = new THREE.Vector3();

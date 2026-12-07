@@ -4,6 +4,12 @@ export const CAM = { yaw: 33 * DEG, pitch: 50 * DEG, viewH: 26.5 };
 // базис камеры на земле: f — «вверх экрана», r — «вправо экрана»
 export const CF = { x: -Math.sin(CAM.yaw), z: -Math.cos(CAM.yaw) };
 export const CR = { x: Math.cos(CAM.yaw), z: -Math.sin(CAM.yaw) };
+// Вид камеры сейчас (этап 11.1): режим и базис экрана на земле — куда смотрят «вверх» и «вправо» экрана. Меняется каждый кадр (main.js):
+// iso — классика (как всегда: сверху под углом, с юго-востока), follow — следом (сверху сзади, поворачивается с машиной),
+// chase — сзади (от третьего лица), top — сверху (север вверху)
+export const VIEW = { mode: 'iso', yaw: CAM.yaw, f: { x: CF.x, z: CF.z }, r: { x: CR.x, z: CR.z } };
+export const CAM_MODES = ['iso', 'follow', 'chase', 'top'];
+export const CAM_NAMES = { iso: 'Классика', follow: 'Следом', chase: 'Сзади', top: 'Сверху' };
 
 export const C = {
   // земля
