@@ -43,18 +43,40 @@ export function parseMesh(buf) {
 // sig — огни машины: { uSig: (тормоз, левый поворотник, правый, 0), uLamp: (z задних огней, z передних, выше этой высоты огни не в счёт) };
 // dent — вмятины: { uDentP[4]: (место, радиус), uDentD[4]: смещение } — только у машины игрока
 // paint — перекраска кузова и дисков (paintUniforms): своя у каждой машины игрока, у потока её нет
-export function carMat(map, opts = {}, cut = null, keep = -1, sig = null, dent = null, paint = null) {
+// spin — колёса-детали крутятся прямо в шейдере (у машин потока одна сетка на машину): { uWheelC[4]: (центр, 1 — переднее), uSpin: (угол качения, угол руля) }
+export function carMat(map, opts = {}, cut = null, keep = -1, sig = null, dent = null, paint = null, spin = null) {
   const m = new THREE.MeshLambertMaterial({ map, ...opts });
   m.shadowSide = THREE.DoubleSide;
-  const own = { ...(cut ? { ...cut, uKeep: { value: keep } } : {}), ...(sig || { uSig: SIG0.uSig, uLamp: SIG0.uLamp }), ...(dent || {}), ...(paint || {}) };
-  m.defines = {}; if (cut) m.defines.CAR_CUT = ''; if (dent) m.defines.CAR_DENT = ''; if (paint) m.defines.CAR_PAINT = '';
+  const own = { ...(cut ? { ...cut, uKeep: { value: keep } } : {}), ...(sig || { uSig: SIG0.uSig, uLamp: SIG0.uLamp }), ...(dent || {}), ...(paint || {}), ...(spin || {}) };
+  m.defines = {}; if (cut) m.defines.CAR_CUT = ''; if (dent) m.defines.CAR_DENT = ''; if (paint) m.defines.CAR_PAINT = ''; if (spin) m.defines.CAR_SPIN = '';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr; sh.uniforms.uTime = U.uTime;
     Object.assign(sh.uniforms, own);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLoc;\n#ifdef CAR_DENT\nuniform vec4 uDentP[4]; uniform vec3 uDentD[4]; varying float vDent;\n#endif')
+      .replace('#include <common>', `#include <common>
+varying vec3 vLoc;
+#ifdef CAR_DENT
+uniform vec4 uDentP[4]; uniform vec3 uDentD[4]; varying float vDent;
+#endif
+#ifdef CAR_SPIN
+attribute float aWheel; uniform vec4 uWheelC[4]; uniform vec2 uSpin;
+// колесо k: качение вокруг своей оси (X), переднее — ещё и поворот руля вокруг вертикали через центр колеса
+vec3 wheelTurn(vec3 v, int k, bool point) {
+  vec3 c = uWheelC[k].xyz, p = point ? v - c : v; float cs = cos(uSpin.x), sn = sin(uSpin.x);
+  p.yz = vec2(p.y * cs - p.z * sn, p.y * sn + p.z * cs);
+  if (uWheelC[k].w > 0.5) { float cb = cos(uSpin.y), sb = sin(uSpin.y); p.xz = vec2(p.x * cb + p.z * sb, p.z * cb - p.x * sb); }
+  return point ? p + c : p;
+}
+#endif`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+#ifdef CAR_SPIN
+ if (aWheel > 0.5) objectNormal = wheelTurn(objectNormal, int(aWheel - 0.5), false);
+#endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
  vLoc = position;
+#ifdef CAR_SPIN
+ if (aWheel > 0.5) transformed = wheelTurn(transformed, int(aWheel - 0.5), true);
+#endif
 #ifdef CAR_DENT
  { float dk = 0.0; for (int i = 0; i < 4; i++) { float r = uDentP[i].w; if (r > 0.0) { float k = 1.0 - smoothstep(0.0, r, distance(position, uDentP[i].xyz)); k *= k; transformed += uDentD[i] * k; dk += k * length(uDentD[i]) * 7.0; } } vDent = min(dk, 1.0); }
 #endif`);
@@ -66,9 +88,10 @@ varying vec3 vLoc;
 varying float vDent;
 #endif
 #ifdef CAR_CUT
-uniform vec3 uBoxMin[3]; uniform vec3 uBoxMax[3]; uniform vec3 uBoxOn; uniform vec4 uWheel[4]; uniform float uWheelHW; uniform float uKeep;
+uniform vec3 uBoxMin[3]; uniform vec3 uBoxMax[3]; uniform vec3 uBoxOn; uniform vec4 uWheel[4]; uniform vec4 uWheelW; uniform float uKeep;
 bool inBox(vec3 a, vec3 b) { return all(greaterThanEqual(vLoc, a)) && all(lessThanEqual(vLoc, b)); }
-bool inWheel(vec4 w) { return abs(vLoc.x - w.x) < uWheelHW && distance(vLoc.yz, w.yz) < w.w; }
+// цилиндр слитого с кузовом колеса k (у колеса-детали радиус 0 — кузов его не вырезает)
+bool inWheel(int k) { vec4 w = uWheel[k]; return abs(vLoc.x - w.x) < uWheelW[k] && distance(vLoc.yz, w.yz) < w.w; }
 #endif
 #ifdef CAR_PAINT
 uniform vec3 uPaintFrom; uniform vec3 uPaintTo; uniform vec2 uPaintK; uniform vec4 uPaintKeep; uniform vec4 uRim; uniform vec4 uPWheel[4];
@@ -78,10 +101,12 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
 #endif`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 #ifdef CAR_CUT
-  { bool wh = inWheel(uWheel[0]) || inWheel(uWheel[1]) || inWheel(uWheel[2]) || inWheel(uWheel[3]);
+  // uKeep: −1 — кузов; 0, 1 — двери; 2 — багажник; 20 — колесо-деталь (свои треугольники, без вырезки);
+  // 30…33 — нижняя половина слитого колеса (её отражение рисует верх)
+  { bool wh = inWheel(0) || inWheel(1) || inWheel(2) || inWheel(3);
     if (uKeep < -0.5) { if (wh || (uBoxOn.x > 0.5 && inBox(uBoxMin[0], uBoxMax[0])) || (uBoxOn.y > 0.5 && inBox(uBoxMin[1], uBoxMax[1])) || (uBoxOn.z > 0.5 && inBox(uBoxMin[2], uBoxMax[2]))) discard; }
     else if (uKeep < 2.5) { if (wh || !(uKeep < 0.5 ? inBox(uBoxMin[0], uBoxMax[0]) : uKeep < 1.5 ? inBox(uBoxMin[1], uBoxMax[1]) : inBox(uBoxMin[2], uBoxMax[2]))) discard; }
-    else if (!(uKeep < 10.5 ? inWheel(uWheel[0]) : uKeep < 11.5 ? inWheel(uWheel[1]) : uKeep < 12.5 ? inWheel(uWheel[2]) : inWheel(uWheel[3]))) discard; }
+    else if (uKeep > 25.0) { int k = int(uKeep - 29.5); if (!inWheel(k) || vLoc.y > uWheel[k].y + 0.004) discard; } }
 #endif`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef CAR_PAINT
@@ -119,7 +144,7 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
 #endif`);
     lightPatch(sh);
   };
-  m.customProgramCacheKey = () => 'carTex' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '') + (paint ? 'paint' : '');
+  m.customProgramCacheKey = () => 'carTex' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '') + (paint ? 'paint' : '') + (spin ? 'spin' : '');
   return m;
 }
 // материал здания или предмета из Tripo: цвет из текстуры; в альфа-канале — маска огней (неон, лампочки, окна): вечером светятся
@@ -215,7 +240,7 @@ export function paintUniforms(me) {
   const w = me.wheels || [], from = TAXI_PAINT[me.id] || [0, 1, 1], kb = from[3] || [0, 0, 0, 99];
   return { uPaintFrom: { value: new THREE.Vector3(from[0] / 360, from[1], from[2]) }, uPaintTo: { value: new THREE.Vector3(0, 0, 1) },
     uPaintK: { value: new THREE.Vector2(0, 0) }, uPaintKeep: { value: new THREE.Vector4(kb[0], kb[1], kb[2], kb[3]) },
-    uRim: { value: new THREE.Vector4(1, 1, 1, 0) }, uPWheel: { value: [0, 1, 2, 3].map(i => (w[i] ? new THREE.Vector4(w[i][0], w[i][1], w[i][2], (me.wr || 0.36) + 0.01) : new THREE.Vector4(0, -99, 0, 0))) } };
+    uRim: { value: new THREE.Vector4(1, 1, 1, 0) }, uPWheel: { value: [0, 1, 2, 3].map(i => (w[i] ? new THREE.Vector4(w[i][0], w[i][1], w[i][2], (w[i][3] || me.wr || 0.36) + 0.01) : new THREE.Vector4(0, -99, 0, 0))) } };
 }
 // body, rim — цвета 0xRRGGBB или null (заводской вид)
 export function setPaint(u, body, rim) {
@@ -226,11 +251,27 @@ export function setPaint(u, body, rim) {
 // данные о частях машины для carMat: ящики дверей и багажника, цилиндры колёс
 export function cutUniforms() {
   const V = (n, f) => Array.from({ length: n }, f);
-  return { uBoxMin: { value: V(3, () => new THREE.Vector3()) }, uBoxMax: { value: V(3, () => new THREE.Vector3()) }, uBoxOn: { value: new THREE.Vector3() }, uWheel: { value: V(4, () => new THREE.Vector4(0, -9, 0, 0)) }, uWheelHW: { value: 0.14 } };
+  return { uBoxMin: { value: V(3, () => new THREE.Vector3()) }, uBoxMax: { value: V(3, () => new THREE.Vector3()) }, uBoxOn: { value: new THREE.Vector3() }, uWheel: { value: V(4, () => new THREE.Vector4(0, -9, 0, 0)) }, uWheelW: { value: new THREE.Vector4(0.14, 0.14, 0.14, 0.14) } };
 }
 function setupTex(t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }
 const loadTex = (url) => new Promise((res, rej) => new THREE.TextureLoader().load(url, t => res(setupTex(t)), undefined, () => rej(new Error('текстура ' + url))));
 
+// колёса-детали: в сетке их треугольники лежат после кузова (tools/cars.py). У вершин колеса — его номер с единицы (aWheel),
+// чтобы поток крутил колёса в шейдере; bodyTris — сколько треугольников у кузова, wheelGeo(k) — сетка одного колеса
+function wheelAttr(m) {
+  const T = m.meta.wheelTris, g = m.geo, ix = g.index.array, a = new Float32Array(g.attributes.position.count);
+  let body = ix.length / 3;
+  T.forEach((r, k) => { if (!r) return; body = Math.min(body, r[0]); for (let t = r[0] * 3, e = (r[0] + r[1]) * 3; t < e; t++) a[ix[t]] = k + 1; });
+  g.setAttribute('aWheel', new THREE.BufferAttribute(a, 1));
+  m.bodyTris = body;
+}
+// часть сетки модели: треугольники с t0 по t0 + n (вершины общие с целой сеткой)
+export function rangeGeo(geo, t0, n) {
+  const ix = geo.index.array, g = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, geo.attributes[k]);
+  g.setIndex(new THREE.BufferAttribute(ix.slice(t0 * 3, (t0 + n) * 3), 1)); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox;
+  return g;
+}
 // загрузка модели: { id, meta, geo, tex, mat } или null, если не вышло
 export function loadModel(id) {
   if (!MODELS[id]) return Promise.resolve(null);
@@ -240,6 +281,7 @@ export function loadModel(id) {
       let glass = null;
       const [buf, tex] = await Promise.all([fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }).then(j => { glass = j.glass || null; return unpack(j); }), loadTex(BASE + id + (prop && TEXQ.small && MODELS[id].webpS ? '.s.webp' : '.webp'))]);
       const m = { id, meta: MODELS[id], geo: parseMesh(buf), tex };
+      if (m.meta.wheelTris) wheelAttr(m);
       if (glass) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(glass.p, 3)); g.setIndex(glass.i); g.computeVertexNormals(); m.glassGeo = g; }
       m.mat = prop ? propMat(tex) : carMat(tex);
       done.set(id, m);

@@ -728,6 +728,47 @@ const lmv = await lmAt([nl.me, nl.dark || nl.me]);
 ok('ночной город: улицы тёмные, под фонарями пятна тёплого света (у каждого фонаря и входа), неон и окна горят — днём всё как было', nl.n > 300 && nl.lamps > 150 && nl.pools > 30 && nl.texel <= 0.8 && nl.dark && nl0.k === 0 && nl0.sun === '0.85,0.78,0.425' && nl1.k === 1 && nl1.sky.split(',').every(v => +v < 0.1)
   && lmv[0][0] > 1 && lmv[0][0] > lmv[0][2] * 1.5 && lmv[1].every(v => v < 0.02) && nl1.lum.mean < nl0.lum.mean * 0.55 && nl1.lum.top > 150 && nl1.show, JSON.stringify([nl, nl0, nl1, lmv]));
 await ev(`d.G.camAt = null; d.night(0); return 1`); await frames(page, 2);
+// 7р. колёса: точные мерки, колесо крутится вокруг своей оси, кузов кренится — колёса стоят на земле, бордюр, руль по Аккерману, ручник; колёса потока
+const wm = await ev(`const ids = ['taxi-palma', 'taxi-marina', 'taxi-costa', 'taxi-noche', 'taxi-canela', 'taxi-bahia', 'traffic-sedan', 'traffic-hatch', 'traffic-van', 'traffic-conv', 'traffic-coupe', 'traffic-police'], pieces = {}, bad = [];
+  for (const id of ids) { const m = d.MODELS[id]; pieces[id] = (m.wheelTris || []).filter(Boolean).length; for (const w of m.wheels) if (!(w.length >= 5 && Math.abs(w[1] - w[3]) < 0.045 && w[3] > 0.28 && w[3] < 0.43 && w[4] > 0.08 && w[4] < 0.18)) bad.push(id); }
+  return { pieces, bad }`);
+const wk = await ev(`window.__wkKeep = { car: d.S.car, owned: d.S.owned.slice() }; if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9; d.night(0);
+  d.S.owned = [...new Set([...d.S.owned, 'palma'])]; d.S.car = 'palma'; d.setCar('palma'); const c = d.car, THREE = d.THREE, P = d.poiById('park').stop;
+  c.place(P.x, P.z, P.ang); c.wheelSpin = 0; c.wheelSpinR = 0; c.roll = 0.08; c.pitch = 0; c.steer = 0; c.sync(0);
+  // рамка колеса в мире (по вершинам его сетки): при повороте колеса она не должна сдвигаться — колесо крутится вокруг своей оси
+  const box = (w) => { const b = new THREE.Box3(), v = new THREE.Vector3(); c.group.updateMatrixWorld(true); w.traverse(o => { if (o.isMesh) { const p = o.geometry.attributes.position, ix = o.geometry.index.array; for (let i = 0; i < ix.length; i += 5) b.expandByPoint(v.fromBufferAttribute(p, ix[i]).applyMatrix4(o.matrixWorld)); } }); return b; };
+  const w0 = c.wheels[0], u = w0.userData, b0 = box(w0); c.wheelSpin = 1.3; c.sync(0); const b1 = box(w0);
+  const cc0 = b0.getCenter(new THREE.Vector3()), cc1 = b1.getCenter(new THREE.Vector3()), s0 = b0.getSize(new THREE.Vector3()), s1 = b1.getSize(new THREE.Vector3());
+  const spinOk = cc0.distanceTo(cc1) < 0.012 && Math.abs(s1.y - 2 * u.r) < 0.025 && Math.abs(s0.y - s1.y) < 0.015;
+  const roll = { inGroup: c.wheels.every(w => w.parent === c.group), body: +c.bodyG.rotation.z.toFixed(3), wheel: c.wheels.map(w => +w.rotation.z.toFixed(3)).join() };
+  c.roll = 0; c.wheelSpin = 0; c.wheelSpinR = 0;
+  // качение без проскальзывания: поворот колеса × радиус = пройденный путь; на ручнике задние стоят
+  const nin = { thr: 0, steer: 0, hand: false, abs: null }, x0 = c.x, z0 = c.z; c.vx = Math.sin(c.a) * 8; c.vz = Math.cos(c.a) * 8;
+  for (let i = 0; i < 10; i++) c.update(0.03, nin, []);
+  const dist = Math.hypot(c.x - x0, c.z - z0), roll1 = c.wheelSpin * c.wheelR, rear1 = c.wheelSpinR * c.wheelR;
+  const sR = c.wheelSpinR, sF = c.wheelSpin; for (let i = 0; i < 6; i++) c.update(0.03, { ...nin, hand: true }, []);
+  const hand = { front: +(c.wheelSpin - sF).toFixed(3), rear: +(c.wheelSpinR - sR).toFixed(3) };
+  // руль по Аккерману: внутреннее колесо повёрнуто сильнее, оба катятся вокруг одной точки
+  c.steer = 0.4; c.sync(0); const W = c.wheels.map(w => w.userData), wb = W[0].z - W[2].z, tr = W[0].x - W[1].x, dl = c.wheels[0].rotation.y, dr = c.wheels[1].rotation.y;
+  const ack = { dl: +dl.toFixed(3), dr: +dr.toFixed(3), ok: dl > dr && dr > 0 && Math.abs((1 / Math.tan(dr) - 1 / Math.tan(dl)) - tr / wb) < 0.002 };
+  c.steer = 0; c.sync(0);
+  return { r: u.r, wr: c.wheelR, spinOk, d: +cc0.distanceTo(cc1).toFixed(4), sy: [+s0.y.toFixed(3), +s1.y.toFixed(3)], roll, dist: +dist.toFixed(3), roll1: +roll1.toFixed(3), rear1: +rear1.toFixed(3), hand, ack }`);
+// бордюр: машина вдоль тротуара так, что колёса одной стороны на нём — кузов поднят и наклонён, колёса той стороны выше
+const wcb = await ev(`const c = d.car, P = d.poiById('park').stop; let got = null; c.roll = c.rollV = c.pitch = c.pitchV = c.bump = c.bumpV = 0;
+  for (const sg of [1, -1]) for (let s = 0.2; s < 3.5 && !got; s += 0.1) { c.place(P.x + P.nx * s * sg, P.z + P.nz * s * sg, P.ang); const h = c.wheels.map(w => +w.userData.h.toFixed(2));
+    if (h[0] === h[2] && h[1] === h[3] && h[0] !== h[1]) got = { h: h.join(), s: +(s * sg).toFixed(1) }; }
+  if (!got) return { got };
+  const W = c.wheels.map(w => w.userData), tr = W[0].x - W[1].x, want = Math.atan2((W[0].h - W[1].h), tr);
+  const r = { ...got, body: +c.bodyG.rotation.z.toFixed(4), want: +want.toFixed(4), y: +c.bodyG.position.y.toFixed(3), wy: c.wheels.map(w => +(w.position.y - w.userData.y).toFixed(2)).join() };
+  c.place(P.x - P.nx * 0.01, P.z - P.nz * 0.01, P.ang); return r`);
+const wt = await ev(`const T = d.traffic, cs = T.cars.filter(c => c.spinU); if (!cs.length) return { n: 0 }; const s0 = cs.map(c => c.spinA); d.sim(1.2);
+  const moved = cs.filter((c, i) => c.v > 1.5 && Math.abs(c.spinA - s0[i]) > 1e-3).length, fast = cs.filter(c => c.v > 1.5).length, steer = Math.max(...cs.map(c => Math.abs(c.steerV)));
+  return { n: cs.length, of: T.cars.length, moved, fast, steer: +steer.toFixed(3), def: cs[0].mesh.material.defines.CAR_SPIN !== undefined }`);
+await ev(`const k = window.__wkKeep; d.S.owned = k.owned; d.S.car = k.car; d.setCar(k.car); d.car.roll = 0; return 1`); await frames(page, 2);
+ok('колёса по точным меркам: колесо-деталь модели крутится вокруг своей оси (рамка на месте), слитое с кузовом вырезается по кругу протектора', wm.bad.length === 0 && wm.pieces['taxi-palma'] === 4 && wm.pieces['taxi-canela'] === 4 && wm.pieces['taxi-noche'] === 1 && wm.pieces['traffic-sedan'] === 4 && wk.spinOk && Math.abs(wk.wr - wk.r) < 0.02, JSON.stringify([wm, wk.spinOk, wk.d, wk.sy, wk.r, wk.wr]));
+ok('кузов кренится — колёса стоят на земле; качение без проскальзывания; на ручнике задние стоят; руль по Аккерману', wk.roll.inGroup && wk.roll.body === 0.08 && wk.roll.wheel === '0,0,0,0' && Math.abs(wk.roll1 - wk.dist) < 0.02 * wk.dist && Math.abs(wk.rear1 - wk.dist) < 0.02 * wk.dist && Math.abs(wk.hand.front) > 0.5 && wk.hand.rear === 0 && wk.ack.ok, JSON.stringify(wk));
+ok('бордюр: колёса одной стороны на тротуаре — кузов поднят и наклонён, колёса той стороны выше на бордюр', !!wcb.h && Math.abs(wcb.body - wcb.want) < 1e-3 && Math.abs(wcb.want) > 0.05 && Math.abs(wcb.y - 0.07) < 0.005 && wcb.wy === wcb.h, JSON.stringify(wcb));
+ok('у машин потока колёса крутятся и поворачивают (в шейдере, сетка одна)', wt.n >= 12 && wt.def && wt.fast > 0 && wt.moved === wt.fast && wt.steer <= 0.55, JSON.stringify(wt));
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);

@@ -8,6 +8,8 @@
     <id>.mesh.json — сетка (вершины в 16 битах, нормали в 8, координаты текстуры в 16; двоичные данные в base64)
     <id>.webp  — текстура цвета; в альфа-канале — маска фар, фонарей и таблички (светятся ночью)
     manifest.json — размеры, колёса, капот: игра читает его при сборке
+        wheels — [x, y, z, r, полуширина] × 4 (передние слева и справа, задние); wheelTris — [первый треугольник, сколько]
+        у колеса, которое в модели отдельной деталью (треугольники колёс лежат в сетке после кузова), иначе null
 Нужны numpy и Pillow.
 """
 import base64, io, json, os, struct, sys
@@ -109,9 +111,48 @@ def sample(img_arr, uv):
     return img_arr[y, x, :3].astype(np.float64) / 255.0
 
 
-def wheels_of(P, hw):
-    """Колёса по пятнам касания: [x, r, z] × 4 (передние, потом задние; слева — +X) и радиус."""
-    out, rs = [], []
+def tri_parts(P, IDX):
+    """Связные куски сетки: вершины склеиваются по месту (1 мм), куски — по общим треугольникам. → номер куска у каждого треугольника."""
+    key = np.round(P * 1000).astype(np.int64)
+    _, wid = np.unique(key, axis=0, return_inverse=True); wid = wid.reshape(-1)
+    parent = np.arange(wid.max() + 1)
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]; a = parent[a]
+        return a
+    for a, b, c in wid[IDX]:
+        ra = find(a)
+        for v in (b, c):
+            rv = find(v)
+            if rv != ra: parent[rv] = ra
+    root = np.array([find(i) for i in range(len(parent))])
+    return root[wid[IDX[:, 0]]]
+
+
+def tread_circle(P, N, sel, cy, cz, r0):
+    """Круг протектора в плоскости YZ: точки, у которых нормаль смотрит от оси колеса (кромка крыла и борт так не смотрят).
+    Несколько проходов: центр и радиус уточняются, далёкие от круга точки отбрасываются. → (cy, cz, r) или None."""
+    res = None
+    for _ in range(8):
+        dy, dz = P[:, 1] - cy, P[:, 2] - cz; rad = np.hypot(dy, dz) + 1e-9
+        out = (N[:, 1] * dy + N[:, 2] * dz) / ((np.hypot(N[:, 1], N[:, 2]) + 1e-9) * rad)
+        t = sel & (out > 0.85) & (np.abs(N[:, 0]) < 0.55) & (rad > 0.6 * r0) & (rad < 1.3 * r0)
+        if res is not None: t &= np.abs(rad - res[2]) < 0.04
+        if t.sum() < 8: break
+        y, z = P[t, 1], P[t, 2]
+        A = np.c_[y, z, np.ones_like(y)]; s, *_ = np.linalg.lstsq(A, y * y + z * z, rcond=None)
+        cy, cz = s[0] / 2, s[1] / 2; r = float(np.sqrt(max(1e-6, s[2] + cy * cy + cz * cz)))
+        if res is not None and abs(r - res[2]) < 1e-4 and abs(cy - res[0]) < 1e-4 and abs(cz - res[1]) < 1e-4: res = (cy, cz, r); break
+        res = (cy, cz, r)
+    return res
+
+
+def wheels_of(P, N, IDX, hw):
+    """Колёса: [x, y, z, r, hw] × 4 (передние, потом задние; слева — +X), средний радиус и треугольники колёс-деталей.
+    Сначала грубо — по пятнам касания и хордам у земли. Потом, если колесо в модели отдельным куском сетки (обычно так),
+    берётся этот кусок: он крутится целиком, без кусочков крыла. Центр и радиус — по кругу протектора, середина — по ширине
+    колеса. Колесо, слитое с кузовом, вырезается в игре цилиндром по тем же меркам."""
+    rough = []
     for sz in (1, -1):
         for sx in (1, -1):
             q = (P[:, 0] * sx > hw * 0.45) & (P[:, 2] * sz > 0.5)
@@ -124,14 +165,61 @@ def wheels_of(P, hw):
                 if b.sum() >= 2:
                     wz = (P[b, 2].max() - P[b, 2].min()) / 2
                     est.append((wz * wz + ym * ym) / (2 * ym))
-            r = float(np.median(est)) if est else 0.33
-            rs.append(r); out.append([float(cx), 0.0, float(cz)])
-    r = float(np.clip(np.median(rs), 0.26, 0.44))
-    # оси общие для левого и правого колеса, колея симметрична
-    for a, b in ((0, 1), (2, 3)):
-        z = (out[a][2] + out[b][2]) / 2; x = (abs(out[a][0]) + abs(out[b][0])) / 2
-        out[a] = [round(x, 3), round(r, 3), round(z, 3)]; out[b] = [round(-x, 3), round(r, 3), round(z, 3)]
-    return out, round(r, 3)
+            rough.append([float(cx), float(np.median(est)) if est else 0.33, float(cz)])
+    r0 = float(np.clip(np.median([w[1] for w in rough]), 0.26, 0.48))
+    part = tri_parts(P, IDX); cen = P[IDX].mean(1)
+    us, cnt = np.unique(part, return_counts=True); size = dict(zip(us.tolist(), cnt.tolist())); main = int(us[np.argmax(cnt)])
+    got = []
+    for k, (cx, _, cz) in enumerate(rough):
+        # круг протектора по всей области колеса — чтобы искать деталь уже по точному кругу (грубая оценка бывает мала)
+        f0 = tread_circle(P, N, np.abs(P[:, 0] - cx) < 0.3, r0, cz, r0)
+        ccy, ccz, cr = f0 if f0 else (r0, cz, r0)
+        inside = (np.abs(cen[:, 0] - cx) < 0.32) & (np.hypot(cen[:, 1] - ccy, cen[:, 2] - ccz) < cr + 0.08)
+        own = [int(c) for c in np.unique(part[inside]) if c != main and size[int(c)] >= 30 and (inside & (part == c)).sum() >= 0.85 * size[int(c)]]
+        if own:
+            tri = np.flatnonzero(np.isin(part, own)); vi = np.unique(IDX[tri])
+            sel = np.zeros(len(P), bool); sel[vi] = True
+            xs = (float(P[vi, 0].min()), float(P[vi, 0].max()))
+        else:
+            tri = None; sel = (np.abs(P[:, 0] - cx) < 0.3); xs = None
+        if own:
+            # деталь целиком — её рамка и есть круг колеса (низ шины бывает приплюснут — тогда центр от верха)
+            V = P[vi]; ey, ez = float(V[:, 1].max() - V[:, 1].min()), float(V[:, 2].max() - V[:, 2].min())
+            r = max(ey, ez) / 2; cz2 = float(V[:, 2].min() + V[:, 2].max()) / 2
+            cy = float(V[:, 1].min() + V[:, 1].max()) / 2 if abs(ey - ez) < 0.02 else float(V[:, 1].max()) - r
+            fit = (cy, cz2, r)
+        else:
+            fit = f0
+            cy, cz2, r = fit if fit else (r0, cz, r0)
+        got.append([cx, tri, sel, xs, float(cy), float(cz2), float(r), fit is not None])
+    # проверка слитых: колесо стоит на земле (центр на высоте радиуса), радиус как у остальных; иначе — как у колеса напротив
+    good = [g for g in got if g[1] is not None] or [g for g in got if g[7] and abs(g[4] - g[6]) < 0.04]
+    if good:
+        rm = float(np.median([g[6] for g in good]))
+        for k, g in enumerate(got):
+            if g[1] is None and not (g[7] and abs(g[4] - g[6]) < 0.04 and 0.85 * rm < g[6] < 1.15 * rm):
+                m_ = got[k ^ 1]
+                if m_[1] is not None or (m_[7] and abs(m_[4] - m_[6]) < 0.04 and 0.85 * rm < m_[6] < 1.15 * rm): g[4], g[5], g[6] = m_[4], m_[5], m_[6]
+                else: g[4], g[6] = rm, rm
+                g[7] = False
+    # ширина слитого колеса: как у колёс-деталей этой же модели (или 25 см); внешняя сторона — по ободу и боковине
+    # в нижней половине колеса, нормали которых смотрят наружу (крыло — выше оси, его не берём)
+    hws = [(g[3][1] - g[3][0]) / 2 for g in got if g[3]]
+    hwr = float(np.median(hws)) if hws else 0.125
+    out, pieces = [], []
+    for k, (cx, tri, sel, xs, cy, cz2, r, ok) in enumerate(got):  # noqa: B007
+        if xs is None:
+            sg = 1.0 if cx > 0 else -1.0
+            rr = np.hypot(P[:, 1] - cy, P[:, 2] - cz2)
+            t = sel & (rr < 0.95 * r) & (P[:, 1] < cy + 0.05) & (sg * N[:, 0] > 0.6)
+            xo = float(np.percentile(sg * P[t, 0], 90)) if t.sum() > 10 else abs(cx) + hwr
+            xs = tuple(sorted((sg * (xo - 2 * hwr), sg * xo)))
+        out.append([round((xs[0] + xs[1]) / 2, 3), round(cy, 3), round(cz2, 3), round(r, 3), round((xs[1] - xs[0]) / 2, 3)])
+        pieces.append(tri)
+        print(f"  колесо {k}: {'деталь' if tri is not None else 'слито с кузовом'}, центр ({out[-1][0]:+.3f}, {out[-1][1]:.3f}, {out[-1][2]:+.3f}), r {out[-1][3]:.3f}, полуширина {out[-1][4]:.3f}"
+              f"{'' if ok or tri is not None else ' — круг не нашёлся или не сходится, взят как у соседнего колеса'}")
+    wr = round(float(np.mean([w[3] for w in out])), 3)
+    return out, wr, pieces
 
 
 def raster(pos_map, hit, uv3, p3):
@@ -306,7 +394,7 @@ def build(m, spec):
     P[:, 0] *= fit
     N[:, 0] /= fit; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
     P[:, 2] += L0 - P[:, 2].min()
-    wheels, wr = wheels_of(P, Wm * fit / 2)
+    wheels, wr, pieces = wheels_of(P, N, IDX, Wm * fit / 2)
     # капот: высота и где начинается стекло
     midq = np.abs(P[:, 0]) < 0.35
     hoodY = float(np.percentile(P[midq & (P[:, 2] > L1 - 1.0) & (P[:, 2] < L1 - 0.45), 1], 98))
@@ -358,7 +446,13 @@ def build(m, spec):
     uniq, inv = np.unique(key, axis=0, return_inverse=True)
     idx = inv.reshape(-1)[IDX]
     good = (idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])
-    idx = idx[good]
+    # порядок треугольников: сначала кузов, потом колёса-детали по одному — игре хватает номеров первых треугольников колёс
+    lab = np.full(len(IDX), -1)
+    for k, tri in enumerate(pieces):
+        if tri is not None: lab[tri] = k
+    lab = lab[good]; idx = idx[good]
+    order = np.argsort(lab, kind='stable'); idx = idx[order]; lab = lab[order]
+    wheel_tris = [[int(np.flatnonzero(lab == k)[0]), int((lab == k).sum())] if (lab == k).any() else None for k in range(4)]
     nv, ni = len(uniq), idx.size
     wide = nv > 65535
     buf = bytearray(struct.pack('<4sIII6f', b'TXC1', nv, ni, 1 if wide else 0, *pmin, *pmax))
@@ -373,7 +467,7 @@ def build(m, spec):
     print(f'  {mid}: {len(idx)} треугольников, {nv} вершин, сетка {len(buf) // 1024} КБ, текстура {T}px {tb // 1024} КБ; ширина {Wm:.2f}→{Wm * fit:.2f} (кузов игры {W}), высота {H:.2f}, колесо r={wr}, оси {wheels[2][2]} и {wheels[0][2]}')
     meta = {'id': mid, 'group': m['group'], 'kind': kind, 'tris': int(len(idx)), 'verts': int(nv), 'bin': len(buf), 'tex': T, 'webp': tb,
             'L0': round(float(P[:, 2].min()), 3), 'L1': round(float(P[:, 2].max()), 3), 'W': round(Wm * fit, 3), 'H': round(H, 3),
-            'wheels': wheels, 'wr': wr, 'hood': {'y': round(hoodY, 3), 'z0': round(zf, 3), 'z1': round(L1 - 0.14, 3)}}
+            'wheels': wheels, 'wr': wr, 'wheelTris': wheel_tris, 'hood': {'y': round(hoodY, 3), 'z0': round(zf, 3), 'z1': round(L1 - 0.14, 3)}}
     if m['group'] == 'traffic': meta['paint'] = paint_of(rgb); print('  краска:', meta['paint'])
     glass3d = None
     gb = glass_band(P, N, UV, IDX, img, hoodY, H, L0, L1, m.get('glass', {})) if m.get('glass', {}) is not False else None

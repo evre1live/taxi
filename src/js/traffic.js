@@ -76,7 +76,9 @@ export class Traffic {
       const cop = COPS.includes(this.cars.length), pi = this.cars.length % this.protos.length, P = cop ? this.copProto : this.protos[pi];
       // у каждой машины свой материал (текстура и программа общие): так у неё свои стоп-сигналы и поворотники
       const sig = P.tex ? sigUniforms(P.meta) : null;
-      const mesh = new THREE.Mesh(P.geo, P.tex ? carMat(P.tex, {}, null, -1, sig) : P.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = DYN; scene.add(mesh);
+      // колёса-детали модели крутятся и поворачивают прямо в шейдере (сетка у машины одна): центры — у модели, углы — свои у машины
+      const spin = P.tex && P.meta && P.meta.wheelTris && P.geo.attributes.aWheel ? { uWheelC: { value: P.wc || (P.wc = P.meta.wheels.map((w, i) => new THREE.Vector4(w[0], w[1], w[2], i < 2 ? 1 : 0))) }, uSpin: { value: new THREE.Vector2() } } : null;
+      const mesh = new THREE.Mesh(P.geo, P.tex ? carMat(P.tex, {}, null, -1, sig, null, null, spin) : P.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = DYN; scene.add(mesh);
       { const sg = new THREE.PlaneGeometry(P.wid + 1.5, P.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0.035, (P.L0 + P.L1) / 2); const blob = new THREE.Mesh(sg, M.blobMat); blob.renderOrder = 1; mesh.add(blob); if (sig) mesh.add(lampGlow(P.L0, P.L1, P.wid, sig, 0.85)); }
       let boxPeople = null;
       if (P.model === 'traffic-conv') { const pp = boxPeople = new THREE.Mesh(peopleGeo, M.sharedMat); pp.renderOrder = DYN; mesh.add(pp); }
@@ -84,7 +86,7 @@ export class Traffic {
       const bg = new THREE.PlaneGeometry(6.4, 9.2); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, P.L1 + 4.35);
       const beam = new THREE.Mesh(bg, M.beamMat); beam.renderOrder = 8; mesh.add(beam);
       let bar = null; if (cop) { bar = lightBar(P.H || 1.6); mesh.add(bar); }
-      const c = { cop, hot: false, vHot: 15.5, shift: 0, bar, mesh, sig: sig ? sig.uSig.value : null, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: R.range(0.86, 1.1), honk: 0, boxPeople, seats: P.meta ? carSeats(P.meta) : null, seat(i) { return this.seats ? this.seats[i] || null : null; }, seatObj() { return this.mesh; }, conv: P.model === 'traffic-conv' };
+      const c = { cop, hot: false, vHot: 15.5, shift: 0, bar, mesh, sig: sig ? sig.uSig.value : null, spinU: spin ? spin.uSpin.value : null, wr: P.meta ? P.meta.wr : 0.33, wb: P.meta && P.meta.wheels ? P.meta.wheels[0][2] - P.meta.wheels[2][2] : 2.6, spinA: 0, steerV: 0, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: R.range(0.86, 1.1), honk: 0, boxPeople, seats: P.meta ? carSeats(P.meta) : null, seat(i) { return this.seats ? this.seats[i] || null : null; }, seatObj() { return this.mesh; }, conv: P.model === 'traffic-conv' };
       this.cars.push(c); this.place(c);
       c.a = Math.atan2(c.fx, c.fz); mesh.rotation.y = c.a;
     }
@@ -333,6 +335,11 @@ export class Traffic {
       // отпустить перекрёсток, когда уехали
       if (c.rel && c.st === 'edge' && c.s > boxHalf(c.rel, c.e.dx, c.e.dz) + SW * 0.5 + 5) { if (c.rel.lock === c) c.rel.lock = null; if (c.hold === c.rel) c.hold = null; c.rel = null; }
       const ta = Math.atan2(c.fx, c.fz) - (c.latV ? Math.atan2(c.latV, Math.max(c.v, 0.8)) : 0); let d = ta - c.a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; c.a += d * Math.min(1, dt * 9);
+      // колёса: катятся по своему радиусу, передние повёрнуты на угол, который даёт такой поворот машины на такой скорости
+      if (c.spinU && dt > 0) {
+        const yr = d * Math.min(1, dt * 9) / dt, st = Math.max(-0.55, Math.min(0.55, Math.atan2(c.wb * yr, Math.max(c.v, 1.5))));
+        c.steerV += (st - c.steerV) * Math.min(1, dt * 8); c.spinA = (c.spinA + c.v * dt / c.wr) % (Math.PI * 2); c.spinU.set(c.spinA, c.steerV);
+      }
       c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.a;
       // мигалка: синий и красный огни вспыхивают по очереди, каждый — двумя короткими вспышками
       if (c.bar) {

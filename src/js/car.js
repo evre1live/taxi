@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Batch, shade } from './geom.js';
 import { C } from './config.js';
 import { CARS, buildCar, specOf } from './vehicles.js';
-import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, GLASS_TINT, carSeats, paintUniforms, setPaint } from './models.js';
+import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, GLASS_TINT, carSeats, paintUniforms, setPaint, rangeGeo } from './models.js';
 import { queryColliders, surfaceR, nodes, CURB } from './map.js';
 import { makeMain, TEX, addKeepA } from './gfx.js';
 import { DMG } from './rules.js';
@@ -56,7 +56,7 @@ export class PlayerCar {
     scene.add(this.group);
     this.x = 0; this.z = 0; this.a = 0; this.vx = 0; this.vz = 0; this.speed = 0; this.vf = 0; this.vl = 0;
     this.steer = 0; this.roll = 0; this.pitch = 0; this.rollV = 0; this.pitchV = 0; this.bump = 0; this.bumpV = 0;
-    this.locked = false; this.impact = 0; this.skid = 0; this.onWalk = false; this.wheelSpin = 0;
+    this.locked = false; this.impact = 0; this.skid = 0; this.onWalk = false; this.wheelSpin = 0; this.wheelSpinR = 0;
     this.doorOpen = [0, 0]; this.doorTarget = [0, 0]; this.lidOpen = 0; this.lidTarget = 0;
     this.id = null; this.spec = null; this.up = { tires: 0, brakes: 0, engine: 0, susp: 0 };
     this.events = [];
@@ -86,7 +86,9 @@ export class PlayerCar {
       // части делятся между всеми показами модели: геометрия считается один раз
       const PG = tm.partGeo || (tm.partGeo = {});
       const part = (keep, inside) => { const g = inside ? (PG[keep] || (PG[keep] = subGeo(tm.geo, inside))) : tm.geo; const m = new THREE.Mesh(g, carMat(tm.tex, {}, cut, keep, sig, dent, paint)); m.renderOrder = DYN; m.userData.shared = true; return m; }; // тень даёт кузов целиком
-      const body = pr ? part(-1) : new THREE.Mesh(tm.geo, carMat(tm.tex, {}, null, -1, sig, dent, paint)); body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN; body.userData.shared = true;
+      // кузов без колёс-деталей (их треугольники в конце сетки): колёса рисуются сами и крутятся
+      const bodyGeo = tm.bodyTris != null ? (PG.body || (PG.body = rangeGeo(tm.geo, 0, tm.bodyTris))) : tm.geo;
+      const body = pr ? part(-1) : new THREE.Mesh(bodyGeo, carMat(tm.tex, {}, null, -1, sig, dent, paint)); if (pr) body.geometry = bodyGeo; body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN; body.userData.shared = true;
       const xr = new THREE.Mesh(tm.geo, M.xrayMat); xr.renderOrder = DYN - 1; xr.userData.shared = true;
       this.bodyG.add(body, xr, lampGlow(me.L0, me.L1, me.W, sig));
       // стёкла — оболочка кабины; стекло открытой двери не рисуется
@@ -104,13 +106,24 @@ export class PlayerCar {
         // багажник или задняя дверь
         const l = pr.lid; cut.uBoxMin.value[2].set(-l.ax, l.y[0], l.z[0]); cut.uBoxMax.value[2].set(l.ax, l.y[1], l.z[1]);
         const lg = this.lid = new THREE.Group(), lm = part(2, (x, y, z) => Math.abs(x) < l.ax + 0.06 && y > l.y[0] - 0.06 && y < l.y[1] + 0.06 && z > l.z[0] - 0.06 && z < l.z[1] + 0.06); lg.position.set(0, l.hinge[0], l.hinge[1]); lm.position.copy(lg.position).negate(); lg.add(lm); lg.userData.open = l.open; lg.visible = false; this.bodyG.add(lg);
-        // колёса: крутятся и поворачивают; за ними — тёмные ниши, чтобы не просвечивало насквозь
-        const nb = new Batch();
+        // колёса: крутятся и поворачивают; за ними — тёмные ниши, чтобы не просвечивало насквозь.
+        // Колёса висят не на кузове: кузов кренится и приседает, а колёса стоят на земле.
+        // Колесо-деталь модели — свои треугольники целиком (без кусочков крыла). Колесо, слитое с кузовом, вырезается цилиндром
+        // по меркам протектора: рисуется его нижняя половина и её отражение наверх (верх колеса в модели прикрыт крылом,
+        // его кусочки крутились бы вместе с колесом; у отражения шов совпадает сам собой).
+        const nb = new Batch(), WT = me.wheelTris || [];
         this.wheels = me.wheels.map((w, i) => {
-          cut.uWheel.value[i].set(w[0], w[1], w[2], me.wr + 0.008);
-          const piv = new THREE.Group(), spin = new THREE.Group(), m = part(10 + i, (x, y, z) => Math.abs(x - w[0]) < 0.2 && Math.hypot(y - w[1], z - w[2]) < me.wr + 0.07); piv.position.set(w[0], w[1], w[2]); m.position.copy(piv.position).negate(); spin.add(m); piv.add(spin); piv.userData.front = i < 2; this.bodyG.add(piv);
-          const sx = Math.sign(w[0]), xi = Math.abs(w[0]) - 0.19;
-          nb.box2(Math.min(sx * xi, sx * (xi + 0.03)), 0.06, w[2] - me.wr - 0.05, Math.max(sx * xi, sx * (xi + 0.03)), me.wr * 2 + 0.03, w[2] + me.wr + 0.05, 0x1c161e, { f: 63 });
+          const r = w[3] || me.wr, hwW = w[4] || 0.12, piece = WT[i] && tm.bodyTris != null;
+          if (piece) cut.uWheel.value[i].set(0, -9, 0, 0);
+          else { cut.uWheel.value[i].set(w[0], w[1], w[2], r + 0.012); cut.uWheelW.value.setComponent(i, hwW + 0.015); }
+          const piv = new THREE.Group(), spin = new THREE.Group(); piv.position.set(w[0], w[1], w[2]); piv.add(spin);
+          piv.userData = { front: i < 2, x: w[0], y: w[1], z: w[2], r, h: 0 };
+          const add = (geo, keep, flip) => { const m = new THREE.Mesh(geo, carMat(tm.tex, {}, cut, keep, sig, null, paint)); m.renderOrder = DYN; m.castShadow = true; m.userData.shared = true; m.position.set(-w[0], -w[1], -w[2]); const h = new THREE.Group(); if (flip) h.scale.y = -1; h.add(m); spin.add(h); };
+          if (piece) add(PG['w' + i] || (PG['w' + i] = rangeGeo(tm.geo, WT[i][0], WT[i][1])), 20, false);
+          else { const g = PG['c' + i] || (PG['c' + i] = subGeo(tm.geo, (x, y, z) => Math.abs(x - w[0]) < hwW + 0.05 && Math.hypot(y - w[1], z - w[2]) < r + 0.06)); add(g, 30 + i, false); add(g, 30 + i, true); }
+          this.group.add(piv);
+          const sx = Math.sign(w[0]), xi = Math.abs(w[0]) - hwW - 0.06;
+          nb.box2(Math.min(sx * xi, sx * (xi + 0.03)), 0.06, w[2] - r - 0.05, Math.max(sx * xi, sx * (xi + 0.03)), r * 2 + 0.03, w[2] + r + 0.05, 0x1c161e, { f: 63 });
           return piv;
         });
         const niche = new THREE.Mesh(nb.build(), M.sharedMat); niche.renderOrder = DYN; this.bodyG.add(niche);
@@ -134,12 +147,14 @@ export class PlayerCar {
       const L = lidBatch(S, paintCol, spec.kind); this.lid = new THREE.Mesh(L.b.build(), M.sharedMat); this.lid.position.set(L.pivot[0], L.pivot[1], L.pivot[2]); this.lid.userData.open = L.open; this.lid.castShadow = true; this.lid.renderOrder = DYN; this.bodyG.add(this.lid);
       // колёса
       const wg = car.wheel.build();
-      this.wheels = car.wheels.map((w, i) => { const piv = new THREE.Group(); piv.position.set(w[0], w[1], w[2]); const m = new THREE.Mesh(wg, M.sharedMat); m.castShadow = true; m.renderOrder = DYN; piv.add(m); this.group.add(piv); piv.userData.front = i < 2; return piv; });
+      this.wheels = car.wheels.map((w, i) => { const piv = new THREE.Group(); piv.position.set(w[0], w[1], w[2]); const m = new THREE.Mesh(wg, M.sharedMat); m.castShadow = true; m.renderOrder = DYN; piv.add(m); this.group.add(piv); piv.userData = { front: i < 2, x: w[0], y: w[1], z: w[2], r: S.wr, h: 0 }; return piv; });
     }
     // свет фар
     const bg = new THREE.PlaneGeometry(7.4, 10.5); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, S.L1 + 4.95);
     this.beam = new THREE.Mesh(bg, M.beamMat); this.beam.renderOrder = 8; this.group.add(this.beam);
     this.len = S.L1 - S.L0; this.wid = S.W;
+    this.wheelR = this.wheels.length ? this.wheels.reduce((a, w) => a + w.userData.r, 0) / this.wheels.length : S.wr; // колесо катится по своему радиусу
+    this.groundWheels(0, true);
     const sg = new THREE.PlaneGeometry(S.W + 1.5, this.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0, (S.L0 + S.L1) / 2);
     this.blob = new THREE.Mesh(sg, M.blobMat); this.blob.renderOrder = 1; this.blob.userData.own = true; this.group.add(this.blob);
     this.recalc();
@@ -149,7 +164,14 @@ export class PlayerCar {
     const s = this.spec, u = this.up;
     this.P = { vmax: s.vmax * (1 + 0.06 * u.engine) * (1 - DMG.speed * (this.damage || 0)), acc: s.acc * (1 + 0.13 * u.engine), brake: s.brake * (1 + 0.2 * u.brakes), grip: s.grip * (1 + 0.16 * u.tires), wb: this.S.ax1 - this.S.ax0, rollK: 1 - 0.2 * u.susp };
   }
-  place(x, z, a) { this.x = x; this.z = z; this.a = a; this.vx = this.vz = 0; this.speed = 0; this.sync(0); }
+  place(x, z, a) { this.x = x; this.z = z; this.a = a; this.vx = this.vz = 0; this.speed = 0; this.groundWheels(0, true); this.sync(0); }
+  // колёса стоят на земле: на дороге — на асфальте, на тротуаре — на высоте бордюра; каждое колесо само по себе
+  // (въехал одним колесом — кузов наклонится). snap — сразу, без плавного подъёма
+  groundWheels(dt, snap) {
+    const sa = Math.sin(this.a), ca = Math.cos(this.a), k = snap ? 1 : 1 - Math.exp(-dt * 30);
+    for (const w of this.wheels) { const u = w.userData, t = surfaceR(this.x + ca * u.x + sa * u.z, this.z - sa * u.x + ca * u.z); u.h += ((t === 'walk' || t === 'block' ? CURB : 0) - u.h) * k; }
+  }
+  groundY() { const W = this.wheels; return W.length ? W.reduce((a, w) => a + w.userData.h, 0) / W.length : (this.onWalk ? CURB : 0); }
   // in: { thr:-1..1, steer:-1..1 (вправо +), hand:bool, abs:{x,z,mag}|null }
   update(dt, inp, dyn) {
     const P = this.P;
@@ -213,7 +235,11 @@ export class PlayerCar {
     if (surfaceR(this.x, this.z) === 'water') this.rescue();
     for (let i = 0; i < 2; i++) this.doorOpen[i] += (this.doorTarget[i] - this.doorOpen[i]) * Math.min(1, dt * 9);
     this.lidOpen += (this.lidTarget - this.lidOpen) * Math.min(1, dt * 8);
-    this.wheelSpin += this.vf * dt / this.S.wr;
+    // колёса катятся без проскальзывания, по радиусу самой модели; ручник на ходу держит задние — они стоят, машину тащит юзом
+    const wr = this.wheelR || this.S.wr;
+    this.wheelSpin += this.vf * dt / wr;
+    if (!(this.inHand && Math.abs(this.vf) > 0.3)) this.wheelSpinR += this.vf * dt / wr;
+    this.groundWheels(dt);
     if (this.hit && this.impact > 3.3) this.dent(this.hit, this.impact);
     // стоп-сигналы: тормоз на ходу, ручник или стоим; поворотники: руль держат в сторону дольше трети секунды; посадка и высадка — аварийка
     if (this.sigU) {
@@ -225,7 +251,7 @@ export class PlayerCar {
       const brake = (thr < -0.1 && vf > 0.4) || (thr > 0.1 && vf < -0.4) || this.inHand || (Math.abs(vf) < 0.35 && Math.abs(thr) < 0.05) ? 1 : 0;
       const s = this.sigU.uSig.value; s.x += (brake - s.x) * Math.min(1, dt * 18); s.y = this.blinkL; s.z = this.blinkR;
     }
-    this.blob.position.y = (this.onWalk ? CURB : 0) + 0.035;
+    this.blob.position.y = this.groundY() + 0.035;
     this.sync(dt);
   }
   collide(dyn) {
@@ -298,8 +324,20 @@ export class PlayerCar {
   }
   sync() {
     const g = this.group; g.position.set(this.x, 0, this.z); g.rotation.y = this.a;
-    const b = this.bodyG; b.position.y = this.bump * 0.06; b.rotation.z = this.roll; b.rotation.x = this.pitch;
-    for (const w of this.wheels) { w.rotation.y = w.userData.front ? this.steer : 0; w.children[0].rotation.x = this.wheelSpin; }
+    const b = this.bodyG, W = this.wheels;
+    if (W.length === 4) {
+      // кузов на колёсах: подъём и наклон по высоте колёс (бордюр), сверху — крен и клевки подвески
+      const h = (i) => W[i].userData.h, U0 = W[0].userData, U1 = W[1].userData, U2 = W[2].userData;
+      const wb = Math.max(1, U0.z - U2.z), tr = Math.max(0.8, U0.x - U1.x), st = this.steer, ta = Math.tan(Math.abs(st));
+      b.position.y = this.bump * 0.06 + (h(0) + h(1) + h(2) + h(3)) / 4;
+      b.rotation.x = this.pitch - Math.atan2((h(0) + h(1) - h(2) - h(3)) / 2, wb);
+      b.rotation.z = this.roll + Math.atan2((h(0) + h(2) - h(1) - h(3)) / 2, tr);
+      // руль по Аккерману: внутреннее к повороту колесо повёрнуто сильнее (оба катятся вокруг одной точки)
+      let dl = st, dr = st;
+      if (ta > 1e-4) { const R = wb / ta, i = Math.atan(wb / Math.max(0.3, R - tr / 2)), o = Math.atan(wb / (R + tr / 2)); if (st > 0) { dl = i; dr = o; } else { dl = -o; dr = -i; } }
+      W.forEach((w, k) => { const u = w.userData; w.position.y = u.y + u.h; w.rotation.y = k === 0 ? dl : k === 1 ? dr : 0; w.children[0].rotation.x = k < 2 ? this.wheelSpin : this.wheelSpinR; });
+    } else { b.position.y = this.bump * 0.06; b.rotation.z = this.roll; b.rotation.x = this.pitch; }
+    if (this.beam) this.beam.position.y = this.groundY();
     for (const d of this.doors) {
       const o = this.doorOpen[d.userData.side > 0 ? 0 : 1];
       if (d.userData.slide) { d.position.x = d.userData.bx + d.userData.side * Math.min(1, o * 4) * 0.09; d.position.z = d.userData.bz - o * d.userData.slide; }
