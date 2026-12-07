@@ -1626,6 +1626,137 @@
    ]
   },
   {
+   "id": "lm-detail",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Детейлинг",
+   "poi": "detail",
+   "from": "lm-rio#1",
+   "prompt": "a small car detailing and body paint studio with two open bays and no cars inside: a cream and teal stucco building, one bay with a paint spray booth behind clear plastic curtains and a spray gun on a stand, the other bay with a polishing machine on a cart, bright white light panels on the ceiling, shelves with colorful polish bottles and paint cans, a coiled hose reel on the wall, a flat roof with an empty sign board and a pink stripe along the roof edge. No people, no cars, no logos",
+   "w": 14.4,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      28,
+      62
+     ],
+     "sat": 0.45,
+     "val": 0.72,
+     "k": 0.55,
+     "min": 4,
+     "face": "front",
+     "y": [
+      0.3,
+      4.6
+     ],
+     "open": 4
+    },
+    {
+     "hue": [
+      45,
+      95
+     ],
+     "sat": 0.35,
+     "val": 0.82,
+     "k": 1,
+     "min": 3,
+     "y": [
+      2.2,
+      6.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lm-service",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Автосервис",
+   "poi": "service",
+   "from": "lm-rio#1",
+   "prompt": "a car tuning and performance service garage: a wide two-bay workshop of orange brick and grey corrugated steel, two big open roller doors, inside one car raised on a lift and a sports car with its hood open, a wall of stacked tyres and shiny alloy wheels, a red tool cabinet, a black and white checkered floor, a flat roof with an empty sign board and two spot lamps. No people",
+   "w": 15,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      28,
+      62
+     ],
+     "sat": 0.4,
+     "val": 0.72,
+     "k": 0.55,
+     "min": 4,
+     "face": "front",
+     "y": [
+      0.3,
+      4.6
+     ],
+     "open": 4
+    },
+    {
+     "hue": [
+      35,
+      75
+     ],
+     "sat": 0.25,
+     "val": 0.82,
+     "k": 1,
+     "min": 3,
+     "y": [
+      6.8,
+      9.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lm-dealer2",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Автосалон «Модерн»",
+   "poi": "dealer2",
+   "from": "lm-rio#1",
+   "prompt": "a modern car dealership showroom: a sleek two-storey glass cube with a white frame and a slanted overhanging roof, a shiny car on a round turntable inside and another car on a raised platform behind the glass, a polished light floor, a tall slim pylon with an empty sign board, small potted palms by the entrance. No people",
+   "w": 18,
+   "yaw": 0,
+   "glow": [
+    {
+     "hue": [
+      150,
+      210
+     ],
+     "sat": 0.35,
+     "val": 0.45,
+     "k": 1,
+     "min": 3,
+     "y": [
+      0.8,
+      9.5
+     ]
+    },
+    {
+     "hue": [
+      340,
+      370
+     ],
+     "sat": 0.5,
+     "val": 0.5,
+     "k": 0.9,
+     "min": 3,
+     "y": [
+      0.8,
+      9.5
+     ],
+     "x": [
+      -3,
+      3
+     ]
+    }
+   ]
+  },
+  {
    "id": "pd-guy",
    "group": "person",
    "lead": "person",

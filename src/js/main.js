@@ -25,7 +25,7 @@ import { makeArt, laundromat, fishMarket, rioTheatre, buildPier, buildBridges } 
 import { buildPlan } from './landmarks2.js';
 import { CARS, CAR_ORDER, PAINTS, RIMS, lookOf, stockLook } from './vehicles.js';
 import { CAM, CF, CR } from './config.js';
-import { pois, VX, poiById, routeTo, poiDistance, poiTrip, parTime, queryColliders, surfaceR, nodes, edges } from './map.js';
+import { pois, VX, poiById, routeTo, poiDistance, poiTrip, parTime, queryColliders, surfaceR, nodes, edges, PLACE_DO } from './map.js';
 import { People } from './people.js';
 import { loadFolk, loadClips, FOLK_IDS } from './folk.js';
 import { Peds } from './peds.js';
@@ -64,7 +64,7 @@ async function boot() {
   const sound = new Sound(); sound.load(); // записи звука качаются, пока строится город
   const H = {
     click: () => sound.play('click'), deny: () => sound.play('deny'),
-    accept: () => { if (G.state !== 'play') return; if (orders.state === 'offer') orders.accept(); else if (G.fueling) refuel(); else if (G.enter) { if (G.enter.func === 'fuel' || G.enter.func === 'charge') refuel(G.enter.func); else H[G.enter.func === 'shop' ? 'shop' : 'garage'](); } },
+    accept: () => { if (G.state !== 'play') return; if (orders.state === 'offer') orders.accept(); else if (G.fueling) refuel(); else if (G.enter) { const f = G.enter.func; if (f === 'fuel' || f === 'charge') refuel(f); else if (f === 'shop') H.shop(G.enter); else H.garage(f, G.enter); } },
     play: () => {
       setState('play'); sound.start(); sound.setVol(S.set.music, S.set.sfx); sound.play('engine_start'); // сначала состояние: музыка сразу включит радио, а не тему меню
       if (!S.set.seenHelp) { S.set.seenHelp = true; save(); ui.help(input.touch || coarse); G.state = 'help'; }
@@ -78,8 +78,16 @@ async function boot() {
     mapZoom: (d) => { const V = mapv.view(); mapv.zoomTo(mapv.zoom * (d > 0 ? 1.45 : 1 / 1.45), V.w / 2, V.h / 2); },
     mapMe: () => { mapv.x = car.x; mapv.z = car.z; mapv.clampView(); mapv.dirty = true; }, mapClear: () => { clearWay(); ui.mapInfo('', false); mapv.dirty = true; },
     settings: () => { G.ret = G.state === 'pause' ? 'pause' : 'menu'; setState('settings'); },
-    shop: () => { if (busyCop()) return; sound.start(); G.ret = G.state === 'play' ? 'play' : 'menu'; ui.shopSel = S.car; show.show('shop', S.car); setState('shop'); },
-    garage: () => { if (busyCop()) return; sound.start(); G.ret = G.state === 'play' ? 'play' : 'menu'; if (car.dents.length) ui.garSel = 'repair'; show.show('garage', S.car); show.setPart(ui.garSel); setState('garage'); }, // ремонт теперь платный — сам собой кузов не выправляется
+    // открываются только на местах в городе (place — у какого остановился, его имя — в заголовке); без места — для проверок
+    shop: (place = null) => { if (busyCop()) return; sound.start(); G.ret = G.state === 'play' ? 'play' : 'menu'; ui.place = place; ui.shopSel = S.car; show.show('shop', S.car); setState('shop'); },
+    // mode: 'service' — автосервис: улучшения, 'detail' — детейлинг: ремонт кузова и покраска, 'all' — всё (без места, для проверок)
+    garage: (mode = 'all', place = null) => {
+      if (busyCop()) return; sound.start(); G.ret = G.state === 'play' ? 'play' : 'menu'; ui.garMode = mode; ui.place = place;
+      if (mode === 'detail') ui.garSel = car.dents.length ? 'repair' : 'look'; // с вмятинами — сразу к ремонту
+      else if (mode === 'service') { if (!UPG[ui.garSel]) ui.garSel = 'tires'; }
+      else if (car.dents.length) ui.garSel = 'repair'; // ремонт платный — сам собой кузов не выправляется
+      show.show('garage', S.car); show.setPart(ui.garSel); setState('garage');
+    },
     repair: () => { const n = car.dents.length, price = repairPrice(car.damage, n, perks(career.lvl).repair); if (!n) return; if (S.money < price) { sound.play('deny'); return; } S.money -= price; car.repair(); S.dents[S.car] = []; save(); sound.play('repair'); sound.voice('fix_done', 1, 1.6); ui.setMoney(S.money); ui.renderGarage(); },
     repairInfo: () => ({ n: car.dents.length, damage: car.damage, price: repairPrice(car.damage, car.dents.length, perks(career.lvl).repair), speed: Math.round(DMG.speed * car.damage * 100), tips: Math.round(DMG.tips * car.damage * 100) }),
     // развитие для интерфейса: уровень, шкала опыта, что откроет следующий уровень, задания дня
@@ -128,7 +136,7 @@ async function boot() {
   const pier = buildPier(world, A); buildBridges(world);
   const { plan, shore } = buildPlan(world, A);
   ui.loading(0.36, 'Возводим кварталы…'); await frame();
-  buildCity(world, { ...plan, M20: { ov: { SW: laundromat(world, A) } }, M30: { ov: { SE: fishMarket(world, A) } }, E01: { ov: { SE: rioTheatre(world, A) } } });
+  buildCity(world, { ...plan, M20: { ov: { ...plan.M20.ov, SW: laundromat(world, A) } }, M30: { ov: { SE: fishMarket(world, A) } }, E01: { ov: { SE: rioTheatre(world, A) } } });
   ui.loading(0.6, 'Сажаем пальмы…'); await frame();
   buildStreets(world);
   const signals = new Signals(); signals.build(world); // светофоры: мачты — в общую геометрию, лампы и стоп-линии — живые сетки
@@ -488,7 +496,7 @@ async function boot() {
       ui.hint(!E.tank ? 'Здесь бензин — электромобилю нужна зарядка' : full ? 'Бак полон' : lit < 1 ? 'Не хватает денег на бензин' : tch ? `Заправить: <kbd>$${fuelCost(lit, pk)}</kbd>` : `<kbd>E</kbd> — заправить: $${fuelCost(lit, pk)}`); }
     else if (en && en.func === 'charge' && os !== 'offer') { const E = spec(), pk = perks(career.lvl).fuel, kwh = chargeFill(S.bat[S.car], E.bat, S.money, pk), full = E.bat - S.bat[S.car] < 0.3;
       ui.hint(!E.bat ? 'Зарядка — для электромобилей и гибридов' : full ? 'Батарея заряжена' : kwh < 0.5 ? 'Не хватает денег на зарядку' : tch ? `Зарядить: <kbd>$${chargeCost(kwh, pk)}</kbd>` : `<kbd>E</kbd> — зарядить: $${chargeCost(kwh, pk)}`); }
-    else if (en && os !== 'offer') ui.hint(tch ? `Войти: <kbd>${en.name}</kbd>` : `<kbd>E</kbd> — войти: ${en.name}`); else ui.hint(null);
+    else if (en && os !== 'offer') { const what = PLACE_DO[en.func] ? ` · ${PLACE_DO[en.func]}` : ''; ui.hint(tch ? `Войти: <kbd>${en.name}</kbd>${what}` : `<kbd>E</kbd> — войти: ${en.name}${what}`); } else ui.hint(null);
     // маркеры
     const tg = orders.target();
     if (tg && (os === 'toPickup' || os === 'ride')) {

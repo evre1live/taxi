@@ -4,6 +4,7 @@ import { C } from './config.js';
 import { CURB, WATER_Y, MAIN, EAST, BEACH, Z0, addRect, addCircle, poiById, blockById } from './map.js';
 import { rng, shade, mixc } from './geom.js';
 import { building, frameS, frameE, glass, win, door, awning, signQuad, hipRoof, porthole, FF, STYLES } from './buildings.js';
+import { rr } from './gfx.js';
 import { PROTO, GW, GN, GL, halo, glowQuad, pool, bougainvillea, umbrella, tableSet, crate, fruitTray, hedge } from './props.js';
 import { lampAt, palmPit } from './street.js';
 import { paveRect, grassRect, gardenStrip, yard, quadBlock, rowBlock } from './city.js';
@@ -19,6 +20,12 @@ export function makeArt2(atlas, A) {
   A.gas = atlas.board('БЕНЗИН', { px: 60, ls: 5, bg: '#fff6ea', fg: '#c8362c', border: '#3f8f86', radius: 10, bw: 6 });
   A.charge = atlas.board('ЗАРЯДКА', { px: 60, ls: 5, bg: '#17332f', fg: '#62eeae', border: '#62eeae', radius: 10, bw: 6 });
   A.garage = atlas.board('ГАРАЖ «У РАУЛЯ»', { px: 60, ls: 3, bg: '#ffc93a', fg: '#2a2230', border: '#2a2230', radius: 6, bw: 5 });
+  // места для машины (этап 9.1): щиты под размер пустых щитов моделей, буквы на крыше второго автосалона
+  const BD = BOARDS['lm-detail'], BS = BOARDS['lm-service'], dst = { bg: '#fff6ea', border: '#2f8f86', fg: '#2a7f78', fg2: '#4a2238' };
+  A.detail = board2(atlas, 'ДЕТЕЙЛИНГ', 'БЛЕСК', BD.w / BD.h, dst);
+  A.detail2 = board2(atlas, 'ДЕТЕЙЛИНГ', 'ГЛЯНЕЦ', BD.w / BD.h, dst);
+  A.service = board2(atlas, 'АВТОСЕРВИС', 'ТУРБО', BS.w / BS.h, { bg: '#2a2230', border: '#ff7a2f', fg: '#ffc93a', fg2: '#fff6ea' });
+  A.dealer2 = letters(atlas, 'МОДЕРН', { px: 90, fg: '#fff6ea', stroke: '#2f8f86' });
   A.casino = letters(atlas, 'КАЗИНО', { px: 84, fg: '#ffe08a', stroke: '#7a1a4a' });
   A.fortuna = atlas.neon('Фортуна', { px: 110, color: '#ffd84a', pad: 0.35 });
   A.neon = atlas.neon('Неон', { px: 120, color: '#5fe0ff', pad: 0.35 });
@@ -262,6 +269,140 @@ function garage(world, A) {
     pool(ch.halo, cx - 2.6, z1 + 1.6, 9, 0x7a5a28);
     if (zb - z0 > 6) yard(world, x0, z0, x1, zb - 0.6, R);
     P.door = { x: cx - 2.7, z: z1 + 0.6 };
+  };
+}
+
+// ---------- места для машины: детейлинг, автосервис, второй автосалон (модели Tripo, этап 9.1) ----------
+// Щиты на крышах моделей пустые — поверх кладётся своя вывеска. Место щита в координатах модели: x — середина, y — низ, w × h,
+// z — лицо щита. Снято по сетке (вершины выше крыши, нормаль к +Z) при высоте модели H; при другом масштабе — пропорционально.
+const BOARDS = {
+  'lm-detail': { H: 11.53, x: 2.845, y: 9.02, w: 4.89, h: 2.47, z: -3.58 },
+  'lm-service': { H: 10.24, x: -1.35, y: 8.34, w: 4.26, h: 1.87, z: -0.88 },
+};
+// видимые края моделей (выше тротуара) при той же высоте H; box в манифесте — вместе с плитой, которая уходит под тротуар
+const VIS = { 'lm-detail': { H: 11.53, x0: -7.1, x1: 7.1, z1: 5.31 }, 'lm-service': { H: 10.24, x0: -7.29, x1: 7.35, z1: 7.1 }, 'lm-dealer2': { H: 12.99, x0: -6.94, x1: 9.75, z1: 8.54 } };
+const vis = (id) => { const M = MODELS[id], V = VIS[id], k = M.H / V.H; return { x0: V.x0 * k, x1: V.x1 * k, open: V.z1 * k - M.wall[3] }; }; // open — насколько стойки, машины и пальмы выходят за фасад
+// щит в две строки: сверху мелко — что за место, снизу крупно — имя
+function board2(atlas, top, name, asp, o) {
+  const H = 240, W = Math.round(H * asp);
+  return atlas.add(W, H, (g, w, h) => {
+    g.fillStyle = o.bg; rr(g, 0, 0, w, h, 22); g.fill();
+    g.strokeStyle = o.border; g.lineWidth = 12; rr(g, 9, 9, w - 18, h - 18, 16); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `700 ${Math.round(h * 0.17)}px Oswald`; g.fillStyle = o.fg2; g.fillText(top, w / 2, h * 0.3, w - 70);
+    g.font = `700 ${Math.round(h * 0.42)}px Oswald`; g.fillStyle = o.fg; g.fillText(name, w / 2, h * 0.65, w - 70);
+  });
+}
+function roofBoard(S, tb, rect) {
+  const B = BOARDS[S.id], k = S.meta.H / B.H;
+  tb.setM(frameS(S.x, S.z + B.z * k + 0.04, S.y)); signQuad(tb, rect, B.x * k, B.y * k, B.h * k, 0); tb.setM(null);
+  return { x: S.x + B.x * k, y: S.y + (B.y + B.h / 2) * k, z: S.z + B.z * k };
+}
+const clampX = (v, a, b) => Math.max(a, Math.min(b, v));
+// вёдра с пеной
+function buckets(b, x, z, n = 2) {
+  for (let i = 0; i < n; i++) { const bx = x + i * 0.55, c = i % 2 ? 0x5fb8ff : 0xff8fa8; b.cyl(bx, CURB, z, 0.2, 0.17, 0.36, 10, c, { top: shade(c, 0.85) }); b.cyl(bx, CURB + 0.36, z, 0.17, 0.12, 0.08, 10, 0xffffff); addCircle(bx, z, 0.22, 'drum'); }
+}
+
+// стоянка позади места для машины: машины клиентов ждут очереди (узкий участок — обычный двор)
+function backLot(world, x0, z0, x1, z1, R) {
+  const w = x1 - x0, d = z1 - z0;
+  if (w < 7 || d < 5.6) { if (w >= 3 && d >= 3) yard(world, x0, z0, x1, z1, R); return; }
+  paveRect(world, x0, z0, x1, z1, 0xd8cec8);
+  const b = world.at((x0 + x1) / 2, (z0 + z1) / 2).main, n = Math.min(5, Math.floor((w - 1.2) / 3.1)), pz = z0 + Math.min(d, 6.2) / 2 + 0.1;
+  const cols = [0xff8fa8, 0x5fb8ff, 0xffd98a, 0x8fd9bb, 0xfff6ea, 0xc9a0ff, 0xff7f66], kinds = ['sedan', 'wagon', 'conv', 'van'];
+  for (let i = 0; i <= n; i++) b.box(x0 + 0.6 + i * 3.1, CURB + 0.004, pz, 0.1, 0.01, 4.4, 0xfff6ea, { f: 4 });
+  for (let i = 0; i < n; i++) {
+    if (R() < 0.35) continue;
+    const px = x0 + 0.6 + (i + 0.5) * 3.1, c = carSolid(R.pick(kinds), { body: R.pick(cols) });
+    b.stamp(c.b, px, CURB, pz, R() < 0.5 ? 0 : Math.PI); addRect(px - 1.0, pz - 2.45, px + 1.0, pz + 2.45, 'car');
+  }
+  if (d > 7.5) gardenStrip(world, x0 + 0.3, pz + 2.9, x1 - 0.3, z1 - 0.3, R, { palms: false });
+}
+
+// Детейлинг: ремонт кузова и покраска. Студия с двумя открытыми боксами; на площадке перед ней — машина, которую полируют,
+// мастер, вёдра с пеной; на щите крыши — название. Ночью в боксах свет (огни модели), на площадке — пятна света.
+function detailShop(world, A, id) {
+  return (w, x0, z0, x1, z1, R) => {
+    const P = poiById(id), M = MODELS['lm-detail'];
+    if (!M) { building(world, x0, z0, x1, z1, { seed: R.int(1, 1e6), style: STYLES[4], floors: 1, shopS: true, roof: 'flat' }); return; }
+    const V = vis('lm-detail'), cx = clampX(P.stop.x, x0 - V.x0 + 0.3, x1 - V.x1 - 0.3), open = V.open;
+    const S = placeModel(world, 'lm-detail', 0, cx, z1 - 6.0); // перед боксами — площадка 6 м: на ней машина
+    const [hx0, hz0, hx1, hz1] = S.rect, ch = world.at(cx, z1 - 3), b = ch.main, bay = (hx1 - hx0) / 4;
+    paveRect(world, Math.max(x0, hx0 - 1.6), hz1 + 0.02, Math.min(x1, hx1 + 1.6), z1, 0xe4eeee);
+    const bd = roofBoard(S, ch.sign, A[id]);
+    halo(ch.halo, bd.x, bd.y, bd.z + 1.2, 5.6, 0x173a36);
+    // машина на полировке — вдоль фасада перед левым боксом
+    const cz = hz1 + open + 2.4, car = carSolid(R() < 0.5 ? 'sedan' : 'conv', { body: R.pick([0xff8fa8, 0x5fb8ff, 0xffd98a, 0x8fd9bb, 0xf58fa0]) });
+    b.stamp(car.b, cx - bay, CURB, cz, Math.PI / 2); addRect(cx - bay - 2.35, cz - 0.95, cx - bay + 2.35, cz + 0.95, 'car');
+    world.person(cx - bay + 0.6, cz + 1.4, Math.PI, { top: 0xfff6ea, bottom: 0x2f8f86, hat: 'cap', hatCol: 0x2f8f86, skin: 0xb07a55 });
+    buckets(b, cx - bay + 2.9, cz + 0.6);
+    world.person(cx + bay + 0.8, hz1 + open + 1.0, -0.4, { top: 0x2f8f86, bottom: 0x3a4a6a, apron: 0xfff6ea, skin: 0xc98a6a });
+    for (const s of [-1, 1]) pool(ch.halo, cx + s * bay, hz1 + 1.6, 8.5, 0x6a5a3a);
+    pool(ch.halo, cx - bay, cz, 7, 0x4a4a40);
+    // по бокам — цветы в кадках, позади — двор
+    for (const px of [hx0 - 0.9, hx1 + 0.9]) if (px > x0 + 0.6 && px < x1 - 0.6) { b.stamp(PROTO.plants[R.int(0, 6)], px, CURB, z1 - 1.0, R() * 6, 1.2); addCircle(px, z1 - 1.0, 0.5, 'pot'); }
+    if (hz0 - z0 > 4) backLot(world, x0, z0, x1, hz0 - 0.6, R);
+    P.door = { x: cx + bay, z: z1 + 0.6 }; P.site = S;
+  };
+}
+
+// Автосервис: улучшения. Мастерская с двумя подъёмниками (машины в боксах — часть модели); перед ней бетон с пятнами масла,
+// механик; на щите крыши — название; позади — цех.
+function serviceShop(world, A, id) {
+  return (w, x0, z0, x1, z1, R) => {
+    const P = poiById(id), M = MODELS['lm-service'];
+    if (!M) { building(world, x0, z0, x1, z1, { seed: R.int(1, 1e6), style: STYLES[0], floors: 1, shopS: true, roof: 'flat' }); return; }
+    const V = vis('lm-service'), cx = clampX(P.stop.x, x0 - V.x0 + 0.3, x1 - V.x1 - 0.3), open = V.open;
+    const S = placeModel(world, 'lm-service', 0, cx, z1 - open - 0.4);
+    const [hx0, hz0, hx1, hz1] = S.rect, ch = world.at(cx, z1 - 3), b = ch.main, bay = (hx1 - hx0) / 4;
+    paveRect(world, Math.max(x0, hx0 - 0.8), hz1 + 0.02, Math.min(x1, hx1 + 0.8), z1, 0xd2c4bc);
+    for (const [ox, oz, r] of [[-bay - 0.6, 1.4, 0.6], [bay + 0.4, 2.2, 0.5], [0.3, 0.9, 0.35]]) b.disc(cx + ox, CURB + 0.012, hz1 + oz, r, 9, 0x8a7068, { f: 4 });
+    const bd = roofBoard(S, ch.sign, A[id]);
+    halo(ch.halo, bd.x, bd.y, bd.z + 1.2, 5.2, 0x4a2a10);
+    world.person(cx + 0.2, hz1 + open + 0.5, 0.3, { top: 0x2a2230, bottom: 0x2a2230, hat: 'cap', hatCol: 0xff7a2f, apron: 0xff7a2f, skin: 0xb07a55 });
+    for (const s of [-1, 1]) pool(ch.halo, cx + s * bay, hz1 + 1.4, 9, 0x7a5a28);
+    // позади — цех со стопкой шин на крыше
+    const zb = Math.max(z0, hz0 - 12);
+    if (hz0 - zb > 4) { const an = annex(world, x0, zb, x1, hz0 - 0.03, 5.2, 0xd9733a, { seed: 47, roof: 0xc9b0a8 }); for (let i = 0; i < 4; i++) b.cyl(x0 + 3 + (i % 2) * 0.8, an.H + Math.floor(i / 2) * 0.24, zb + 3 + (i % 2) * 0.5, 0.36, 0.36, 0.24, 10, C.tire, { top: 0x4a4250 }); }
+    if (zb - z0 > 4) backLot(world, x0, z0, x1, zb - 0.6, R);
+    P.door = { x: cx, z: z1 + 0.6 }; P.site = S;
+  };
+}
+
+// Второй автосалон «Модерн»: стеклянный салон в два этажа с машинами внутри, перед ним столб-вывеска и пальмы — модель из Tripo;
+// слева — площадка с машинами на продажу под флажками, на крыше — буквы.
+function dealer2Lot(world, A, id) {
+  return (w, x0, z0, x1, z1, R) => {
+    const P = poiById(id), M = MODELS['lm-dealer2'];
+    if (!M) { building(world, x0, z0, x1, z1, { seed: R.int(1, 1e6), style: STYLES[1], floors: 2, shopS: true, roof: 'flat' }); return; }
+    const V = vis('lm-dealer2'), cx = clampX(P.stop.x, x0 - V.x0 + 7.5, x1 - V.x1 - 0.3), open = V.open;
+    const S = placeModel(world, 'lm-dealer2', 0, cx, z1 - open - 0.4);
+    const [hx0, hz0, hx1, hz1] = S.rect, ch = world.at(cx, z1 - 4), b = ch.main, tb = ch.sign;
+    paveRect(world, x0, hz1 + 0.02, Math.min(x1, hx1 + 3.4), z1, 0xf0e4d6);
+    // буквы на краю крыши
+    const ry = M.H - CURB - 0.08;
+    tb.setM(frameS(cx, hz1 + 0.06)); signQuad(tb, A.dealer2, (M.wall[0] + M.wall[2]) / 2, ry, 1.25, 0); tb.setM(null);
+    halo(ch.halo, cx, M.H + 0.6, hz1 + 1.0, 7.5, 0x173a36);
+    // площадка с машинами на продажу
+    const fb = world.at((x0 + cx + V.x0) / 2, z1 - 4).main, cols = [0xff8fa8, 0x5fb8ff, 0xffd98a, 0x8fd9bb, 0xfff6ea], kinds = ['conv', 'sedan', 'wagon'];
+    const lx = cx + V.x0 - 0.3, n = Math.max(0, Math.min(3, Math.floor((lx - x0 - 0.6) / 4.1)));
+    for (let i = 0; i < n; i++) {
+      const px = lx - 1.8 - i * 4.1, pz = z1 - 4.2, c = carSolid(kinds[(i + 1) % 3], { body: cols[(i * 2 + 1) % 5] });
+      fb.box(px, CURB, pz, 3.4, 0.14, 5.6, 0xfff0d6, { f: 55 }); fb.stamp(c.b, px, CURB + 0.14, pz, -0.25 + i * 0.18); addRect(px - 1.7, pz - 2.8, px + 1.7, pz + 2.8, 'car');
+    }
+    if (n) { // гирлянда флажков над площадкой
+      const fl = [0x2f8f86, 0xfff6ea, 0xff8fa8, 0xffc94a], ax = x0 + 0.6, bx2 = lx - 0.2, az = z1 - 0.8;
+      fb.cyl(ax, CURB, az, 0.06, 0.05, 4.6, 5, 0xe9e2d8); fb.cyl(bx2, CURB, az, 0.06, 0.05, 4.6, 5, 0xe9e2d8); addCircle(ax, az, 0.14, 'pole'); addCircle(bx2, az, 0.14, 'pole');
+      const m = Math.round((bx2 - ax) / 0.55);
+      for (let i = 0; i < m; i++) { const t0 = i / m, t1 = (i + 1) / m, sag = t => CURB + 4.5 - Math.sin(Math.PI * t) * 0.6; const p0 = [ax + (bx2 - ax) * t0, sag(t0), az], p1 = [ax + (bx2 - ax) * t1, sag(t1), az]; fb.leaf(p0, p1, [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 - 0.5, az], fl[i % 4], fl[i % 4], shade(fl[i % 4], 0.9), 0, 0, 0.5); }
+      pool(ch.halo, (x0 + lx) / 2, z1 - 4, 10, 0x5a5040);
+    }
+    // свет: в салоне (стёкла первого этажа светятся от пятна на полу) и перед входом
+    pool(ch.halo, cx - 3, (hz0 + hz1) / 2 + 1.5, 11, 0xa08c66); pool(ch.halo, cx + 3, (hz0 + hz1) / 2 + 1.5, 11, 0xa08c66); pool(ch.halo, cx, hz1 + 2.4, 12, 0x6a5a40);
+    world.person(cx - 2.2, hz1 + 1.6, 0.2, { top: 0xfff6ea, bottom: 0x2a3a5a, bag: null }); world.person(cx + 3.4, hz1 + 3.0, -2.6, { top: 0xff8fa8, legs: 'shorts' });
+    if (hz0 - z0 > 5) backLot(world, x0, z0, x1, hz0 - 0.8, R);
+    P.door = { x: cx, z: z1 + 0.6 }; P.site = S;
   };
 }
 
@@ -656,9 +797,11 @@ export function buildPlan(world, A) {
   fruitStand(world, A, -9.7, 15.5, Math.PI / 2, 9);
   const plan = {
     M10: hallBlock(world, A), M21: parkBlock(world, A), M12: hotelBlock(world, A), M01: dealerBlock(world, A),
-    M32: { tpl: 'rows', ov: { S2: garage(world, A) } }, E10: { ov: { SW: gasStation(world, A, 'gas2') } }, E11: casinoBlock(world, A), E02: clubBlock(world, A), M11: cafeBlock(world, A),
+    M32: { tpl: 'rows', ov: { S2: garage(world, A) } }, E10: { ov: { SW: gasStation(world, A, 'gas2'), SE: dealer2Lot(world, A, 'dealer2') } }, E11: casinoBlock(world, A), E02: clubBlock(world, A), M11: cafeBlock(world, A),
     M02: villaBlock(world, A, true), E00: villaBlock(world, A, false),
-    M00: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge') } }, M31: { tpl: 'rows', ov: { S2: gasStation(world, A, 'gas') } }, M22: { tpl: 'rows' }, E12: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge2') } },
+    M00: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge'), S3: detailShop(world, A, 'detail2') } }, M31: { tpl: 'rows', ov: { S2: gasStation(world, A, 'gas') } }, M22: { tpl: 'rows' },
+    E12: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge2'), S3: serviceShop(world, A, 'service') } },
+    M20: { ov: { SE: detailShop(world, A, 'detail') } }, // прачечная в SW этого квартала — в main.js
   };
   return { plan, shore };
 }

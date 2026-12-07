@@ -491,6 +491,44 @@
       ],
       "concept": "c578a690-ed33-444f-8db9-d3a17f0e4eda",
       "model": "6a7c2f01-e4d0-4d96-bba5-d902e7c057fb"
+    },
+    "lm-dealer2": {
+      "concepts": [
+        {
+          "task": "1ebe0576-c44d-41ec-a8ad-39e0848a3bce",
+          "file": "art/tripo/raw/lm-dealer2-concept1.png"
+        }
+      ],
+      "concept": "1ebe0576-c44d-41ec-a8ad-39e0848a3bce",
+      "model": "19bcf9a7-0b3b-4c94-88aa-fb7ce484beee"
+    },
+    "lm-service": {
+      "concepts": [
+        {
+          "task": "c8f00e5f-036b-4e53-83d5-0b47aa2ba751",
+          "file": "art/tripo/raw/lm-service-concept1.png"
+        }
+      ],
+      "concept": "c8f00e5f-036b-4e53-83d5-0b47aa2ba751",
+      "model": "07e5f871-56cf-4311-93e1-d151d07d24eb"
+    },
+    "lm-detail": {
+      "concepts": [
+        {
+          "task": "9bf011c7-ffc8-44a7-be32-6ef7ec029928",
+          "file": "art/tripo/raw/lm-detail-concept1.png"
+        },
+        {
+          "task": "8f484a99-6f7c-4741-be07-e11ed59a7ee3",
+          "file": "art/tripo/raw/lm-detail-concept2.png"
+        },
+        {
+          "task": "a904f7f5-f2f6-4840-8518-b5142c362113",
+          "file": "art/tripo/raw/lm-detail-concept3.png"
+        }
+      ],
+      "concept": "a904f7f5-f2f6-4840-8518-b5142c362113",
+      "model": "81f7b555-d08f-4b14-8e28-845641fcafa0"
     }
   },
   "ledger": [
@@ -1283,6 +1321,62 @@
       "label": "taxi-canela модель",
       "type": "image_to_model",
       "task": "421f3174-58c2-4f85-a34e-d9b9deb569c3",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T10:29:51.311Z",
+      "label": "lm-dealer2 образец",
+      "type": "generate_image",
+      "task": "1ebe0576-c44d-41ec-a8ad-39e0848a3bce",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T10:29:59.646Z",
+      "label": "lm-service образец",
+      "type": "generate_image",
+      "task": "c8f00e5f-036b-4e53-83d5-0b47aa2ba751",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T10:34:55.174Z",
+      "label": "lm-detail образец",
+      "type": "generate_image",
+      "task": "9bf011c7-ffc8-44a7-be32-6ef7ec029928",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T10:36:00.140Z",
+      "label": "lm-detail образец",
+      "type": "generate_image",
+      "task": "8f484a99-6f7c-4741-be07-e11ed59a7ee3",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T10:36:23.825Z",
+      "label": "lm-service модель",
+      "type": "image_to_model",
+      "task": "07e5f871-56cf-4311-93e1-d151d07d24eb",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T10:36:24.722Z",
+      "label": "lm-dealer2 модель",
+      "type": "image_to_model",
+      "task": "19bcf9a7-0b3b-4c94-88aa-fb7ce484beee",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T10:37:24.041Z",
+      "label": "lm-detail образец",
+      "type": "generate_image",
+      "task": "a904f7f5-f2f6-4840-8518-b5142c362113",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T10:41:07.275Z",
+      "label": "lm-detail модель",
+      "type": "image_to_model",
+      "task": "81f7b555-d08f-4b14-8e28-845641fcafa0",
       "credits": 40
     }
   ]

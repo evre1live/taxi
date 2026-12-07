@@ -25,11 +25,11 @@ await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.stor
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
 ok('модели такси загружены', await ev(`return ['taxi-palma', 'taxi-marina', 'taxi-costa'].every(k => d.model(k) && d.model(k).geo.index.count > 9000)`));
 ok('машина игрока — модель из Tripo', await ev(`return d.car.model`) === 'taxi-palma');
-ok('знаковые места: модели зданий встали вместо заглушек', await ev(`const s = d.world.sites; return s.length === 19 && s.every(x => x.mesh && !x.ph && x.mesh.parent === d.world.group && x.mesh.geometry.index.count > 30000)`), await ev(`return JSON.stringify(d.world.sites.map(x => [x.id, !!x.mesh, !!x.ph]))`));
+ok('знаковые места: модели зданий встали вместо заглушек', await ev(`const s = d.world.sites; return s.length === 23 && s.every(x => x.mesh && !x.ph && x.mesh.parent === d.world.group && x.mesh.geometry.index.count > 30000)`), await ev(`return JSON.stringify(d.world.sites.map(x => [x.id, !!x.mesh, !!x.ph]))`));
 ok('стены модели — препятствие, вход — у остановки', await ev(`const s = d.world.sites.find(x => x.id === 'lm-rio'), p = d.poiById('rio'), r = s.rect; const hit = d.queryColliders((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 4, []).some(c => c.tag === 'b' && Math.abs(c.x0 - r[0]) < 0.01 && Math.abs(c.z1 - r[3]) < 0.01); return hit && Math.abs((r[0] + r[2]) / 2 - p.stop.x) < 0.5 && r[3] < p.stop.z && p.stop.z - r[3] < 8`));
 await page.waitForFunction(() => window.__dbg.G.aoN >= 2, null, { timeout: 20000 }).catch(() => {});
 ok('тени в углах пересняты с моделями зданий', await ev(`return d.G.aoN >= 2 && !!d.G.ao && d.U.uAo.value === d.G.ao.rt.texture`), 'съёмок: ' + await ev(`return d.G.aoN || 1`));
-ok('у каждого адреса города своя модель (у двух заправок — одна на двоих; две зарядки собраны в коде)', await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)), ch = d.pois.filter(p => p.func === 'charge'); return d.pois.length === 20 && ch.length === 2 && ch.every(p => p.model === null) && d.pois.filter(p => p.func !== 'charge').every(p => have.has(p.model || p.id)) && d.world.sites.filter(x => x.id === 'lm-gas').length === 2`), await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)); return d.pois.filter(p => !have.has(p.model || p.id)).map(p => p.id).join(',')`));
+ok('у каждого адреса города своя модель (у двух заправок и у двух детейлингов — одна на двоих; две зарядки собраны в коде)', await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)), ch = d.pois.filter(p => p.func === 'charge'); return d.pois.length === 24 && ch.length === 2 && ch.every(p => p.model === null) && d.pois.filter(p => p.func !== 'charge').every(p => have.has(p.model || p.id)) && d.world.sites.filter(x => x.id === 'lm-gas').length === 2 && d.world.sites.filter(x => x.id === 'lm-detail').length === 2`), await ev(`const have = new Set(d.world.sites.map(x => x.meta.poi)); return d.pois.filter(p => !have.has(p.model || p.id)).map(p => p.id).join(',')`));
 ok('огни модели светят вечером и отражаются в асфальте', await ev(`const m = d.model('lm-rio'); return m.meta.glow && m.meta.lights.length >= 3 && m.mat.map === m.tex && m.tex.image.width === 1024`));
 ok('поток — из моделей, кузова перекрашены', await ev(`return d.traffic.protos.length >= 10 && d.traffic.protos.every(p => p.model) && new Set(d.traffic.protos.map(p => p.tex.uuid)).size === d.traffic.protos.length`));
 ok('в магазине миниатюры шести машин, все разные', await ev(`const ids = Object.keys(d.CARS); return ids.length === 6 && ids.every(k => (d.ui.thumbs[k] || '').length > 2000) && new Set(ids.map(k => d.ui.thumbs[k])).size === 6`));
@@ -769,6 +769,35 @@ ok('колёса по точным меркам: колесо-деталь мо�
 ok('кузов кренится — колёса стоят на земле; качение без проскальзывания; на ручнике задние стоят; руль по Аккерману', wk.roll.inGroup && wk.roll.body === 0.08 && wk.roll.wheel === '0,0,0,0' && Math.abs(wk.roll1 - wk.dist) < 0.02 * wk.dist && Math.abs(wk.rear1 - wk.dist) < 0.02 * wk.dist && Math.abs(wk.hand.front) > 0.5 && wk.hand.rear === 0 && wk.ack.ok, JSON.stringify(wk));
 ok('бордюр: колёса одной стороны на тротуаре — кузов поднят и наклонён, колёса той стороны выше на бордюр', !!wcb.h && Math.abs(wcb.body - wcb.want) < 1e-3 && Math.abs(wcb.want) > 0.05 && Math.abs(wcb.y - 0.07) < 0.005 && wcb.wy === wcb.h, JSON.stringify(wcb));
 ok('у машин потока колёса крутятся и поворачивают (в шейдере, сетка одна)', wt.n >= 12 && wt.def && wt.fast > 0 && wt.moved === wt.fast && wt.steer <= 0.55, JSON.stringify(wt));
+// 7с. места для машины: детейлинг (ремонт и покраска), автосервис (улучшения), автосалон (продажа) — по два каждого вида в разных частях города;
+// модели Tripo, щиты с названиями; у входа подсказка, что там делают; экран показывает только своё, в заголовке — имя места
+const pl = await ev(`const F = { shop: [], service: [], detail: [] }; for (const p of d.pois) if (F[p.func]) F[p.func].push(p.id);
+  const NEW = ['dealer2', 'service', 'detail', 'detail2'], site = {}, gap = {};
+  for (const id of NEW) { const P = d.poiById(id), S = P.site; site[id] = S && S.mesh ? S.id : null; gap[id] = S ? +(P.stop.z - (S.z + S.meta.wall[3])).toFixed(1) : null; }
+  const spread = Object.fromEntries(Object.entries(F).map(([k, ids]) => { const [a, b] = ids.map(d.poiById); return [k, Math.round(Math.hypot(a.stop.x - b.stop.x, a.stop.z - b.stop.z))]; }));
+  return { F, site, gap, spread, svc: NEW.every(id => d.poiById(id).svc), rides: d.pois.filter(p => !p.svc).some(p => NEW.includes(p.id)) }`);
+const pe = [];
+for (const id of ['detail', 'service', 'dealer2', 'garage', 'detail2']) {
+  await ev(`if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9; d.car.repair(); d.S.dents[d.S.car] = []; ${id === 'detail2' ? `d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6);` : ''} d.tp('${id}'); d.sim(0.5);`); await frames(page, 2);
+  pe.push(await ev(`const en = d.G.enter ? d.G.enter.id : null, hint = document.querySelector('#hint').textContent; d.H.accept(); const shop = d.G.state === 'shop';
+    const r = { id: '${id}', en, hint, st: d.G.state, head: document.querySelector(shop ? '#sh-head' : '#g-head').textContent, items: shop ? '' : [...document.querySelectorAll('#s-garage .g-item')].map(e => e.dataset.up).join(), note: shop ? '' : (document.querySelector('#s-garage .g-note') || {}).textContent || '', sel: d.ui.garSel }; d.H.back(); return r;`));
+  await frames(page, 2);
+}
+await ev(`d.car.repair(); d.S.dents[d.S.car] = []; d.H.garage();`); await frames(page, 2); // без места (только для проверок) — всё
+const pm = await ev(`const r = { st: d.G.state, head: document.querySelector('#g-head').textContent, items: [...document.querySelectorAll('#s-garage .g-item')].map(e => e.dataset.up).join(), menu: [...document.querySelectorAll('#s-menu [data-a]')].map(e => e.dataset.a).join() }; d.H.back(); return r;`); await frames(page, 2);
+await ev(`d.openMap(); const V = d.mapv.view(); d.mapv.zoomTo(d.MAPZ.min, V.w / 2, V.h / 2);`); await frames(page, 3); // весь город
+const pmap = await ev(`const ids = d.mapv.labels.map(l => l.poi.id); d.closeMap(); return ['dealer2', 'service', 'detail', 'detail2'].filter(id => !ids.includes(id))`); await frames(page, 2);
+const byId = Object.fromEntries(pe.map(r => [r.id, r]));
+ok('места для машины: по два автосалона, автосервиса и детейлинга в разных частях города, модели Tripo стоят фасадом к остановке; пассажиры туда не ездят',
+  pl.F.shop.length === 2 && pl.F.service.length === 2 && pl.F.detail.length === 2 && Object.values(pl.spread).every(v => v > 120) && Object.values(pl.site).every(Boolean)
+  && Object.values(pl.gap).every(g => g > 3 && g < 13) && pl.svc && !pl.rides && pmap.length === 0, JSON.stringify({ pl, pmap }));
+ok('у входа — что там делают; детейлинг: ремонт и покраска (с вмятинами — сразу ремонт), автосервис и гараж: улучшения, автосалон «Модерн» — продажа; в меню магазина и улучшений нет — только на месте',
+  byId.detail.en === 'detail' && byId.detail.hint.includes('ремонт и покраска') && byId.detail.st === 'garage' && byId.detail.head === 'Детейлинг «Блеск»' && byId.detail.items === 'repair,look' && byId.detail.sel === 'look' && byId.detail.note.includes('автосервис')
+  && byId.detail2.items === 'repair,look' && byId.detail2.sel === 'repair' && byId.detail2.head === 'Детейлинг «Глянец»'
+  && byId.service.hint.includes('улучшения') && byId.service.head === 'Автосервис «Турбо»' && byId.service.items === 'tires,brakes,engine,susp' && byId.service.note.includes('детейлинг')
+  && byId.garage.items === 'tires,brakes,engine,susp' && byId.garage.head === 'Гараж «У Рауля»'
+  && byId.dealer2.st === 'shop' && byId.dealer2.head === 'Автосалон «Модерн»' && byId.dealer2.hint.includes('продажа машин')
+  && pm.st === 'garage' && pm.head === 'Улучшения' && pm.items === 'tires,brakes,engine,susp,repair,look' && pm.menu === 'play,settings', JSON.stringify({ pe, pm }));
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);
@@ -867,7 +896,7 @@ page = await fctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs
 await page.goto(URL0); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
 ok('без моделей: игра запускается на машинах из кода', await ev(`return d.car.model === null && d.car.wheels.length === 4 && d.traffic.protos.every(p => !p.model)`));
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 30000 }).catch(() => {});
-ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 19 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
+ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 23 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
 ok('без моделей: люди — фигурки из частей', await ev(`const P = d.people; return !P.folk && P.types.length === 0 && P.m.torso.visible`));
 ok('без моделей: в машинах никого, игра идёт', await ev(`return d.car.seats === null && d.car.seat(0) === null && d.traffic.cars.every(c => !c.seats)`));
 await page.click('#m-play'); await frames(page, 2); await page.click('[data-a="helpok"]'); await frames(page, 2);

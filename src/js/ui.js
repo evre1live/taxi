@@ -65,7 +65,7 @@ const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h
 
 export class UI {
   constructor(root, H) {
-    this.root = root; this.H = H; this.marks = {}; this.moneyShown = S.money; this.cur = null; this.tab = 'game'; this.shopSel = S.car; this.garSel = 'tires'; this.lookSel = null; this.thumbs = {};
+    this.root = root; this.H = H; this.marks = {}; this.moneyShown = S.money; this.cur = null; this.tab = 'game'; this.shopSel = S.car; this.garSel = 'tires'; this.garMode = 'all'; this.place = null; this.lookSel = null; this.thumbs = {};
     root.innerHTML = `
 <div id="hud" class="hide">
   <div class="tl">
@@ -115,9 +115,8 @@ export class UI {
   <div class="menu-col">
     <div class="logo">ТАКСИ<div class="chk">${'<i></i>'.repeat(12)}</div><small>Пальма-Бэй · 1984</small></div>
     <button class="btn mint" data-a="play" id="m-play">Играть</button>
-    <button class="btn" data-a="shop">Магазин авто</button>
-    <button class="btn" data-a="garage">Улучшения</button>
     <button class="btn" data-a="settings">Настройки</button>
+    <div class="menu-note">Машины, улучшения и ремонт — на местах в городе: автосалон, автосервис, детейлинг</div>
     <div class="menu-stats" id="m-stats"></div>
   </div>
   <div class="panel career" id="m-career"></div>
@@ -150,14 +149,14 @@ export class UI {
   <button class="btn mint apply" data-a="apply">${ICON.ok}<i class="bar"></i>Применить</button>
 </div>
 <div class="screen" id="s-shop">
-  <div class="head"><button class="back" data-a="back" aria-label="Назад">${ICON.back}</button><i class="bar c"></i>Магазин авто<div class="wal">${ICON.wallet}<i class="bar c"></i><span class="wal-v"></span></div></div>
+  <div class="head"><button class="back" data-a="back" aria-label="Назад">${ICON.back}</button><i class="bar c"></i><span id="sh-head">Магазин авто</span><div class="wal">${ICON.wallet}<i class="bar c"></i><span class="wal-v"></span></div></div>
   <div class="panel shop-info"><h3 class="it" id="sh-name"></h3><div class="mu"></div>
     <div class="stats"><div class="stat">${ICON.seat}<i class="bar"></i><span id="sh-seats"></span></div><div class="stat">${ICON.gauge}<i class="bar"></i><span id="sh-kmh"></span></div><div class="stat en" id="sh-en-r"><span id="sh-en-i"></span><i class="bar"></i><span id="sh-en"></span></div></div>
     <div class="cl"></div><button class="btn" id="sh-btn"></button><div class="note" id="sh-note"></div></div>
   <div class="cars" id="sh-cars"></div>
 </div>
 <div class="screen" id="s-garage">
-  <div class="head"><button class="back" data-a="back" aria-label="Назад">${ICON.back}</button><i class="bar c"></i>Улучшения<div class="wal">${ICON.wallet}<i class="bar c"></i><span class="wal-v"></span></div></div>
+  <div class="head"><button class="back" data-a="back" aria-label="Назад">${ICON.back}</button><i class="bar c"></i><span id="g-head">Улучшения</span><div class="wal">${ICON.wallet}<i class="bar c"></i><span class="wal-v"></span></div></div>
   <div class="panel g-name it"><span id="g-car"></span><div class="mu"></div></div>
   <div class="panel g-list" id="g-list"></div>
   <div class="panel g-det"><h4 class="it" id="g-title"></h4><div class="pic" id="g-pic"></div><div class="look hide" id="g-look"></div><div class="lv" id="g-lv"></div><div class="dots" id="g-dots"></div><div class="cl"></div><div class="st" id="g-stat"></div><div class="pc" id="g-pct"></div><button class="btn mint" id="g-btn"></button></div>
@@ -331,6 +330,7 @@ export class UI {
   // --- магазин
   renderShop() {
     const id = this.shopSel, c = CARS[id], owned = S.owned.includes(id), lvl = this.H.career ? this.H.career().lvl : 99;
+    { const t = this.place ? this.place.name : 'Магазин авто', e = this.el('sh-head'); e.textContent = t; e.classList.toggle('long', t.length > 15); } // у автосалона в городе — его имя
     this.el('sh-name').textContent = c.name; this.el('sh-name').classList.toggle('long', c.name.length > 9);
     { // чем питается и на сколько хватает (в игровых километрах, как на карточке заказа)
       const km = (m) => Math.round(m * 0.0025), ev = c.energy === 'ev', hy = c.energy === 'hybrid';
@@ -362,9 +362,13 @@ export class UI {
     this.root.querySelector('.g-det').classList.toggle('lk', lk); this.el('g-look').classList.toggle('hide', !lk);
     for (const id of ['g-pic', 'g-lv', 'g-pct']) this.el(id).classList.toggle('hide', lk);
     this.el('g-car').textContent = CARS[car].name;
-    this.el('g-list').innerHTML = UPG_ORDER.map(q => `<button class="g-item ${q === k ? 'on' : ''}" data-up="${q}" style="--bgc:${q === k ? '#62eeae' : '#3c1a2b'}">${ICON[q]}<i class="bar"></i><div>${UPG[q].name}<small>ур. ${up[q] + 1} из 4</small></div>${ICON.chev}</button>`).join('')
-      + `<button class="g-item ${k === 'repair' ? 'on' : ''}${rp.n ? ' warn' : ''}" data-up="repair" style="--bgc:${k === 'repair' ? '#62eeae' : '#3c1a2b'}">${ICON.repair}<i class="bar"></i><div>Ремонт<small>${rp.n ? 'вмятин: ' + rp.n : 'кузов цел'}</small></div>${ICON.chev}</button>`
-      + `<button class="g-item ${k === 'look' ? 'on' : ''}" data-up="look" style="--bgc:${k === 'look' ? '#62eeae' : '#3c1a2b'}">${ICON.paint}<i class="bar"></i><div>Покраска<small>${lookName}</small></div>${ICON.chev}</button>`;
+    // место в городе: автосервис — только улучшения, детейлинг — ремонт и покраска; из меню — всё
+    const mode = this.garMode || 'all', ups = mode !== 'detail', body = mode !== 'service';
+    { const t = mode === 'all' ? 'Улучшения' : this.place ? this.place.name : mode === 'detail' ? 'Детейлинг' : 'Автосервис', e = this.el('g-head'); e.textContent = t; e.classList.toggle('long', t.length > 15); }
+    this.el('g-list').innerHTML = (ups ? UPG_ORDER.map(q => `<button class="g-item ${q === k ? 'on' : ''}" data-up="${q}" style="--bgc:${q === k ? '#62eeae' : '#3c1a2b'}">${ICON[q]}<i class="bar"></i><div>${UPG[q].name}<small>ур. ${up[q] + 1} из 4</small></div>${ICON.chev}</button>`).join('') : '')
+      + (body ? `<button class="g-item ${k === 'repair' ? 'on' : ''}${rp.n ? ' warn' : ''}" data-up="repair" style="--bgc:${k === 'repair' ? '#62eeae' : '#3c1a2b'}">${ICON.repair}<i class="bar"></i><div>Ремонт<small>${rp.n ? 'вмятин: ' + rp.n : 'кузов цел'}</small></div>${ICON.chev}</button>`
+      + `<button class="g-item ${k === 'look' ? 'on' : ''}" data-up="look" style="--bgc:${k === 'look' ? '#62eeae' : '#3c1a2b'}">${ICON.paint}<i class="bar"></i><div>Покраска<small>${lookName}</small></div>${ICON.chev}</button>` : '')
+      + (mode === 'service' ? `<div class="g-note">Ремонт и покраска — в детейлинге</div>` : mode === 'detail' ? `<div class="g-note">Улучшения — в автосервисе</div>` : '');
     for (const el of this.el('g-list').querySelectorAll('[data-up]')) el.onclick = () => { this.garSel = el.dataset.up; this.H.click && this.H.click(); this.renderGarage(); this.H.garageShow(this.garSel); };
     this.el('g-dots').classList.toggle('hide', k === 'repair' || lk);
     if (lk) { // покраска и диски: выбор сразу виден на машине, платишь — когда применяешь
@@ -410,8 +414,8 @@ export class UI {
   }
   help(touch) {
     this.el('help-body').innerHTML = touch
-      ? '<p>Тяни <b>стик</b> слева — машина едет туда, куда тянешь. <b>Тормоз</b> справа.</p><p>Жми <b>«Принять»</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p><p>На <b>красный</b> не езди и не бейся, когда рядом полиция: оштрафуют. Следи за <b>баком</b> или <b>батареей</b> — заправки и зарядки есть на карте.</p><p><b>Задания на день</b> и уровень водителя — в меню и на паузе.</p>'
-      : '<p><b>W A S D</b> или стрелки — газ, тормоз, руль. <b>Пробел</b> — ручник.</p><p>Жми <b>E</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p><p>На <b>красный</b> не езди и не бейся, когда рядом полиция: оштрафуют. Следи за <b>баком</b> или <b>батареей</b> — заправки и зарядки есть на карте.</p><p><b>Задания на день</b> и уровень водителя — в меню и на паузе.</p>';
+      ? '<p>Тяни <b>стик</b> слева — машина едет туда, куда тянешь. <b>Тормоз</b> справа.</p><p>Жми <b>«Принять»</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p><p>На <b>красный</b> не езди и не бейся, когда рядом полиция: оштрафуют. Следи за <b>баком</b> или <b>батареей</b> — заправки и зарядки есть на карте.</p><p>Нажми на <b>мини-карту</b> — откроется карта. На ней места для машины: <b>детейлинг</b> чинит и красит, <b>автосервис</b> ставит улучшения, <b>автосалон</b> продаёт машины.</p><p><b>Задания на день</b> и уровень водителя — в меню и на паузе.</p>'
+      : '<p><b>W A S D</b> или стрелки — газ, тормоз, руль. <b>Пробел</b> — ручник.</p><p>Жми <b>E</b>, когда придёт заказ, и езжай по <b>мятным стрелкам</b>.</p><p>Остановись в <b>мятной рамке</b> у бордюра — пассажир сядет или выйдет сам. Довёз быстро и без аварий — получи чаевые.</p><p>На <b>красный</b> не езди и не бейся, когда рядом полиция: оштрафуют. Следи за <b>баком</b> или <b>батареей</b> — заправки и зарядки есть на карте.</p><p><b>K</b> или клик по <b>мини-карте</b> — карта города. На ней места для машины: <b>детейлинг</b> чинит и красит, <b>автосервис</b> ставит улучшения, <b>автосалон</b> продаёт машины.</p><p><b>Задания на день</b> и уровень водителя — в меню и на паузе.</p>';
     this.screen('help');
   }
 }

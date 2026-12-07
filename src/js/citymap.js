@@ -141,12 +141,17 @@ export function wayPoi(x, z) {
 }
 
 // ---------- карта на весь экран ----------
-// значки адресов, нарисованные линиями (как на мини-карте): капля — заправка, молния — зарядка, машинка — автосалон, ключ — гараж
+// значки адресов, нарисованные линиями (как на мини-карте): капля — заправка, молния — зарядка, машинка — автосалон,
+// ключ — автосервис (улучшения), звёздочка-блеск — детейлинг (ремонт и покраска)
 const GLYPH = {
   fuel: (g, x, y, r) => { g.beginPath(); g.moveTo(x, y - r * 0.62); g.bezierCurveTo(x + r * 0.55, y, x + r * 0.45, y + r * 0.55, x, y + r * 0.55); g.bezierCurveTo(x - r * 0.45, y + r * 0.55, x - r * 0.55, y, x, y - r * 0.62); g.fill(); },
   charge: (g, x, y, r) => { g.beginPath(); g.moveTo(x + r * 0.12, y - r * 0.62); g.lineTo(x - r * 0.38, y + r * 0.1); g.lineTo(x - r * 0.02, y + r * 0.1); g.lineTo(x - r * 0.14, y + r * 0.62); g.lineTo(x + r * 0.38, y - r * 0.1); g.lineTo(x + r * 0.02, y - r * 0.1); g.closePath(); g.fill(); },
   shop: (g, x, y, r) => { rrect(g, x - r * 0.6, y - r * 0.25, r * 1.2, r * 0.5, r * 0.18); g.fill(); g.beginPath(); g.arc(x - r * 0.32, y + r * 0.3, r * 0.17, 0, 7); g.arc(x + r * 0.32, y + r * 0.3, r * 0.17, 0, 7); g.fill(); },
-  garage: (g, x, y, r) => { g.lineWidth = r * 0.26; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - r * 0.45, y + r * 0.45); g.lineTo(x + r * 0.15, y - r * 0.15); g.stroke(); g.beginPath(); g.arc(x + r * 0.28, y - r * 0.28, r * 0.28, 0, 7); g.stroke(); },
+  service: (g, x, y, r) => { g.lineWidth = r * 0.26; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - r * 0.45, y + r * 0.45); g.lineTo(x + r * 0.15, y - r * 0.15); g.stroke(); g.beginPath(); g.arc(x + r * 0.28, y - r * 0.28, r * 0.28, 0, 7); g.stroke(); },
+  detail: (g, x, y, r) => { // четырёхлучевая звёздочка и искорка рядом
+    const star = (cx, cy, R) => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, q = i % 2 ? R * 0.28 : R; g.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } g.closePath(); g.fill(); };
+    star(x - r * 0.1, y + r * 0.08, r * 0.62); star(x + r * 0.42, y - r * 0.4, r * 0.26);
+  },
 };
 export class MapView {
   // canvas — слой поверх города; H: { onTap(x, z, poi), onClear() }

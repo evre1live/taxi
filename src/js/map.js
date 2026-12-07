@@ -203,7 +203,7 @@ addPoi('hall', 'Мэрия', stopH(1, -38, 'N'));
 addPoi('park', 'Парк «Пальмы»', stopH(2, 40, 'N'));
 addPoi('casino', 'Казино «Фортуна»', stopH(2, 326, 'N'));
 addPoi('dealer', 'Автосалон', stopH(2, -112, 'N'), { func: 'shop' });
-addPoi('garage', 'Гараж «У Рауля»', stopH(3, 112, 'N'), { func: 'garage', short: 'Гараж' });
+addPoi('garage', 'Гараж «У Рауля»', stopH(3, 112, 'N'), { func: 'service', short: 'Гараж' }); // автосервис: улучшения
 addPoi('light', 'Маяк', stopH(0, 325, 'N'), { weight: 0.7 });
 addPoi('villa', 'Вилла «Лайм»', stopV(1, 78, 'W'), { weight: 0.7, short: 'Вилла «Лайм»' });
 // заправки: по одной на остров
@@ -212,6 +212,14 @@ addPoi('gas2', 'Заправка «Пляж»', stopH(1, 316, 'N'), { func: 'fue
 // зарядные станции для электромобилей и гибридов: одна у автосалона, одна на восточном острове (строятся из кода, см. chargeStation)
 addPoi('charge', 'Зарядка «Автосалон»', stopH(1, -112, 'N'), { func: 'charge', short: 'Зарядка', svc: true, model: null });
 addPoi('charge2', 'Зарядка «Неон»', stopH(3, 325, 'N'), { func: 'charge', short: 'Зарядка', svc: true, model: null });
+// места для машины (этап 9.1): func — что там делают. shop — продажа машин, service — улучшения, detail — ремонт и покраска.
+// По два каждого вида в разных частях города; новые — служебные (пассажиры туда не ездят).
+addPoi('dealer2', 'Автосалон «Модерн»', stopH(1, 343, 'N'), { func: 'shop', short: 'Автосалон', svc: true, model: 'dealer2' });
+addPoi('service', 'Автосервис «Турбо»', stopH(3, 345, 'N'), { func: 'service', short: 'Автосервис', svc: true, model: 'service' });
+addPoi('detail', 'Детейлинг «Блеск»', stopH(1, 54, 'N'), { func: 'detail', short: 'Детейлинг', svc: true, model: 'detail' });
+addPoi('detail2', 'Детейлинг «Глянец»', stopH(1, -92.5, 'N'), { func: 'detail', short: 'Детейлинг', svc: true, model: 'detail' });
+// что делают в месте для машины — в подсказке у входа и на экранах
+export const PLACE_DO = { shop: 'продажа машин', service: 'улучшения', detail: 'ремонт и покраска' };
 export const rides = pois.filter(p => !p.svc); // адреса, между которыми ездят пассажиры
 
 // ---------- маршруты ----------
