@@ -109,19 +109,23 @@ export class Engine {
     // на низком качестве солнце и карта теней пересчитываются через кадр (запас по краям это позволяет)
     this.tick = (this.tick || 0) + 1;
     if (this.shadowSkip && (this.tick & 1) && !this.shadowDirty) return;
-    this.shadowDirty = false; this.renderer.shadowMap.needsUpdate = true;
-    const W = this.halfW * 2, D = this.halfH * 2 / Math.sin(CAM.pitch);
+    this.shadowDirty = false;
+    this.aimShadow(this.target, this.halfW * 2, this.halfH * 2 / Math.sin(CAM.pitch));
+  }
+  // тени: коробка солнца вокруг точки T на земле, чтобы покрыть участок W × D метров (по экрану и вглубь)
+  aimShadow(T, W, D) {
+    this.renderer.shadowMap.needsUpdate = true;
     const R = Math.ceil(0.5 * Math.hypot(W, D) * 1.04 + (this.shadowSkip ? 8 : 6));
     const sc = this.sun.shadow.camera;
-    if (sc.right !== R) { sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
+    const off = Math.max(210, R + 40); // солнце отодвигается, чтобы в коробку попали и далёкие дома (карта на весь город)
+    if (sc.right !== R || sc.far !== off * 2) { sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.far = off * 2; sc.updateProjectionMatrix(); }
     const L = this.sunDir;
     const lx = _v1.set(0, 1, 0).cross(L).normalize(), ly = _v2.copy(L).cross(lx).normalize();
     const texel = 2 * R / this.sun.shadow.mapSize.x;
-    const T = this.target;
     const a = Math.round(T.dot(lx) / texel) * texel, b = Math.round(T.dot(ly) / texel) * texel, cc = T.dot(L);
     _v3.set(0, 0, 0).addScaledVector(lx, a).addScaledVector(ly, b).addScaledVector(L, cc);
     this.sun.target.position.copy(_v3);
-    this.sun.position.copy(_v3).addScaledVector(L, 210);
+    this.sun.position.copy(_v3).addScaledVector(L, off);
     this.sun.target.updateMatrixWorld();
   }
   // мировая точка на земле → экран (CSS-пиксели)

@@ -645,6 +645,62 @@ ok('полосы светофоров у стоп-линий — тем же с�
 const gtn = await ev(`const tint = () => { const m = d.car.bodyG.children.find(q => q.material && q.material.userData && q.material.userData.tint); return m ? m.material.userData.tint.value : -1; }, out = {};
   for (const id of ['noche', 'canela', 'bahia', 'marina']) { d.setCar(id); out[id] = tint(); } const K = window.__arKeep; d.setCar(K.car); d.car.place(K.x, K.z, K.a); d.sim(0.2); return out`);
 ok('стёкла трёх новых машин тонированы — салон сквозь них не виден; у остальных стекло прежнее', gtn.noche >= 0.7 && gtn.canela >= 0.7 && gtn.bahia >= 0.7 && gtn.marina === 0, JSON.stringify(gtn));
+// 7о. карта навигации: снимок города в 2,5D для мини-карты, карта на весь экран, своя точка — к ней ведут стрелки
+await page.waitForFunction(() => window.__dbg.bake.ready, null, { timeout: 120000 }).catch(() => {});
+const mp = await ev(`const B = d.bake;
+  // пиксели снимка — через временный холст: читать прямо со снимка несколько раз браузер не любит
+  const box = (cv, x, z, r) => { const p = B.px(x, 0, z), t = document.createElement('canvas'); t.width = t.height = r * 2 + 1; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, -Math.round(p[0]) + r, -Math.round(p[1]) + r); return g.getImageData(0, 0, t.width, t.height).data; };
+  const at = (cv, x, z) => [...box(cv, x, z, 0)].slice(0, 3);
+  const greens = (cv, x, z) => { const D = box(cv, x, z, 30); let n = 0; for (let i = 0; i < D.length; i += 4) if (D[i + 1] > D[i] + 20 && D[i + 1] > D[i + 2] + 30) n++; return n; };
+  const P = d.poiById('park').stop, sea = at(B.canvas, -250, -205), seaN = at(B.canvasN, -250, -205), park = greens(B.canvas, P.x, P.z - 22), parkN = at(B.canvasN, P.x, P.z - 22), cp = B.px(d.car.x, 0, d.car.z);
+  return { ready: B.ready, W: B.W, H: B.H, n: B.n, mini: d.mini.bake === B, sea, park, seaN, parkN, inside: cp[0] > 0 && cp[1] > 0 && cp[0] < B.W && cp[1] < B.H }`);
+const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+ok('мини-карта — два снимка всего города в 2,5D (днём и ночью) той же камерой, что игра: днём вода голубая и парк зелёный, ночью всё тёмное', mp.ready && mp.mini && mp.n >= 8 && mp.W > 1800 && mp.H > 1300 && mp.inside && mp.sea[2] > mp.sea[0] + 40 && mp.park > 200 && lum(mp.sea) > 160 && lum(mp.seaN) < 60 && lum(mp.parkN) < 80 && mp.seaN[2] > mp.seaN[0] + 25, JSON.stringify(mp));
+const mo = await ev(`if (d.G.state !== 'play') d.setState('play'); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9; d.clearWay(); d.G.nav = null; d.tp('cafe'); d.sim(0.3); d.night(1);
+  window.__mpKeep = { x: d.car.x, z: d.car.z, a: d.car.a };
+  const vis0 = d.car.group.visible, t0 = d.traffic.cars.filter(c => c.mesh ? c.mesh.visible : true).length; d.openMap();
+  return { st: d.G.state, on: document.querySelector('#s-map').classList.contains('on'), hud: document.querySelector('#hud').classList.contains('hide'), zoom: d.mapv.zoom, vis0, carVis: d.car.group.visible, near: d.engine.camera.near, hint: document.querySelector('#map-hint').textContent, clr: document.querySelector('#map-clear').classList.contains('hide') }`);
+await frames(page, 5);
+const mo2 = await ev(`const M = d.mapStyle, road = d.world.group.children.find(o => /^road:/.test(o.name)); return { night: d.engine.night, style: M.on, uN: M.uN.value, roadMat: road && road.material === M.M.road, water: d.water.material === M.M.water, grade: d.engine.post.grade, vig: d.engine.post.vig, labels: d.mapv.labels.length, ids: d.mapv.labels.map(l => l.poi.id).join(), drawn: d.mapv.drawn, ezoom: +d.engine.zoom.toFixed(3) }`);
+ok('карта на весь экран: игра на паузе, подвижное спрятано, город в оформлении карты по времени суток (сейчас ночь), адреса подписаны, кнопки видны', mo.st === 'map' && mo.on && mo.hud && mo.zoom === 0.13 && mo.vis0 && !mo.carVis && mo.near === 5 && mo.hint.startsWith('Нажмите на улицу') && mo.clr && mo2.night === 1 && mo2.style && mo2.uN === 1 && mo2.roadMat && mo2.water && mo2.grade === 0 && mo2.vig === 0 && mo2.labels >= 12 && mo2.drawn > 2 && mo2.ezoom === 0.13, JSON.stringify([mo, mo2]));
+// мышью: перетащить, колесо; точка под курсором остаётся на месте
+const box0 = await page.evaluate(() => { const r = document.querySelector('#map-ov').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+const pan0 = await ev(`return [d.mapv.x, d.mapv.z]`);
+await page.mouse.move(box0[0], box0[1]); await page.mouse.down(); await page.mouse.move(box0[0] - 60, box0[1] - 40, { steps: 6 }); await page.mouse.up(); await frames(page, 2);
+const pan1 = await ev(`const g = d.mapv.ground(${box0[0] + 100}, ${box0[1]}); window.__g0 = g; return [d.mapv.x, d.mapv.z, d.mapv.zoom]`);
+await page.mouse.move(box0[0] + 100, box0[1]); await page.mouse.wheel(0, -300); await frames(page, 2);
+const pan2 = await ev(`const g = d.mapv.ground(${box0[0] + 100}, ${box0[1]}); return [d.mapv.zoom, +Math.hypot(g.x - window.__g0.x, g.z - window.__g0.z).toFixed(2), d.G.way ? 'есть' : 'нет']`);
+ok('карту двигают мышью и пальцем, колесом — масштаб; место под курсором остаётся под ним; перетаскивание точку не ставит', Math.hypot(pan1[0] - pan0[0], pan1[1] - pan0[1]) > 5 && pan2[0] > pan1[2] * 1.3 && pan2[1] < 1 && pan2[2] === 'нет', JSON.stringify([pan0, pan1, pan2]));
+// нажатие на улицу — точка у бордюра ближней улицы и путь к ней; на значок адреса — точка у адреса; на точку — убрать
+const wp = await ev(`const M = d.mapv; M.zoomTo(0.13, innerWidth / 2, innerHeight / 2); M.x = d.car.x + 40; M.z = d.car.z + 30; M.dirty = true; return 1`); void wp; await frames(page, 4);
+const wp1 = await ev(`const M = d.mapv, P = d.poiById('market'), o = { x: 0, y: 0 }; d.engine.project(P.stop.x + 22, 0, P.stop.z - 3, o); const r = M.tap(o.x, o.y), W = d.G.way;
+  return { r, way: W && W.poi.way, len: d.G.wayRoute ? Math.round(d.G.wayRoute.len) : 0, off: W ? +Math.hypot(W.poi.stop.x - (P.stop.x + 22), W.poi.stop.z - (P.stop.z - 3)).toFixed(1) : -1, hint: document.querySelector('#map-hint').textContent, clr: !document.querySelector('#map-clear').classList.contains('hide') }`);
+await frames(page, 2);
+const wp2 = await ev(`const M = d.mapv, L = M.labels.find(l => l.poi.id === 'park'); const r = M.tap(L.sx, L.sy); return { r, id: d.G.way && d.G.way.poi.id, hint: document.querySelector('#map-hint').textContent }`);
+await frames(page, 2);
+const wp3 = await ev(`const M = d.mapv, w = M.wayAt; const r = M.tap(w[0], w[1] - 10); return { r, way: !!d.G.way, clr: document.querySelector('#map-clear').classList.contains('hide') }`);
+ok('нажал на улицу — точка у бордюра рядом, путь к ней и сколько ехать; на адрес — точка у адреса; на точку — убрал', wp1.r === 'road' && wp1.way && wp1.len > 20 && wp1.off < 9 && /^Точка на карте · /.test(wp1.hint) && wp1.clr && wp2.r === 'poi' && wp2.id === 'park' && wp2.hint.startsWith('Парк «Пальмы» · ') && wp3.r === 'clear' && !wp3.way && wp3.clr, JSON.stringify([wp1, wp2, wp3]));
+// закрыть клавишей; своя точка — сиреневые стрелки; заказ важнее; доехал — точка снята
+await ev(`const M = d.mapv, P = d.poiById('market'), o = { x: 0, y: 0 }; d.engine.project(P.stop.x, 0, P.stop.z, o); M.tap(o.x, o.y); return 1`);
+await page.keyboard.press('Escape'); await frames(page, 4);
+const wc = await ev(`const road = d.world.group.children.find(o => /^road:/.test(o.name)); return { st: d.G.state, near: d.engine.camera.near, far: d.engine.camera.far, carVis: d.car.group.visible, way: d.G.way && d.G.way.poi.id, style: d.mapStyle.on, roadBack: road && road.material !== d.mapStyle.M.road, waterBack: d.water.material !== d.mapStyle.M.water, grade: d.engine.post.grade }`);
+await ev(`d.night(0); d.sim(0.5); return 1`); await frames(page, 6);
+const wc2 = await ev(`return { col: d.fx.uni.uCol.value.getHex(), n: d.fx.shown, zone: d.G.zoneP === d.G.way.poi }`);
+const wc3 = await ev(`d.ride('cafe', 'beach'); d.sim(0.4); return 1`); void wc3; await frames(page, 4);
+const wc4 = await ev(`const r = { col: d.fx.uni.uCol.value.getHex(), way: !!d.G.way }; d.orders.cancel(); d.orders.next = 1e9; d.sim(0.4); return r`); await frames(page, 4);
+const wc5 = await ev(`const w = d.G.way.poi.stop; d.ui.toastQ = []; d.ui.toastT = 0; d.car.place(w.x - 4, w.z, Math.PI / 2); d.sim(0.3); return { way: !!d.G.way, toast: document.querySelector('#toast').textContent, col: d.fx.uni.uCol.value.getHex() }`);
+await frames(page, 4);
+ok('Esc закрывает карту (город снова в своих материалах); к своей точке ведут сиреневые стрелки, рамка остановки — у точки; с заказом стрелки ведут по заказу; доехал — точка снята', wc.st === 'play' && wc.near === 120 && wc.far === 520 && wc.carVis && wc.way === 'market' && !wc.style && wc.roadBack && wc.waterBack && wc.grade === 1 && wc2.col === 0xa98bff && wc2.n >= 5 && wc2.zone && wc4.col === 0x62eeae && wc4.way && !wc5.way && wc5.toast === 'Вы у точки на карте', JSON.stringify([wc, wc2, wc4, wc5]));
+const mmL = async () => ev(`const c = document.querySelector('#minimap'), t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); const D = g.getImageData(0, 0, t.width, t.height).data; let s = 0; for (let i = 0; i < D.length; i += 4) s += 0.3 * D[i] + 0.59 * D[i + 1] + 0.11 * D[i + 2]; return Math.round(s / (D.length / 4))`);
+await ev(`d.night(0); return 1`); await frames(page, 5); const mmDay = await mmL();
+await ev(`d.night(1); return 1`); await frames(page, 5); const mmNight = await mmL(); await ev(`d.night(0); return 1`);
+const mmTxt = await ev(`return [d.mini.bake.ready, !!document.querySelector('#minimap')]`);
+ok('мини-карта темнеет к ночи, как в GTA 6: днём светлая, ночью тёмная', mmTxt[0] && mmDay > 150 && mmNight < 80, JSON.stringify([mmDay, mmNight]));
+await page.keyboard.press('KeyK'); await frames(page, 3);
+const kk = await ev(`const st = d.G.state; d.closeMap(); return st`);
+await page.click('#minimap'); await frames(page, 3);
+const km = await ev(`const st = d.G.state; d.closeMap(); const K = window.__mpKeep; d.car.place(K.x, K.z, K.a); d.sim(0.2); return st`);
+ok('карту открывает клавиша K и нажатие на мини-карту', kk === 'map' && km === 'map', JSON.stringify([kk, km]));
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);
@@ -726,6 +782,14 @@ const tst = await ev(`const o = d.orders, q = (s) => document.querySelector(s), 
 await frames(page, 3);
 const tsb = await ev(`const r = document.querySelector('#say-t').getBoundingClientRect(), lh = parseFloat(getComputedStyle(document.querySelector('#say-t')).lineHeight); d.ui.sayT = 0.01; return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), lines: Math.round((r.height - 2 * 9 * d.ui.hs) / lh) }`);
 ok('телефон стоя: карточка главы сюжета помещается, длинная реплика переносится и не вылезает за экран', tst.story && tst.head === 'Сюжет · глава 1 из 6' && tst.card[0] >= 0 && tst.card[2] <= tst.w && tst.wide.length === 0 && tst.line.length >= 50 && tsb.l >= 0 && tsb.r <= tst.w && tsb.t >= 0 && tsb.lines >= 2, JSON.stringify([tst, tsb]));
+// карта на телефоне стоя и лёжа: кнопки и строки на экране, друг на друга не наезжают, подсказка помещается
+const mapLay = async () => { await frames(page, 2); return ev(`if (d.G.state !== 'play') d.setState('play'); d.openMap(); const M = d.mapv, P = d.poiById('market'), o = { x: 0, y: 0 }; d.engine.project(P.stop.x, 0, P.stop.z, o); M.tap(o.x, o.y);
+  const R = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, els = [...document.querySelectorAll('.map-bar > *, .map-tools > *, #map-clear')], rs = els.map(R), W = innerWidth, H = innerHeight;
+  let over = 0; for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; if (a[0] < b[2] - 1 && a[2] > b[0] + 1 && a[1] < b[3] - 1 && a[3] > b[1] + 1) over++; }
+  const hint = document.querySelector('#map-hint'), out = { n: els.length, inside: rs.every(r => r[0] >= -1 && r[1] >= -1 && r[2] <= W + 1 && r[3] <= H + 1 && r[2] - r[0] > 10), over, hint: hint.textContent, fits: hint.scrollWidth <= hint.clientWidth + 1 && hint.scrollHeight <= hint.clientHeight + 2, way: !!d.G.way };
+  d.clearWay(); d.closeMap(); return out`); };
+const mpP = await mapLay(); await page.setViewportSize({ width: 844, height: 390 }); await frames(page, 4); const mpL = await mapLay();
+ok('телефон: на карте стоя и лёжа все кнопки на экране и не наезжают друг на друга, строка о точке помещается', [mpP, mpL].every(m => m.n === 7 && m.inside && m.over === 0 && m.fits && m.way && /^(Рыбный рынок|Точка на карте) · /.test(m.hint)), JSON.stringify([mpP, mpL]));
 const errs3 = page.logs.slice();
 
 // 10. модели не пришли (нет сети) — игра идёт на машинах из кода

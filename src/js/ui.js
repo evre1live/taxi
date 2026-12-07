@@ -123,9 +123,21 @@ export class UI {
   <div class="panel career" id="m-career"></div>
   <div class="ver">сборка ${typeof __BUILD__ !== 'undefined' ? __BUILD__ : ''}</div>
 </div>
+<div class="screen" id="s-map">
+  <canvas id="map-ov"></canvas>
+  <div class="map-bar">
+    <button class="pill map-x" data-a="mapClose" aria-label="Закрыть карту">${ICON.back}</button>
+    <div class="pill map-title">${ICON.map}<span>Карта</span></div>
+    <div class="pill map-hint" id="map-hint"></div>
+  </div>
+  <div class="map-tools">
+    <button class="pill" data-a="mapZin" aria-label="Ближе">+</button><button class="pill" data-a="mapZout" aria-label="Дальше">−</button><button class="pill map-me" data-a="mapMe" aria-label="К машине">${ICON.taxi}</button>
+  </div>
+  <button class="btn hide" data-a="mapClear" id="map-clear">Убрать точку</button>
+</div>
 <div class="screen" id="s-pause">
   <div class="panel pausebox"><h2>${ICON.pause}Пауза</h2>
-    <button class="btn mint" data-a="resume">Продолжить</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="menu">В главное меню</button></div>
+    <button class="btn mint" data-a="resume">Продолжить</button><button class="btn" data-a="map">Карта</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="menu">В главное меню</button></div>
   <div class="panel career" id="p-career"></div>
   <div class="panel curr hide" id="curr">${ICON.route}<div><b>Текущий заказ</b><span id="cu-route"></span><em id="cu-dist"></em></div></div>
 </div>
@@ -158,6 +170,7 @@ export class UI {
     });
     this.el('of-btn').addEventListener('click', () => H.accept());
     this.el('btn-pause').addEventListener('click', () => H.pause());
+    this.el('minimap').addEventListener('click', () => H.map && H.map()); // мини-карта открывает карту на весь экран
     this.el('sh-btn').addEventListener('click', () => this.shopAction());
     this.el('g-btn').addEventListener('click', () => { if (this.garSel === 'repair') H.repair(); else if (this.garSel === 'look') { if (this.lookSel) H.lookApply(this.lookSel.paint, this.lookSel.rim); } else H.upgrade(this.garSel); });
     this.scale(); addEventListener('resize', () => this.scale());
@@ -174,6 +187,8 @@ export class UI {
   }
   setTouch(on, mode) { this.root.classList.toggle('touch', on); this.root.classList.toggle('mode-stick', mode === 'stick'); this.root.classList.toggle('mode-pedals', mode !== 'stick'); this.el('of-key').classList.toggle('hide', on); this.scale(); }
   act(a) { const H = this.H; if (H[a]) H[a](); }
+  // строка на карте: что за точка и сколько до неё; кнопка «Убрать точку» — когда точка есть
+  mapInfo(text, has) { this.el('map-hint').textContent = text || 'Нажмите на улицу или адрес — туда поведут стрелки'; this.el('map-clear').classList.toggle('hide', !has); }
   screen(name) {
     this.cur = name;
     for (const s of this.root.querySelectorAll('.screen')) s.classList.toggle('on', s.id === 's-' + name);
@@ -302,7 +317,7 @@ export class UI {
       <div class="srow">${ICON.vol}<i class="bar"></i><span>Звуки</span><span class="val" id="v-sfx">${Math.round(st.sfx * 100)}%</span>${slider('sfx', st.sfx)}</div>`;
     else body.innerHTML = `
       <div class="srow">${ICON.pad}<i class="bar"></i><span>На телефоне</span>${seg('touch', [['stick', 'Стик'], ['pedals', 'Руль и педали']], st.touch)}</div>
-      <div class="srow col"><div class="keys"><div><kbd>W A S D</kbd>или стрелки — газ, тормоз, руль</div><div><kbd>Пробел</kbd>ручной тормоз</div><div><kbd>E</kbd>принять заказ · <kbd>H</kbd>сигнал</div><div><kbd>Esc</kbd>пауза · <kbd>M</kbd>музыка</div><div>Стик на телефоне: куда тянешь — туда едет.</div></div></div>`;
+      <div class="srow col"><div class="keys"><div><kbd>W A S D</kbd>или стрелки — газ, тормоз, руль</div><div><kbd>Пробел</kbd>ручной тормоз</div><div><kbd>E</kbd>принять заказ · <kbd>H</kbd>сигнал</div><div><kbd>Esc</kbd>пауза · <kbd>K</kbd>карта · <kbd>M</kbd>музыка</div><div>Стик на телефоне: куда тянешь — туда едет.</div></div></div>`;
     for (const t of body.querySelectorAll('[data-tg]')) t.onclick = () => { const k = t.dataset.tg; S.set[k] = !S.set[k]; t.classList.toggle('on', S.set[k]); t.setAttribute('aria-checked', S.set[k]); H.click && H.click(); H.setting(k, S.set[k]); };
     for (const g of body.querySelectorAll('[data-seg]')) for (const b of g.querySelectorAll('button')) b.onclick = () => { const k = g.dataset.seg; S.set[k] = b.dataset.v; for (const o of g.querySelectorAll('button')) o.classList.toggle('on', o === b); H.click && H.click(); H.setting(k, S.set[k]); };
     for (const sl of body.querySelectorAll('[data-sl]')) {

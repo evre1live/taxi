@@ -15,6 +15,7 @@ export class Input {
       if (k === 'Escape' || k === 'KeyP') this.fire('pause');
       if (k === 'KeyH') this.fire('horn');
       if (k === 'KeyM') this.fire('mute');
+      if (k === 'KeyK' || k === 'Tab') { this.fire('map'); if (k === 'Tab') e.preventDefault(); } // карта
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(k)) e.preventDefault();
     });
     addEventListener('keyup', e => this.keys.delete(e.code));

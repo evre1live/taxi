@@ -33,6 +33,7 @@ import { Traffic, PASS } from './traffic.js';
 import { Orders, fmtKm } from './orders.js';
 import { UI } from './ui.js';
 import { Minimap } from './minimap.js';
+import { CityBake, MapView, MapStyle, MAPZ, wayPoi, WAY_COL } from './citymap.js';
 import { RouteFx, Boats } from './fx.js';
 import { DriveFx } from './drivefx.js';
 import { Sound } from './audio.js';
@@ -70,8 +71,11 @@ async function boot() {
       for (const r of refunds.splice(0)) ui.toastLater(`${r.name} снята с продажи — $${r.sum} вернули на счёт`, 4.5, 'good');
     },
     helpok: () => { setState('play'); dayHello(); },
-    pause: () => { if (G.state === 'play') setState('pause'); else if (G.state === 'pause') setState('play'); else if (['settings', 'shop', 'garage'].includes(G.state)) H.back(); },
+    pause: () => { if (G.state === 'map') closeMap(); else if (G.state === 'play') setState('pause'); else if (G.state === 'pause') setState('play'); else if (['settings', 'shop', 'garage'].includes(G.state)) H.back(); },
     resume: () => setState('play'), menu: () => setState('menu'),
+    map: () => { if (G.state === 'map') closeMap(); else openMap(); }, mapClose: () => closeMap(), mapZin: () => H.mapZoom(1), mapZout: () => H.mapZoom(-1),
+    mapZoom: (d) => { const V = mapv.view(); mapv.zoomTo(mapv.zoom * (d > 0 ? 1.45 : 1 / 1.45), V.w / 2, V.h / 2); },
+    mapMe: () => { mapv.x = car.x; mapv.z = car.z; mapv.clampView(); mapv.dirty = true; }, mapClear: () => { clearWay(); ui.mapInfo('', false); mapv.dirty = true; },
     settings: () => { G.ret = G.state === 'pause' ? 'pause' : 'menu'; setState('settings'); },
     shop: () => { if (busyCop()) return; sound.start(); G.ret = G.state === 'play' ? 'play' : 'menu'; ui.shopSel = S.car; show.show('shop', S.car); setState('shop'); },
     garage: () => { if (busyCop()) return; sound.start(); G.ret = G.state === 'play' ? 'play' : 'menu'; if (car.dents.length) ui.garSel = 'repair'; show.show('garage', S.car); show.setPart(ui.garSel); setState('garage'); }, // ремонт теперь платный — сам собой кузов не выправляется
@@ -102,7 +106,7 @@ async function boot() {
   const ui = new UI(root, H);
   const coarse = matchMedia('(pointer: coarse)').matches;
   const input = new Input(); input.mode = S.set.touch;
-  input.on = { accept: H.accept, pause: H.pause, horn: () => { if (G.state === 'play') sound.play('horn'); }, mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); } };
+  input.on = { map: () => H.map(), accept: H.accept, pause: H.pause, horn: () => { if (G.state === 'play') sound.play('horn'); }, mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); } };
   input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-gas'), 'gas'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-left'), 'left'], [ui.el('tb-right'), 'right'], [ui.el('tb-horn'), 'horn']]);
   if (coarse) ui.setTouch(true, S.set.touch);
   ui.el('hint').addEventListener('click', () => { if (G.enter || G.fueling) H.accept(); }); // на телефоне подсказка «Войти» — это кнопка
@@ -153,6 +157,34 @@ async function boot() {
   peds.carNear = (x, z) => traffic.near(x, z, 11) || (car.speed > 1.5 && Math.hypot(car.x - x, car.z - z) < 12);
   const dfx = new DriveFx(engine.scene);
   const fx = new RouteFx(engine.scene), boats = new Boats(engine.scene, water), mini = new Minimap(ui.el('minimap'));
+  // карта: снимок города в 2,5D для мини-карты (готовится по куску за кадр, когда пришли модели) и карта на весь экран
+  const keepVis = new Set([world.group, water, signals.group]);
+  // спрятать подвижное (машины, люди, стрелки, дождь, катера) — для карты и снимка; возвращает «показать снова»
+  const hideMoving = () => { const off = []; for (const o of engine.scene.children) if (!o.isLight && o.type !== 'Object3D' && !keepVis.has(o) && o.visible) { o.visible = false; off.push(o); } return () => { for (const o of off) o.visible = true; }; };
+  // оформление карты (как мини-карта GTA 6): свои материалы у города, днём светлая, ночью тёмно-синяя
+  const mapStyle = new MapStyle(world, water, signals);
+  // снимок в оформлении карты: v = 0 — днём, 1 — ночью (горят фонари и неон); подвижное спрятано
+  const bakePrep = (v) => {
+    const undo = hideMoving(), n0 = engine.night, w0 = U.uWet.value, was = mapStyle.on, wn = mapStyle.uN.value, swap = Math.abs(v - n0) > 0.01;
+    U.uWet.value = 0; mapStyle.set(true, v); if (swap) world.setNight(v);
+    return () => { if (swap) world.setNight(n0); if (was) mapStyle.set(true, wn); else mapStyle.set(false); U.uWet.value = w0; undo(); };
+  };
+  const bake = new CityBake(engine); mini.setBake(bake);
+  // своя точка: G.way = { poi } — адрес или место у бордюра; путь к ней пересчитывается, пока едешь
+  const setWay = (x, z, poi) => { const P = poi || wayPoi(x, z); G.way = { poi: P }; G.wayT = 0.4; G.wayRoute = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), P); sound.play('click'); };
+  const wayText = () => G.way ? `${G.way.poi.way ? 'Точка на карте' : G.way.poi.name} · ${fmtKm(G.wayRoute ? G.wayRoute.len : 0)}` : '';
+  const clearWay = () => { G.way = null; G.wayRoute = null; };
+  const mapv = new MapView(engine, ui.el('map-ov'), { onTap: (x, z, poi) => { setWay(x, z, poi); ui.mapInfo(wayText(), true); }, onClear: () => { clearWay(); ui.mapInfo('', false); } });
+  const openMap = () => {
+    if (G.state !== 'play' && G.state !== 'pause') return;
+    G.mapRet = G.state; mapv.open(car.x, car.z); setState('map'); G.mapUndo = hideMoving(); G.mapStill = 0; mapStyle.set(true, engine.night);
+    G.mapPost = [engine.post.grade, engine.post.vig]; engine.post.grade = 0; engine.post.vig = 0; // ровные цвета карты, без цветокоррекции и затемнения краёв
+    const c = engine.camera; c.near = 5; c.far = 2500; c.updateProjectionMatrix(); ui.mapInfo(wayText(), !!G.way);
+  };
+  const closeMap = () => {
+    if (G.state !== 'map') return; mapStyle.set(false); if (G.mapUndo) { G.mapUndo(); G.mapUndo = null; } if (G.mapPost) { [engine.post.grade, engine.post.vig] = G.mapPost; G.mapPost = null; }
+    const c = engine.camera; c.near = 120; c.far = 520; c.updateProjectionMatrix(); mapv.close(); setState(G.mapRet === 'pause' ? 'pause' : 'play');
+  };
   ui.loading(0.92, 'Готовим автосалон…'); await frame();
   const show = new Showroom(engine); show.lookOf = look; show.setCar(S.car);
   show.useModels();
@@ -308,6 +340,12 @@ async function boot() {
         if (G.navT <= 0 || !G.nav) { G.navT = 0.4; let best = null; for (const p of energyStops()) { const r = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), p); if (!best || r.len < best.route.len) best = { poi: p, route: r }; } G.nav = best; }
       } else G.nav = null;
       pilot.nav = G.nav ? G.nav.route : null;
+      // своя точка на карте: путь к ней пересчитывается, пока едешь; доехал — точка снята
+      if (G.way) {
+        G.wayT = (G.wayT || 0) - dt;
+        if (G.wayT <= 0) { G.wayT = 0.4; G.wayRoute = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), G.way.poi); }
+        const w = G.way.poi.stop; if (Math.hypot(car.x - w.x, car.z - w.z) < 9) { clearWay(); ui.toastLater('Вы у точки на карте', 3, 'good'); sound.play('pump_ding'); }
+      }
       if (G.fueling) car.update(dt, HOLD, traffic.dyn); // колонка работает — стоим на ручнике
       else if (G.auto) { if (orders.state === 'offer' && fk > 0.22) orders.accept(); car.update(dt, pilot.input(dt), traffic.dyn); }
       else car.update(dt, input.poll(), traffic.dyn);
@@ -365,7 +403,7 @@ async function boot() {
     if (Math.abs(ng - engine.night) > 0.002 || !G.nightInit) { G.nightInit = true; engine.setNight(ng); world.setNight(ng); car.setNight(ng); signals.setNight(ng); }
     // дождь: свет тускнеет и холоднеет, асфальт сильнее отражает огни
     if (engine.setWeather(weather.rain) || Math.abs(weather.wet - (G.wetShown || 0)) > 0.01) { G.wetShown = weather.wet; world.setNight(engine.night); }
-    rainFx.visible = weather.rain > 0.02; if (rainFx.visible) { const u = rainFx.material.uniforms; u.uAspect.value = engine.aspect; u.uLayers.value = engine.quality === 'min' ? 1 : engine.quality === 'low' ? 2 : 3; }
+    rainFx.visible = weather.rain > 0.02 && st !== 'map'; if (rainFx.visible) { const u = rainFx.material.uniforms; u.uAspect.value = engine.aspect; u.uLayers.value = engine.quality === 'min' ? 1 : engine.quality === 'low' ? 2 : 3; }
     // лужи: на слабой графике — только потемнение и блеск; с обработкой кадра — отражения (на высокой — и на всей мокрой дороге)
     U.uWetQ.value = engine.quality === 'min' || engine.quality === 'low' ? 0 : !(engine.post.on && engine.post.depthOk) ? 1 : engine.quality === 'high' ? 3 : 2;
     for (const e of weather.events) { if (e === 'thunder') { if (st === 'play' || st === 'menu') sound.play('thunder', 0.35 + Math.random() * 0.65, Math.random() * 1.4 - 0.7); } else if (st === 'play') ui.toast(e === 'start' ? 'Пошёл дождь: дорога скользкая, тариф +25%' : 'Дождь кончился', 3.2); } weather.events.length = 0;
@@ -380,23 +418,35 @@ async function boot() {
     if (st === 'play') { const pc = police.pursuer; sound.siren(pc ? clamp(1.2 - police.dist / 90, 0.18, 1) : 0, pc ? panOf(pc.x, pc.z) : 0); sound.wetRoad(weather.wet * clamp((car.speed - 2) / 11, 0, 1) * (car.onWalk ? 0.3 : 1)); } else sound.wetRoad(0);
     if (st === 'settings') { const r = ui.previewRect(); engine.viewport = r; engine.updateFrustum(); G.zoom = S.set.zoom; G.cam.x = car.x; G.cam.z = car.z; }
     const shx = G.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * G.shake * 0.5 : 0;
-    engine.look(G.cam.x + shx, G.cam.z + shx * 0.6, G.zoom);
+    if (st === 'map') engine.look(mapv.x, mapv.z, mapv.zoom); else engine.look(G.cam.x + shx, G.cam.z + shx * 0.6, G.zoom);
     dfx.update(st === 'play' ? dt * n : 0, car, engine, ng, st === 'play', weather.wet);
     if (st !== 'pause') spinSites(world, dt * n, G.cam.x, G.cam.z);
-    { const nav = st === 'play' && !orders.route && G.nav ? G.nav : null, zp = orders.target() || (nav ? nav.poi : null);
+    { const nav = st === 'play' && !orders.route && G.nav ? G.nav : null, way = st === 'play' && !orders.route && !nav && G.way ? G.way : null;
+      const zp = orders.target() || (nav ? nav.poi : null) || (way ? way.poi : null);
       if (zp !== G.zoneP) { G.zoneP = zp; fx.setZone(zp); }
-      if (!!nav !== !!G.navShown) { G.navShown = !!nav; fx.setTint(nav ? 0xffc24a : 0x62eeae); } // дорога к заправке — янтарные стрелки
-      fx.update(st === 'pause' ? 0 : dt * n, st === 'play' ? (orders.route || (nav && nav.route)) : null, S.set.arrows && (orders.state === 'toPickup' || orders.state === 'ride' || !!nav), G.time); }
+      // цвет стрелок: к пассажиру и адресу — мятные, к заправке — янтарные, к своей точке на карте — сиреневые
+      const tint = nav ? 0xffc24a : way ? WAY_COL : 0x62eeae; if (tint !== G.tint) { G.tint = tint; fx.setTint(tint); }
+      fx.update(st === 'pause' || st === 'map' ? 0 : dt * n, st === 'play' ? (orders.route || (nav && nav.route) || (way && G.wayRoute)) : null, S.set.arrows && (orders.state === 'toPickup' || orders.state === 'ride' || !!nav || !!way), G.time); }
     if (st === 'settings') { engine.renderer.setScissorTest(false); engine.renderer.setViewport(0, 0, engine.width, engine.height); engine.renderer.setClearColor(0x34142c, 1); engine.renderer.clear(); engine.renderer.setClearColor(0x157f78, 1); }
-    people.draw(G.cam.x, G.cam.z, Math.hypot(engine.halfW, engine.halfH / Math.sin(CAM.pitch)) + 6);
-    engine.render();
+    if (st !== 'map') people.draw(G.cam.x, G.cam.z, Math.hypot(engine.halfW, engine.halfH / Math.sin(CAM.pitch)) + 6);
+    // карта на весь экран: город рисуется, только когда вид сдвинули (и пару кадров после — тени и свечение), слой с подписями — каждый кадр
+    if (st === 'map') {
+      if (Math.abs(mapStyle.uN.value - engine.night) > 0.002) { mapStyle.set(true, engine.night); mapv.dirty = true; } // время суток сменилось — карта тоже
+      if (mapv.dirty) { mapv.dirty = false; G.mapStill = 0; }
+      if (G.mapStill++ < 3) engine.render();
+      const t = orders.target(); mapv.draw({ t: G.time, car, route: orders.route || (G.nav && G.nav.route), routeCol: orders.route ? '#ff4fc4' : '#ffc24a', way: G.way && G.way.poi, wayRoute: G.wayRoute,
+        target: t && t.stop, targetId: t && t.id, kind: orders.state === 'ride' ? 'dest' : 'pick', zone: demand.zone, lvl: career.lvl, night: engine.night });
+    } else engine.render();
     window.__frames = (window.__frames || 0) + 1;
+    // снимок города для мини-карты — по куску за кадр, после основного кадра (тени вернутся к своей коробке в следующем)
+    if (G.modelsDone && !bake.ready && !bake.busy && !G.bakeStarted && st !== 'load') { G.bakeStarted = true; bake.start(); }
+    if (bake.busy && st !== 'map') { try { bake.step(engine.scene, bakePrep); } catch (e) { console.warn('снимок карты', e); bake.queue = null; } }
     // автоподбор качества
     if (st === 'play' && S.set.quality === 'auto' && !G.fixedDt) {
       if (G.fpsSkip > 0) G.fpsSkip--; else G.fps.push(dt);
       if (G.fps.length >= 110) { const avg = G.fps.reduce((a, b) => a + b, 0) / G.fps.length; G.fps.length = 0; const i = QL.indexOf(engine.quality); if (avg > 0.0275 && i < QL.length - 1) { G.autoQ = QL[i + 1]; G.fpsSkip = 50; applyQuality(); } }
     }
-    acc += dt; if (acc > 0.05 && (st === 'play' || st === 'pause')) { acc = 0; const t = orders.target(); mini.draw(car, orders.route, orders.state === 'toPickup' && t ? t.stop : null, orders.state === 'ride' && t ? t.stop : null, S.set.mapRot, G.time, { fuel: fuelStopsXZ, charge: chargeStopsXZ, low: energyLow() ? (spec().energy === 'ev' ? 'charge' : 'fuel') : '', cops: copCars, nav: G.nav && !orders.route ? G.nav.route : null, zone: demand.zone, gig: concert.on ? { x: gigPoi.stop.x, z: gigPoi.stop.z, show: concert.phase === 'show' } : null }); }
+    acc += dt; if (acc > 0.05 && (st === 'play' || st === 'pause')) { acc = 0; const t = orders.target(); mini.draw(car, orders.route, orders.state === 'toPickup' && t ? t.stop : null, orders.state === 'ride' && t ? t.stop : null, S.set.mapRot, G.time, { fuel: fuelStopsXZ, charge: chargeStopsXZ, low: energyLow() ? (spec().energy === 'ev' ? 'charge' : 'fuel') : '', cops: copCars, nav: G.nav && !orders.route ? G.nav.route : null, way: G.way && G.way.poi, wayRoute: G.wayRoute, night: engine.night, dist: orders.route ? fmtKm(orders.remain) : G.nav && G.nav.route ? fmtKm(G.nav.route.len) : G.way && G.wayRoute ? fmtKm(G.wayRoute.len) : '', zone: demand.zone, gig: concert.on ? { x: gigPoi.stop.x, z: gigPoi.stop.z, show: concert.phase === 'show' } : null }); }
   }
   function hud() {
     const os = orders.state, o = orders.order;
@@ -474,7 +524,7 @@ async function boot() {
   const dbgOrder = (from, to, n = 1, lug = false, kind = 'normal') => { const f = poiById(from), t = poiById(to), len = poiDistance(f, t), K = KINDS[kind]; if (orders.state !== 'free') orders.cancel(); const sig = poiTrip(f, t).sig; orders.offer = { from: f, to: t, len, n, lug: lug || !!K.lug, kind, sig, fare: Math.round((5 + 12.5 * len * 0.0025) * (1 + 0.2 * (n - 1)) * (K.fareK || 1)), par: parTime(len, sig) * (K.parK || 1) }; orders.set('offer'); };
   const dbgTp = (id, back = 0) => { const st = poiById(id).stop; const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1; let a = st.ang; car.place(st.x - Math.sin(a) * back, st.z - Math.cos(a) * back, a); G.cam.x = car.x; G.cam.z = car.z; void ax; void az; };
   const dbgRide = (from, to, n = 1, lug = false, kind = 'normal') => { dbgOrder(from, to, n, lug, kind); orders.accept(); for (const p of orders.pax) { p.inCar = true; p.vis = false; p.dirty = true; } orders.set('ride'); orders.routeT = 0; orders.order.helloT = 0.6; orders.order.r0 = 0; };
-  window.__dbg = { fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
+  window.__dbg = { mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
   ui.loading(1, 'Поехали!'); await frame();
   setState('menu');
   requestAnimationFrame(loop);
