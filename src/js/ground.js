@@ -98,6 +98,7 @@ function quay(ch, c) {
 function markings(world) {
   const Y = 0.012;
   for (const e of edges) {
+    if (e.hwy) continue; // шоссе и съезды размечает highway.js
     const a = nodes[e.a], bn = nodes[e.b];
     const dx = e.dx, dz = e.dz;
     const P = (s, l) => [a.x + dx * s - dz * l, a.z + dz * s + dx * l];

@@ -1,6 +1,6 @@
 // Встречные машины: едут по полосам, уступают на перекрёстках, тормозят перед игроком и пешеходами.
 import * as THREE from 'three';
-import { nodes, edges, armOffsets, boxHalf, SW, turnPath } from './map.js';
+import { nodes, edges, armOffsets, SW, turnPath, edgeBack, edgePoint, dirAt } from './map.js';
 import { TEX, U, addKeepA } from './gfx.js';
 import { rng, Batch } from './geom.js';
 import { carSolid, TRAFFIC_LOOKS } from './vehicles.js';
@@ -69,7 +69,7 @@ export class Traffic {
     while (this.cars.length < count && tries++ < 400) {
       const e = edges[R.int(0, edges.length - 1)]; if (e.bridge) continue;
       const fwd = R() < 0.5, from = fwd ? e.a : e.b, to = fwd ? e.b : e.a;
-      const sIn = boxHalf(nodes[from], e.dx, e.dz) + SW * 0.5 + 6, sOut = e.len - boxHalf(nodes[to], e.dx, e.dz) - SW * 0.5 - 14;
+      const sIn = edgeBack(nodes[from], e) + SW * 0.5 + 6, sOut = e.len - edgeBack(nodes[to], e) - SW * 0.5 - 14;
       const s = R.range(sIn, Math.max(sIn + 1, sOut));
       const lane = e.lanes === 2 ? (R() < 0.5 ? 0 : 1) : 0;
       if (this.cars.some(c => c.e === e && c.from === from && c.lane === lane && Math.abs(c.s - s) < 9)) continue;
@@ -92,7 +92,7 @@ export class Traffic {
     }
   }
   // расстояние полосы от оси дороги; c — машина: у неё может быть сдвиг (патруль по осевой, остальные к обочине)
-  off(e, lane, c) { return (e.lanes === 2 ? (lane ? e.lw * 1.5 : e.lw * 0.5) : e.hw * 0.5) + (c ? c.shift : 0); }
+  off(e, lane, c) { return e.med + (e.lanes === 2 ? (lane ? e.lw * 1.5 : e.lw * 0.5) : e.hw * 0.5) + (c ? c.shift : 0); }
   // патрульная машина начинает или бросает преследование
   setHot(c, on) {
     if (!c || c.hot === !!on) return;
@@ -131,15 +131,15 @@ export class Traffic {
   }
   pickChaseFrom(c) { const ne = c.next || c.e, far = other(ne, c.to), A = this.aim; return ne === A.e ? (c.to === ne.a ? A.t : 1 - A.t) * ne.len : ne.len + this.aimD[far]; }
   place(c) {
-    const e = c.e, a = nodes[c.from], b = nodes[c.to];
-    const dx = Math.sign(b.x - a.x), dz = Math.sign(b.z - a.z), o = this.off(e, c.lane, c);
-    c.x = a.x + dx * c.s - dz * o; c.z = a.z + dz * c.s + dx * o; c.fx = dx; c.fz = dz;
+    const p = edgePoint(c.e, c.from, c.s, this._pp || (this._pp = {})), o = this.off(c.e, c.lane, c);
+    c.x = p.x - p.dz * o; c.z = p.z + p.dx * o; c.fx = p.dx; c.fz = p.dz;
   }
   // Объезд стоящего такси. Машина, которой такси загородило полосу, объезжает его слева (а если такси стоит у осевой — справа):
   // по соседней полосе своего направления или по встречной, если она пуста до самого перекрёстка. Упёрлась вплотную — сперва сдаёт назад.
   // Не объезжает: у стоп-линии (такси ждёт светофора), если перед такси стоит другая машина (оно в очереди), если рядом уже кто-то объезжает.
   // Возвращает план { ph: 'back' | 'out', y: сдвиг от своей полосы, onc: выезд на встречную, back: сколько сдать назад } или null
   passPlan(c, player, sStop) {
+    if (c.e.pts.length > 2) return null; // на изгибах шоссе не объезжаем: прямые расчёты ниже — только для прямых улиц
     const e = c.e, A = nodes[c.from], T = nodes[c.to], dx = c.fx, dz = c.fz;
     const sOf = (x, z) => (x - A.x) * dx + (z - A.z) * dz, yOf = (x, z) => -(x - A.x) * dz + (z - A.z) * dx;
     const sP = sOf(player.x, player.z), yP = yOf(player.x, player.z), yb = this.off(e, c.lane), y0 = yb + c.shift, ah = sP - c.s;
@@ -176,7 +176,7 @@ export class Traffic {
     if (gap0 < need) {
       if (c.v > 0.4) return null;                                       // едем и уже не успеваем — остановимся и объедем с места
       back = need - gap0 + 0.2;
-      if (back > 5 || c.s - back < boxHalf(A, e.dx, e.dz) + SW * 0.5 + 5) return null;
+      if (back > 5 || c.s - back < edgeBack(A, e) + SW * 0.5 + 5) return null;
       for (const o of this.cars) if (o !== c) { const so = sOf(o.x, o.z), yo = yOf(o.x, o.z); if (so < c.s && so > c.s - (c.len + o.len) / 2 - back - 1.3 && Math.abs(yo - y0) < 1.9) return null; }
     }
     return { ph: back ? 'back' : 'out', y: yt - yb, onc, back, t: 0, hold: false, done: false, stuck: 0 };
@@ -198,8 +198,9 @@ export class Traffic {
       if (c.bumped > 0) { c.bumped -= dt; c.v = 0; }
       // сдвиг от своей полосы: патруль в погоне идёт по осевой, остальные рядом с сиреной прижимаются вправо
       if (!c.pass) { const base = this.off(e, c.lane), want = hot ? 0.2 - base : (hots.length && !c.cop && sirenAt(c.x, c.z, 42) ? 0.5 : 0); c.shift += (want - c.shift) * Math.min(1, dt * 2.6); }
-      let vT = hot ? Math.min(c.vHot, e.type === 'ave' ? 16 : 15) : (e.type === 'ave' ? 10.5 : 8.6) * c.k, turnSide = 0; // turnSide: 1 — готовится повернуть влево, −1 — вправо
-      const sStop = e.len - armOffsets(T, e).stop - c.len / 2 - 0.5, sOut = e.len - boxHalf(T, e.dx, e.dz) - SW * 0.5;
+      const fwy = e.type === 'fwy';
+      let vT = hot ? (fwy ? Math.max(c.vHot, 22) : Math.min(c.vHot, e.type === 'ave' ? 16 : 15)) : (fwy ? 18.5 : e.type === 'ave' ? 10.5 : 8.6) * c.k, turnSide = 0; // turnSide: 1 — готовится повернуть влево, −1 — вправо
+      const sStop = e.len - armOffsets(T, e).stop - c.len / 2 - 0.5, sOut = e.len - edgeBack(T, e) - SW * 0.5;
       if (c.st === 'edge') {
         if (hot) {
           // к игроку: на каждом узле — в ту сторону, откуда до него ближе; если он остался сзади — разворот на месте
@@ -216,14 +217,15 @@ export class Traffic {
         }
         // выбрать следующее ребро заранее
         if (!c.next) { const opts = T.out.filter(i => i !== e.id); c.next = opts.length ? edges[opts[R.int(0, opts.length - 1)]] : e; const nl = c.next.lanes === 2 ? (R() < 0.5 ? 0 : 1) : 0; c.nextLane = nl; }
-        const nd = nodes[other(c.next, c.to)];
-        const straight = Math.sign(nd.x - T.x) === c.fx && Math.sign(nd.z - T.z) === c.fz;
+        // куда уходит следующее ребро от узла и откуда въезжаем (у узла рёбра идут вдоль осей)
+        const nx = dirAt(c.next, c.to), ni = dirAt(e, c.to), ix = -ni[0], iz = -ni[1];
+        const straight = nx[0] === ix && nx[1] === iz;
         // жёлтый: едем, только если пересечём стоп-линию до красного и при этом либо уже у самой линии, либо спокойно затормозить перед ней не выйдет
         const yGo = () => { const dS = sStop - c.s; return dS / Math.max(c.v, 0.1) < this.signals.redIn(T, e.kind) - 0.15 && (dS < 3 || c.v * c.v / 11 > dS); };
         // манёвр на этом перекрёстке: прямо, направо или налево (разворот в тупике считается левым поворотом)
-        c.mv = straight ? 'S' : Math.sign((nd.x - T.x) * c.fz - (nd.z - T.z) * c.fx) < 0 ? 'R' : 'L';
+        c.mv = straight ? 'S' : Math.sign(nx[0] * iz - nx[1] * ix) < 0 ? 'R' : 'L';
         // занять перекрёсток
-        if (!hot && !c.pass && c.hold !== T && c.s > sStop - 12) {
+        if (!hot && !c.pass && c.hold !== T && c.s > sStop - (fwy ? Math.max(12, c.v * c.v / 7.2 + 6) : 12)) { // на шоссе — заранее: иначе машина тормозила бы перед каждым съездом
           // перекрёсток занимает только первый в очереди, иначе задний запрёт переднего
           let first = true; for (const o of this.cars) if (o !== c && o.e === e && o.to === c.to && o.st === 'edge' && o.lane === c.lane && o.s > c.s) { first = false; break; }
           // светофор: на зелёный — можно; на жёлтый — только если успеваем (см. yGo); на красный — стоим.
@@ -248,7 +250,7 @@ export class Traffic {
         // занял перекрёсток, а сигнал сменился раньше, чем доехал до стоп-линии, — отпускаем и встаём
         if (!hot && c.hold === T && this.signals && T.sig) { const sg = this.signals.state(T, e.kind); if (sg === 'r' ? c.s < sStop - 0.4 : sg === 'y' && !yGo()) { c.hold = null; if (T.lock === c) T.lock = null; } }
         if (c.hold !== T) { const d = sStop - c.s; vT = Math.min(vT, d > 0 ? Math.sqrt(2 * 3.6 * d) : 0); }
-        if (!straight) { const d = sOut - c.s, vt = hot ? 7 : 4.6; vT = Math.min(vT, Math.sqrt(vt * vt + 2 * (hot ? 5 : 3) * Math.max(0, d))); if (d < 26) turnSide = Math.sign((nd.x - T.x) * c.fz - (nd.z - T.z) * c.fx) || 0; c.turnSide = turnSide; }
+        if (!straight) { const d = sOut - c.s, vt = hot ? 7 : 4.6; vT = Math.min(vT, Math.sqrt(vt * vt + 2 * (hot ? 5 : 3) * Math.max(0, d))); if (d < 26) turnSide = Math.sign(nx[0] * iz - nx[1] * ix) || 0; c.turnSide = turnSide; }
       } else { vT = Math.min(vT, c.turn.straight ? (hot ? 13 : 8) : (hot ? 7 : 4.6)); if (!c.turn.straight) turnSide = c.turnSide || 0; }
       // объезд стоящего такси (passPlan): сдать назад, уйти вбок, проехать мимо, вернуться в полосу
       const sees = player && !(this.ghost && !c.cop); let P = c.pass, pk = null;
@@ -281,12 +283,14 @@ export class Traffic {
       // препятствия впереди: другие машины, игрок, пешеходы. Патруль в погоне идёт по осевой — ему мешает только то, что прямо перед носом.
       // В объезде счёт точнее: мешает всё, с чем не разойтись бортами, зато подъезжаем ближе
       let gap = 99; const lane = hot ? 1.15 : 1.75, PM = !!P && P.ph !== 'back', mg = PM ? 0.6 : 1.6;
-      const chk = (ox, oz, ol, ow) => { const rx = ox - c.x, rz = oz - c.z, ah = rx * c.fx + rz * c.fz, sd = Math.abs(rx * c.fz - rz * c.fx); if (ah > 0.5 && ah < 18 && sd < (PM ? (c.wid + ow) / 2 + 0.3 : lane)) gap = Math.min(gap, ah - (c.len + ol) / 2); };
-      for (const o of this.cars) if (o !== c) chk(o.x, o.z, o.len, o.wid);
+      const chk = (ox, oz, ol, ow) => { const rx = ox - c.x, rz = oz - c.z, ah = rx * c.fx + rz * c.fz, sd = Math.abs(rx * c.fz - rz * c.fx); if (ah > 0.5 && ah < (fwy ? 40 : 18) && sd < (PM ? (c.wid + ow) / 2 + 0.3 : lane)) gap = Math.min(gap, ah - (c.len + ol) / 2); };
+      // на изгибе шоссе впереди идущий по своей полосе виден не прямо по курсу — считаем по длине ребра
+      const bend = e.pts.length > 2 && c.st === 'edge';
+      for (const o of this.cars) if (o !== c) { if (bend && o.e === e && o.from === c.from && o.st === 'edge') { const ah = o.s - c.s; if (ah > 0.5 && ah < 40 && Math.abs(this.off(e, o.lane, o) - this.off(e, c.lane, c)) < lane) gap = Math.min(gap, ah - (c.len + o.len) / 2); } else chk(o.x, o.z, o.len, o.wid); }
       let blockedByPlayer = false;
       if (sees) { const g0 = gap; if (pk) chk(player.x, player.z, pk.hl * 2, pk.hw * 2); else chk(player.x, player.z, player.len, player.wid); if (gap < g0 && gap < 6) blockedByPlayer = true; }
       if (peds && c.v > 0.2 && peds.crossingNear(c.x + c.fx * (c.len / 2 + 3), c.z + c.fz * (c.len / 2 + 3), 3.4)) gap = Math.min(gap, 0.5);
-      if (gap < 30) vT = Math.min(vT, gap > mg ? Math.sqrt(2 * (hot ? 6 : 3.4) * (gap - mg)) : 0);
+      if (gap < (fwy ? 45 : 30)) vT = Math.min(vT, gap > mg ? Math.sqrt(2 * (hot ? 6 : 3.4) * (gap - mg)) : 0);
       if (c.bumped > 0) vT = 0;
       const v0 = c.v;
       c.v += Math.max((hot ? -10 : -7) * dt, Math.min((hot ? 5.5 : 2.6) * dt, vT - c.v)); if (c.v < 0) c.v = 0;
@@ -323,7 +327,7 @@ export class Traffic {
         if (t.d >= tot) {
           const ne = c.next, from = c.to, to = other(ne, from);
           c.e = ne; c.from = from; c.to = to; c.lane = c.nextLane; c.next = null; c.st = 'edge'; c.turn = null;
-          c.s = boxHalf(nodes[from], ne.dx, ne.dz) + SW * 0.5 + (t.d - tot);
+          c.s = edgeBack(nodes[from], ne) + SW * 0.5 + (t.d - tot);
           c.rel = nodes[from]; this.place(c);
         } else {
           let i = 1; while (i < t.L.length - 1 && t.L[i] < t.d) i++;
@@ -333,7 +337,7 @@ export class Traffic {
         }
       }
       // отпустить перекрёсток, когда уехали
-      if (c.rel && c.st === 'edge' && c.s > boxHalf(c.rel, c.e.dx, c.e.dz) + SW * 0.5 + 5) { if (c.rel.lock === c) c.rel.lock = null; if (c.hold === c.rel) c.hold = null; c.rel = null; }
+      if (c.rel && c.st === 'edge' && c.s > edgeBack(c.rel, c.e) + SW * 0.5 + 5) { if (c.rel.lock === c) c.rel.lock = null; if (c.hold === c.rel) c.hold = null; c.rel = null; }
       const ta = Math.atan2(c.fx, c.fz) - (c.latV ? Math.atan2(c.latV, Math.max(c.v, 0.8)) : 0); let d = ta - c.a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; c.a += d * Math.min(1, dt * 9);
       // колёса: катятся по своему радиусу, передние повёрнуты на угол, который даёт такой поворот машины на такой скорости
       if (c.spinU && dt > 0) {

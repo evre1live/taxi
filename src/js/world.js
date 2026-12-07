@@ -26,7 +26,7 @@ export class World {
     const k = this.key(x, z);
     let c = this.chunks.get(k);
     if (!c) {
-      c = { k, main: new Batch(), road: new TBatch(), tile: new TBatch(), pave: new TBatch(), grain: new TBatch(), grass: new TBatch(), roof: new TBatch(), wood: new TBatch(), sign: new TBatch(), decal: new TBatch(), neon: new TBatch(), nglow: new TBatch(), halo: new TBatch(), wet: new TBatch() };
+      c = { k, main: new Batch(), road: new TBatch(), hwy: new TBatch(), tile: new TBatch(), pave: new TBatch(), grain: new TBatch(), grass: new TBatch(), roof: new TBatch(), wood: new TBatch(), sign: new TBatch(), decal: new TBatch(), neon: new TBatch(), nglow: new TBatch(), halo: new TBatch(), wet: new TBatch() };
       this.chunks.set(k, c);
     }
     return c;
@@ -35,7 +35,7 @@ export class World {
     const a = this.atlas.tex;
     this.mats = {
       main: makeMain(), depth: makeDepth(),
-      road: makeTex(TEX.asphalt, { wet: 1 }), tile: makeTex(TEX.tile, { wet: 2 }), pave: makeTex(TEX.pave, { wet: 2 }), grain: makeTex(TEX.grain, { wet: 3 }), grass: makeTex(TEX.grass), roof: makeTex(TEX.roof), wood: makeTex(TEX.wood, { wet: 3 }),
+      road: makeTex(TEX.asphalt, { wet: 1 }), hwy: makeTex(TEX.asphalt, { wet: 1 }), tile: makeTex(TEX.tile, { wet: 2 }), pave: makeTex(TEX.pave, { wet: 2 }), grain: makeTex(TEX.grain, { wet: 3 }), grass: makeTex(TEX.grass), roof: makeTex(TEX.roof), wood: makeTex(TEX.wood, { wet: 3 }),
       sign: makeTex(a, { alphaTest: 0.4 }),
       decal: makeTex(a, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       neon: new THREE.MeshBasicMaterial({ map: a, transparent: true, depthWrite: false, toneMapped: false, vertexColors: true }),
@@ -50,7 +50,7 @@ export class World {
   finalize() {
     const M = this.mats || this.makeMaterials();
     const cfg = {
-      main: { cast: true, recv: true, depth: true }, road: { recv: true }, tile: { recv: true }, pave: { recv: true }, grain: { recv: true }, grass: { recv: true }, wood: { recv: true, cast: true },
+      main: { cast: true, recv: true, depth: true }, road: { recv: true }, hwy: { recv: true }, tile: { recv: true }, pave: { recv: true }, grain: { recv: true }, grass: { recv: true }, wood: { recv: true, cast: true },
       roof: { cast: true, recv: true }, sign: { recv: true }, decal: { recv: true, order: 2 }, wet: { order: 3 }, neon: { order: 5 }, nglow: { order: 6 }, halo: { order: 7 },
     };
     for (const c of this.chunks.values()) {

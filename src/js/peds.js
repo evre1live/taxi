@@ -1,5 +1,5 @@
 // Пешеходы: гуляют вокруг кварталов и по набережным, переходят по «зебрам», отскакивают от машины.
-import { blocks, CURB, ISLANDS, BRIDGES, VBRIDGES, CANAL, ANHOR, PW, VX, HZ, RT, VT, HT, BW, nodes } from './map.js';
+import { blocks, CURB, ISLANDS, BRIDGES, VBRIDGES, CANAL, ANHOR, PW, VX, HZ, RT, VT, HT, BW, nodes, HWY } from './map.js';
 import { rng } from './geom.js';
 import { randomLook } from './people.js';
 
@@ -41,7 +41,18 @@ export class Peds {
       l.node = best; l.kind = Math.abs(l.bx - l.ax) > Math.abs(l.bz - l.az) ? 'v' : 'h';
     }
     // набережные
-    const line = (x0, z0, x1, z1) => { const p = { closed: false, pts: [[x0, z0], [x1, z1]], len: Math.hypot(x1 - x0, z1 - z0), links: [] }; P.push(p); return p; };
+    // набережная: прямая линия; там, где её пересекает съезд на шоссе, линия рвётся (люди не гуляют по проезжей части)
+    const cuts = HWY.ramps.map(e => ({ a: e.pts[0], b: e.pts[e.pts.length - 1], w: e.hw + 2.2 }));
+    const line1 = (x0, z0, x1, z1) => { if (Math.hypot(x1 - x0, z1 - z0) < 4) return; const p = { closed: false, pts: [[x0, z0], [x1, z1]], len: Math.hypot(x1 - x0, z1 - z0), links: [] }; P.push(p); return p; };
+    const line = (x0, z0, x1, z1) => {
+      const hz = Math.abs(z1 - z0) < 1e-6;
+      for (const c of cuts) {
+        const rv = Math.abs(c.a[0] - c.b[0]) < 1e-6; // съезд вдоль z — режет горизонтальную линию, и наоборот
+        if (hz && rv && z0 > Math.min(c.a[1], c.b[1]) && z0 < Math.max(c.a[1], c.b[1]) && c.a[0] > Math.min(x0, x1) && c.a[0] < Math.max(x0, x1)) { const s = Math.sign(x1 - x0); line(x0, z0, c.a[0] - s * c.w, z1); line(c.a[0] + s * c.w, z0, x1, z1); return; }
+        if (!hz && !rv && x0 > Math.min(c.a[0], c.b[0]) && x0 < Math.max(c.a[0], c.b[0]) && c.a[1] > Math.min(z0, z1) && c.a[1] < Math.max(z0, z1)) { const s = Math.sign(z1 - z0); line(x0, z0, x1, c.a[1] - s * c.w); line(x0, c.a[1] + s * c.w, x1, z1); return; }
+      }
+      return line1(x0, z0, x1, z1);
+    };
     const hv = i => RT[VT[i]].hw, hh = j => RT[HT[j]].hw;
     for (const isl of ISLANDS) {
       const m = PW * 0.55, { i0, i1, j0, j1 } = isl;

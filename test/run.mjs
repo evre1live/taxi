@@ -826,6 +826,48 @@ ok('в районе — сквер с курантами, парк «Анхор�
   ng.open === 'false/true,false/true,false/true,false/true' && ng.edge && ng.dist === 'Новый город/4' && ng.unl.startsWith('район «Новый город»') && ng.chimes && ng.bazaar && ng.stadium && ng.gas === 3 && ng.detail === 3, JSON.stringify(ng));
 ok('колесо обозрения крутится, кабинки висят ровно; машина проезжает мост через Анхор по дороге без аварий; в Новом городе есть поток и прохожие',
   ngw.ok && ngw.dph > 0.1 && ngw.upright && ngw.inGroup && ngb.z1 > ngb.z0 + 30 && ngb.worst === 'road' && ngb.crash === 0 && ngb.tmoved > 25 && ngb.troad && ngb.peds >= 10, JSON.stringify({ ngw, ngb }));
+// 7у. Приморское шоссе (этап 10.2): над морем вокруг островов, изгибы, съезды с углов, отбойники; поток и маршруты по шоссе
+const hwA = await ev(`const M = d.mapInfo, H = M.HWY, sf = d.surface, fw = H.edges, rp = H.ramps;
+  const axis = (v) => (Math.abs(v[0]) === 1 && v[1] === 0) || (v[0] === 0 && Math.abs(v[1]) === 1);
+  const len = Math.round(fw.reduce((a, e) => a + e.len, 0)), curved = fw.filter(e => e.pts.length > 20).length, ends = [...fw, ...rp].every(e => axis(e.da) && axis(e.db));
+  const corners = rp.every(e => { const n = d.nodes[e.a]; return n.out.length === 3 && !n.sig; }), sea = H.nodes.every(n => n.sea && !n.sig && n.out.length >= 2);
+  let deck = 0, wet = 0, n = 0, rails = 0;
+  for (const e of fw) for (let i = 2; i < e.pts.length - 2; i += 5) {
+    const a = e.pts[i - 1], b = e.pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, p = e.pts[i], w = e.hw + 3.5; n++;
+    if (sf(p[0], p[1]) === 'road' && sf(p[0] + nx * (e.hw - 1), p[1] + nz * (e.hw - 1)) === 'road') deck++;
+    if (sf(p[0] + nx * w, p[1] + nz * w) === 'water' && sf(p[0] - nx * w, p[1] - nz * w) === 'water') wet++;
+    if (d.queryColliders(p[0], p[1], e.hw + 2, []).filter(c => c.t === 2).length >= 2) rails++;
+  }
+  const prom = rp.every(e => { const a = d.nodes[e.a]; return sf(a.x + e.da[0] * 7.5, a.z + e.da[1] * 7.5) === 'road'; });
+  const meshes = d.world.group.children.filter(o => (o.name || '').startsWith('hwy:')).length, mapYellow = d.mapStyle.pick({ name: 'hwy:0,0' }) === d.mapStyle.M.fwy;
+  return { nodes: H.nodes.length, fw: fw.length, rp: rp.length, len, curved, ends, corners, sea, deck, wet, rails, n, prom, meshes, mapYellow }`);
+// машина упирается в отбойник и остаётся на полотне
+const hwB = await ev(`const c = d.car, e = d.mapInfo.HWY.edges[0], p = e.pts[Math.floor(e.pts.length / 2)]; if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;
+  c.place(p[0], p[1] + 2, 0); c.vx = 0; c.vz = 0; c.impactTag = ''; window.__inp = { thr: 1, steer: 0, hand: false, abs: null }; let hit = false;
+  for (let i = 0; i < 75; i++) { d.sim(1 / 30); if (c.impactTag === 'rail') hit = true; } window.__inp = { thr: 0, steer: 0, hand: false, abs: null }; d.sim(0.5);
+  return { hit, s: d.surface(c.x, c.z), dz: +(c.z - p[1]).toFixed(1), hw: e.hw }`);
+// поток: машина на изгибе восточной части едет быстро и не съезжает с полотна
+const hwC = await ev(`const e = d.mapInfo.HWY.edges.find(q => q.name === 'восток'), tc = d.traffic.cars.find(q => !q.cop && !q.hot), T0 = d.nodes[tc.to]; if (T0.lock === tc) T0.lock = null;
+  tc.e = e; tc.from = e.a; tc.to = e.b; tc.s = 30; tc.st = 'edge'; tc.turn = null; tc.next = null; tc.hold = null; tc.rel = null; tc.lane = 0; tc.v = 12; tc.bumped = 0; d.traffic.place(tc); tc.a = Math.atan2(tc.fx, tc.fz);
+  const s0 = tc.s; let road = true, vmax = 0; for (let i = 0; i < 60; i++) { d.sim(0.1); if (d.surface(tc.x, tc.z) !== 'road') road = false; vmax = Math.max(vmax, tc.v); }
+  return { moved: Math.round(tc.e === e ? tc.s - s0 : e.len - s0), road, vmax: +vmax.toFixed(1) }`);
+// маршрут от пирса к маяку идёт по шоссе; автопилот довозит пассажира, ни разу не оказавшись в воде
+const hwD = await ev(`const P = d.poiById('pier'), L = d.poiById('light'), r = d.routeTo(P.stop.x, P.stop.z, Math.sin(P.stop.ang), Math.cos(P.stop.ang), L);
+  const via = r.pts.some(q => { const e = d.mapInfo.onHwy(q[0], q[1]); return e && e.type === 'fwy'; }), dry = r.pts.every(q => d.surface(q[0], q[1]) !== 'water');
+  d.tp('pier'); d.ride('pier', 'light'); d.G.auto = true; let t = 0, water = 0, onF = 0;
+  for (; t < 180 && d.orders.state === 'ride'; t += 1 / 30) { d.sim(1 / 30); if (d.surface(d.car.x, d.car.z) === 'water') water++; const e = d.mapInfo.onHwy(d.car.x, d.car.z); if (e && e.type === 'fwy') onF += 1 / 30; }
+  const st = d.orders.state; d.G.auto = false; if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;
+  return { via, dry, len: Math.round(r.len), st, t: Math.round(t), water, onF: Math.round(onF) }`);
+// катера кружат мимо шоссе и островов
+const hwE = await ev(`const I = d.mapInfo.ISLANDS; let bad = 0; for (const b of d.boats ? d.boats.list : []) for (let k = 0; k < 96; k++) { const a = k / 96 * Math.PI * 2, x = b.cx + Math.cos(a) * b.rx, z = b.cz + Math.sin(a) * b.rz;
+    for (const [ox, oz] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) { const X = x + ox, Z = z + oz; if (d.mapInfo.onHwy(X, Z) || I.some(q => X > q.x0 && X < q.x1 && Z > q.z0 && Z < q.z1)) { bad++; break; } } }
+  return { n: d.boats ? d.boats.list.length : 0, bad }`);
+ok('Приморское шоссе: пять изогнутых перегонов над морем (больше полутора километров) и шесть съездов с углов островов; у узлов дороги идут вдоль осей, светофоров нет; полотно — дорога, за отбойниками — вода, съезд пересекает набережную; отбойники и разделитель — препятствия; на карте шоссе жёлтое',
+  hwA.nodes === 6 && hwA.fw === 5 && hwA.rp === 6 && hwA.len > 1500 && hwA.curved === 5 && hwA.ends && hwA.corners && hwA.sea && hwA.deck === hwA.n && hwA.wet === hwA.n && hwA.rails >= hwA.n - 3 && hwA.prom && hwA.meshes > 5 && hwA.mapYellow, JSON.stringify(hwA));
+ok('отбойник держит: машина на полном газу упирается в него и остаётся на полотне', hwB.hit && hwB.s === 'road' && hwB.dz < hwB.hw, JSON.stringify(hwB));
+ok('поток на шоссе: машина на изгибе разгоняется больше 15 м/с и не съезжает с полотна', hwC.moved > 60 && hwC.road && hwC.vmax > 15, JSON.stringify(hwC));
+ok('маршрут от пирса к маяку идёт по шоссе и не задевает воду; автопилот довозит пассажира', hwD.via && hwD.dry && hwD.len < 700 && hwD.st !== 'ride' && hwD.water === 0 && hwD.onF > 5, JSON.stringify(hwD));
+ok('катера кружат мимо шоссе и островов', hwE.n === 3 && hwE.bad === 0, JSON.stringify(hwE));
 await ev(`delete d.input.poll; return 1`);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);

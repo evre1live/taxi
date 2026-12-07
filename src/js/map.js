@@ -4,7 +4,8 @@ export const PW = 6.0;      // набережная
 export const BW = 3.4;      // тротуар на мосту
 export const CURB = 0.14;
 export const WATER_Y = -1.9;
-export const RT = { ave: { hw: 6.4, lanes: 2, lw: 3.2 }, st: { hw: 3.7, lanes: 1, lw: 3.7 } };
+// fwy — шоссе (этап 10.2): по две полосы в каждую сторону, между ними разделитель шириной med × 2
+export const RT = { ave: { hw: 6.4, lanes: 2, lw: 3.2 }, st: { hw: 3.7, lanes: 1, lw: 3.7 }, fwy: { hw: 7.8, lanes: 2, lw: 3.3, med: 0.5 } };
 
 export const VX = [-150, -75, 0, 75, 150, 214, 288, 362];
 export const VT = ['st', 'st', 'ave', 'st', 'st', 'st', 'st', 'st'];
@@ -48,9 +49,18 @@ const addNode = (i, j) => { const n = { id: nodes.length, i, j, x: VX[i], z: HZ[
 for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) addNode(i, j);
 for (let i = SOUTH.i0; i <= SOUTH.i1; i++) for (let j = SOUTH.j0; j <= SOUTH.j1; j++) addNode(i, j);
 export const nodeAt = (i, j) => NODE.get(i * 16 + j);
+// Ребро — ломаная pts от узла a к узлу b (у улиц сетки — две точки). На концах ребро всегда идёт вдоль одной из осей:
+// da — направление от узла a внутрь ребра, db — от узла b; поэтому перекрёстки остаются прямоугольными.
+// cost — «цена» ребра для маршрутов: по шоссе ехать быстрее, и метр там стоит меньше.
 function addEdge(a, b, type, kind, o = {}) {
   const dx = Math.sign(b.x - a.x), dz = Math.sign(b.z - a.z);
-  const e = { id: edges.length, a: a.id, b: b.id, type, kind, hw: RT[type].hw, lanes: RT[type].lanes, lw: RT[type].lw, dx, dz, len: Math.hypot(b.x - a.x, b.z - a.z), ...o };
+  const e = { id: edges.length, a: a.id, b: b.id, type, kind, hw: RT[type].hw, lanes: RT[type].lanes, lw: RT[type].lw, med: RT[type].med || 0, dx, dz, len: Math.hypot(b.x - a.x, b.z - a.z), ...o };
+  if (!e.pts) e.pts = [[a.x, a.z], [b.x, b.z]];
+  const axis = (p, q) => { const ux = q[0] - p[0], uz = q[1] - p[1]; return Math.abs(ux) >= Math.abs(uz) ? [Math.sign(ux), 0] : [0, Math.sign(uz)]; };
+  e.da = axis(e.pts[0], e.pts[1]); e.db = axis(e.pts[e.pts.length - 1], e.pts[e.pts.length - 2]);
+  e.cum = [0]; for (let i = 1; i < e.pts.length; i++) e.cum.push(e.cum[i - 1] + Math.hypot(e.pts[i][0] - e.pts[i - 1][0], e.pts[i][1] - e.pts[i - 1][1]));
+  e.len = e.cum[e.cum.length - 1]; e.cost = e.len * (type === 'fwy' ? 0.72 : 1);
+  if (e.pts.length > 2) { e.dx = e.da[0]; e.dz = e.da[1]; }
   edges.push(e); a.out.push(e.id); b.out.push(e.id);
   return e;
 }
@@ -63,13 +73,93 @@ for (let j = 0; j < 4; j++) for (let i = 0; i < 7; i++) {
 for (const B of VBRIDGES) B.edge = addEdge(nodeAt(B.i, 3), nodeAt(B.i, 4), VT[B.i], 'v', { vi: B.i, bridge: true }).id;
 for (let i = SOUTH.i0; i <= SOUTH.i1; i++) for (let j = SOUTH.j0; j < SOUTH.j1; j++) addEdge(nodeAt(i, j), nodeAt(i, j + 1), VT[i], 'v', { vi: i });
 for (let j = SOUTH.j0; j <= SOUTH.j1; j++) for (let i = SOUTH.i0; i < SOUTH.i1; i++) addEdge(nodeAt(i, j), nodeAt(i + 1, j), HT[j], 'h', { hj: j });
+
+// ---------- Приморское шоссе (этап 10.2) ----------
+// Шоссе над морем огибает острова с севера, востока и юга: от угла центра у Северной набережной до угла Нового города
+// у набережной Бозсу. Изгибы — дуги и плавные волны; в узлах (съездах) шоссе идёт вдоль оси, поэтому перекрёстки прямоугольные.
+// Съезды — короткие улицы с углов островов. Узлы шоссе стоят над водой (sea): там нет тротуаров и переходов.
+function lineP(a, b) { return [a, b]; }
+function arcP(cx, cz, r, a0, a1, step = 2.5) { const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * r / step)), o = []; for (let i = 0; i <= n; i++) { const t = a0 + (a1 - a0) * i / n; o.push([cx + r * Math.cos(t), cz + r * Math.sin(t)]); } return o; }
+// волна поперёк хода: от x0 до x1 по оси x (или z), смещение amp·sin²(πt); у концов — прямые куски по 12 м
+function bowP(u0, u1, base, amp, alongX, step = 3) {
+  const s = Math.sign(u1 - u0), a = u0 + s * 12, b = u1 - s * 12, n = Math.max(2, Math.ceil(Math.abs(b - a) / step)), o = [];
+  const at = (u, w) => alongX ? [u, w] : [w, u];
+  o.push(at(u0, base));
+  for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n, t = (u - a) / (b - a); o.push(at(u, base + amp * Math.sin(Math.PI * t) ** 2)); }
+  o.push(at(u1, base)); return o;
+}
+// S-образный переход по z от z0 к z1, пока x идёт от x0 к x1 (плавный: у концов вдоль оси x)
+function sZP(x0, x1, z0, z1, step = 3) {
+  const s = Math.sign(x1 - x0), a = x0 + s * 12, b = x1 - s * 12, n = Math.max(2, Math.ceil(Math.abs(b - a) / step)), o = [[x0, z0]];
+  for (let i = 0; i <= n; i++) { const t = i / n, k = t * t * (3 - 2 * t); o.push([a + (b - a) * t, z0 + (z1 - z0) * k]); }
+  o.push([x1, z1]); return o;
+}
+function chain(...parts) { const o = []; for (const p of parts) for (const q of p) { const l = o[o.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.05) o.push(q); } return o; }
+const D2R = Math.PI / 180;
+export const HWY = { nodes: [], edges: [], ramps: [] };
+{
+  const sea = (x, z, bx, bz, name) => { const n = { id: nodes.length, i: -1, j: -1, x, z, bx, bz, out: [], sea: true, name }; nodes.push(n); HWY.nodes.push(n); return n; };
+  const F = RT.fwy.hw, Rw = RT.st.hw;
+  const W1 = sea(-150, -172, Rw, F, 'W1'), N1 = sea(150, -172, Rw, F, 'N1'), N2 = sea(362, -184, Rw, F, 'N2'), S1 = sea(362, 176, Rw, F, 'S1'), E1 = sea(200, 321.4, F, Rw, 'E1'), W2 = sea(-150, 372, Rw, F, 'W2');
+  const fw = (a, b, pts, name) => { const e = addEdge(a, b, 'fwy', 'c', { pts, hwy: true, sea: true, name }); HWY.edges.push(e); return e; };
+  fw(W1, N1, bowP(-150, 150, -172, -9, true), 'север');
+  fw(N1, N2, sZP(150, 362, -172, -184), 'север-маяк');
+  fw(N2, S1, chain(lineP([362, -184], [402, -184]), arcP(402, -144, 40, -90 * D2R, 0), bowP(-144, 136, 442, 8, false), arcP(402, 136, 40, 0, 90 * D2R), lineP([402, 176], [362, 176])), 'восток');
+  fw(S1, E1, chain(lineP([362, 176], [262, 176]), arcP(262, 238, 62, -90 * D2R, -180 * D2R), lineP([200, 238], [200, 321.4])), 'юго-восток');
+  fw(E1, W2, chain(lineP([200, 321.4], [200, 337]), arcP(165, 337, 35, 0, 90 * D2R), bowP(165, -150, 372, 8, true)), 'юг');
+  // съезды: с углов островов к шоссе
+  const ramp = (a, b, name) => { const e = addEdge(a, b, 'st', a.x === b.x ? 'v' : 'h', { hwy: true, ramp: true, name }); HWY.ramps.push(e); return e; };
+  ramp(nodeAt(0, 0), W1, 'съезд у Северной набережной');
+  ramp(nodeAt(4, 0), N1, 'съезд у канала');
+  ramp(nodeAt(7, 0), N2, 'съезд у маяка');
+  ramp(nodeAt(7, 3), S1, 'съезд у пляжа');
+  ramp(nodeAt(4, 6), E1, 'съезд к Новому городу');
+  ramp(nodeAt(0, 6), W2, 'съезд у базара');
+}
 // полуразмер перекрёстка вдоль направления движения
 export function boxHalf(node, dx, dz) { return dx !== 0 ? node.bx : node.bz; }
+// направление ребра от узла n внутрь ребра (у узла ребро всегда идёт вдоль оси)
+export function dirAt(e, n) { return n === e.a ? e.da : e.db; }
+// от центра узла до начала полос ребра e
+export function edgeBack(node, e) { const d = dirAt(e, node.id); return boxHalf(node, d[0], d[1]); }
 // расстояние от центра узла до стоп-линии и до середины перехода вдоль плеча
 export function armOffsets(node, e) {
-  const along = e.kind === 'h' ? node.bx : node.bz;
+  const along = edgeBack(node, e);
+  if (node.sea) return { box: along, cross: along + 1.5, stop: along + 2.5 }; // узел шоссе над водой: ни тротуаров, ни переходов
   // на набережной/мосту тротуар поперечной дороги может быть шире — берём обычный
   return { box: along, cross: along + SW + 2.0, stop: along + SW + 4.1 };
+}
+// точка на ребре: s метров от узла from по ломаной; направление (dx, dz) — по ходу от from. За концами — продолжение крайнего отрезка
+export function edgePoint(e, from, s, out = {}) {
+  const P = e.pts, C = e.cum, L = e.len, u = from === e.a ? s : L - s, n = P.length;
+  let i = 0;
+  if (n > 2) { let lo = 0, hi = n - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (C[m] <= u) lo = m; else hi = m - 1; } i = lo; }
+  const a = P[i], b = P[i + 1], l = C[i + 1] - C[i] || 1, k = (u - C[i]) / l, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+  out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k;
+  if (from === e.a) { out.dx = ux; out.dz = uz; } else { out.dx = -ux; out.dz = -uz; }
+  return out;
+}
+
+// полотно шоссе и съездов: отрезки ломаных в клетках по 16 м — для surface и onHwy
+const HC = 16, HGRID = new Map();
+for (const e of [...HWY.edges, ...HWY.ramps]) {
+  const P = e.pts, w = e.hw + 0.1;
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[i], b = P[i + 1], sg = [a[0], a[1], b[0], b[1], w, e];
+    for (let ix = Math.floor((Math.min(a[0], b[0]) - w) / HC); ix <= Math.floor((Math.max(a[0], b[0]) + w) / HC); ix++)
+      for (let iz = Math.floor((Math.min(a[1], b[1]) - w) / HC); iz <= Math.floor((Math.max(a[1], b[1]) + w) / HC); iz++) {
+        const k = ix * 4096 + iz; let L = HGRID.get(k); if (!L) HGRID.set(k, L = []); L.push(sg);
+      }
+  }
+}
+// ребро шоссе или съезда под точкой (или null)
+export function onHwy(x, z) {
+  const L = HGRID.get(Math.floor(x / HC) * 4096 + Math.floor(z / HC)); if (!L) return null;
+  for (const [ax, az, bx, bz, w, e] of L) {
+    const ux = bx - ax, uz = bz - az, L2 = ux * ux + uz * uz; let t = ((x - ax) * ux + (z - az) * uz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = x - ax - ux * t, dz = z - az - uz * t; if (dx * dx + dz * dz < w * w) return e;
+  }
+  return null;
 }
 
 // ---------- кварталы ----------
@@ -97,7 +187,8 @@ function hSpanHas(j, x, pad) {
 }
 // 'road' | 'walk' | 'block' | 'water'
 export function surface(x, z) {
-  if (!isLand(x, z)) return 'water';
+  if (!isLand(x, z)) return onHwy(x, z) ? 'road' : 'water';
+  if (onHwy(x, z)) return 'road'; // съезд поперёк набережной
   for (const I of ISLANDS) if (z > HZ[I.j0] - hhw(I.j0) && z < HZ[I.j1] + hhw(I.j1)) for (let i = I.i0; i <= I.i1; i++) if (Math.abs(x - VX[i]) < vhw(i)) return 'road';
   for (const B of VBRIDGES) if (Math.abs(x - B.x) < B.hw && z > HZ[3] && z < HZ[4]) return 'road'; // мост и съезды поперёк набережных
   for (let j = 0; j < HZ.length; j++) if (Math.abs(z - HZ[j]) < hhw(j) && hSpanHas(j, x, j === 1 || j === 2 ? vhw(0) : 3.7)) return 'road';
@@ -140,8 +231,8 @@ export function groundCells() {
   for (let a = 0; a < X.length - 1; a++) for (let b = 0; b < Z.length - 1; b++) {
     const x0 = X[a], x1 = X[a + 1], z0 = Z[b], z1 = Z[b + 1];
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    if (!isLand(cx, cz)) continue; // над водой землю не кладём: полотно шоссе рисует highway.js
     const t = surface(cx, cz);
-    if (t === 'water') continue;
     cells.push({ x0, x1, z0, z1, cx, cz, t, corner: t === 'walk' ? cornerAt(cx, cz) : null });
   }
   return cells;
@@ -150,7 +241,7 @@ export function groundCells() {
 // ---------- препятствия ----------
 const CELL = 16;
 const grid = new Map();
-export const colliders = { rects: [], circles: [] };
+export const colliders = { rects: [], circles: [], segs: [] };
 function gkey(ix, iz) { return ix * 4096 + iz; }
 function gadd(o, x0, z0, x1, z1) {
   for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++) for (let iz = Math.floor(z0 / CELL); iz <= Math.floor(z1 / CELL); iz++) {
@@ -164,6 +255,11 @@ export function addRect(x0, z0, x1, z1, tag) {
 export function addCircle(x, z, r, tag) {
   const o = { t: 1, x, z, r, tag };
   colliders.circles.push(o); gadd(o, x - r, z - r, x + r, z + r); return o;
+}
+// отрезок толщиной 2r: отбойник, разделитель шоссе
+export function addSeg(x0, z0, x1, z1, r, tag) {
+  const o = { t: 2, x0, z0, x1, z1, r, tag };
+  colliders.segs.push(o); gadd(o, Math.min(x0, x1) - r, Math.min(z0, z1) - r, Math.max(x0, x1) + r, Math.max(z0, z1) + r); return o;
 }
 let _stamp = 0;
 export function queryColliders(x, z, r, out) {
@@ -244,17 +340,34 @@ export const PLACE_DO = { shop: 'продажа машин', service: 'улуч�
 export const rides = pois.filter(p => !p.svc); // адреса, между которыми ездят пассажиры
 
 // ---------- маршруты ----------
+// ближайшая точка ребра (по ломаной): t — доля длины от узла a, (tx, tz) — направление ребра там (от a к b)
 function projectOnEdge(e, x, z) {
-  const a = nodes[e.a], b = nodes[e.b];
-  const ux = b.x - a.x, uz = b.z - a.z, L2 = ux * ux + uz * uz;
-  let t = ((x - a.x) * ux + (z - a.z) * uz) / L2; t = Math.max(0, Math.min(1, t));
-  const px = a.x + ux * t, pz = a.z + uz * t;
-  return { t, px, pz, d: Math.hypot(x - px, z - pz) };
+  const P = e.pts; let bd = Infinity, bs = 0, bx = 0, bz = 0, tx = 0, tz = 0;
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[i], b = P[i + 1], ux = b[0] - a[0], uz = b[1] - a[1], L2 = ux * ux + uz * uz;
+    let t = ((x - a[0]) * ux + (z - a[1]) * uz) / L2; t = Math.max(0, Math.min(1, t));
+    const px = a[0] + ux * t, pz = a[1] + uz * t, d = Math.hypot(x - px, z - pz);
+    if (d < bd) { const l = Math.sqrt(L2); bd = d; bs = e.cum[i] + l * t; bx = px; bz = pz; tx = ux / l; tz = uz / l; }
+  }
+  return { t: bs / e.len, px: bx, pz: bz, d: bd, tx, tz };
 }
-export function nearestEdge(x, z) {
+// o.noHwy — без шоссе и съездов (своя точка на карте ставится только на улицу)
+export function nearestEdge(x, z, o) {
   let best = null;
-  for (const e of edges) { const p = projectOnEdge(e, x, z); if (!best || p.d < best.d) best = { e, ...p }; }
+  for (const e of edges) { if (o && o.noHwy && e.hwy) continue; const p = projectOnEdge(e, x, z); if (!best || p.d < best.d) best = { e, ...p }; }
   return best;
+}
+// точки ломаной ребра между s0 и s1 метров от узла from, со сдвигом off вправо по ходу (у прямых рёбер — ничего)
+function curvePts(e, from, s0, s1, off, out) {
+  if (e.pts.length <= 2 || s1 <= s0) return;
+  const P = e.pts, C = e.cum, L = e.len, fwd = from === e.a, n = P.length;
+  for (let k = 1; k < n - 1; k++) {
+    const i = fwd ? k : n - 1 - k, u = fwd ? C[i] : L - C[i];
+    if (u <= s0 || u >= s1) continue;
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    let dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; if (!fwd) { dx = -dx; dz = -dz; }
+    out.push([P[i][0] - dz * off, P[i][1] + dx * off]);
+  }
 }
 const other = (e, n) => e.a === n ? e.b : e.a;
 function dijkstra(starts) {
@@ -265,22 +378,22 @@ function dijkstra(starts) {
     let u = -1, bd = Infinity;
     for (let i = 0; i < nodes.length; i++) if (!done[i] && dist[i] < bd) { bd = dist[i]; u = i; }
     if (u < 0) break; done[u] = 1;
-    for (const ei of nodes[u].out) { const e = edges[ei], v = other(e, u); const nd = dist[u] + e.len; if (nd < dist[v]) { dist[v] = nd; prev[v] = u; pe[v] = ei; } }
+    for (const ei of nodes[u].out) { const e = edges[ei], v = other(e, u); const nd = dist[u] + e.cost; if (nd < dist[v]) { dist[v] = nd; prev[v] = u; pe[v] = ei; } }
   }
   return { dist, prev, pe };
 }
 // точка на полосе ребра: от узла from, s метров от его центра
+const _lp = {};
 function lanePoint(e, from, s, off) {
-  const a = nodes[from], b = nodes[other(e, from)];
-  const dx = Math.sign(b.x - a.x), dz = Math.sign(b.z - a.z);
-  return [a.x + dx * s - dz * off, a.z + dz * s + dx * off];
+  const p = edgePoint(e, from, s, _lp);
+  return [p.x - p.dz * off, p.z + p.dx * off];
 }
-export const laneOff = e => e.hw - e.lw / 2;
+// полоса маршрута — крайняя правая (у шоссе — правая из двух, за разделителем)
+export const laneOff = e => e.med + e.lw * (e.lanes - 0.5);
 // ломаная через перекрёсток: с ребра e1 (входим в узел n) на ребро e2
 export function turnPath(n, e1, e2, off1, off2, out, seg = 6) {
   const node = nodes[n];
-  const p = nodes[other(e1, n)], q = nodes[other(e2, n)];
-  const d1x = Math.sign(node.x - p.x), d1z = Math.sign(node.z - p.z), d2x = Math.sign(q.x - node.x), d2z = Math.sign(q.z - node.z);
+  const a1 = dirAt(e1, n), a2 = dirAt(e2, n), d1x = -a1[0], d1z = -a1[1], d2x = a2[0], d2z = a2[1]; // въезд в узел и выезд из него — вдоль осей
   const h1 = boxHalf(node, d1x, d1z) + SW * 0.5, h2 = boxHalf(node, d2x, d2z) + SW * 0.5;
   const A = [node.x - d1x * h1 - d1z * off1, node.z - d1z * h1 + d1x * off1];
   const B = [node.x + d2x * h2 - d2z * off2, node.z + d2z * h2 + d2x * off2];
@@ -296,21 +409,21 @@ export function turnPath(n, e1, e2, off1, off2, out, seg = 6) {
 // Разворот в узле и остановка на левой стороне стоят как PEN метров.
 const PEN = 26;
 const sid = (e, to) => e.id * 2 + (to === e.b ? 0 : 1);
-const dirTo = (e, to) => to === e.b ? [e.dx, e.dz] : [-e.dx, -e.dz];
+const dirTo = (e, to) => { const d = dirAt(e, to); return [-d[0], -d[1]]; }; // направление движения, когда въезжаем по ребру e в узел to
 export function nodeBoxAt(x, z, m = SW * 0.5) { for (const n of nodes) if (Math.abs(x - n.x) < n.bx + m && Math.abs(z - n.z) < n.bz + m) return n; return null; }
 export function routeTo(x, z, hx, hz, poi) {
   const te = edges[poi.edge], E2 = edges.length * 2;
   // откуда начинаем: внутри перекрёстка — любое из его плеч, иначе — ближайшее ребро в обе стороны
   const init = [], inNode = nodeBoxAt(x, z);
   if (inNode) {
-    for (const ei of inNode.out) { const e = edges[ei], to = other(e, inNode.id), d = dirTo(e, to), hd = hx * d[0] + hz * d[1]; init.push({ e, to, s0: 0, cost: e.len + (hd < -0.35 ? PEN : hd < 0.35 ? 4 : 0) }); }
+    for (const ei of inNode.out) { const e = edges[ei], to = other(e, inNode.id), d = dirAt(e, inNode.id), hd = hx * d[0] + hz * d[1]; init.push({ e, to, s0: 0, cost: e.cost + (hd < -0.35 ? PEN : hd < 0.35 ? 4 : 0) }); }
   } else {
-    const st = nearestEdge(x, z), e = st.e, hd = hx * e.dx + hz * e.dz;
-    init.push({ e, to: e.b, s0: st.t * e.len, cost: (1 - st.t) * e.len + (hd < -0.3 ? PEN : 0) });
-    init.push({ e, to: e.a, s0: (1 - st.t) * e.len, cost: st.t * e.len + (hd > 0.3 ? PEN : 0) });
+    const st = nearestEdge(x, z), e = st.e, hd = hx * st.tx + hz * st.tz;
+    init.push({ e, to: e.b, s0: st.t * e.len, cost: (1 - st.t) * e.cost + (hd < -0.3 ? PEN : 0) });
+    init.push({ e, to: e.a, s0: (1 - st.t) * e.len, cost: st.t * e.cost + (hd > 0.3 ? PEN : 0) });
   }
   const dist = new Float64Array(E2).fill(Infinity), prev = new Int32Array(E2).fill(-1), done = new Uint8Array(E2);
-  const relax = (cost, e, to, code) => { for (const ei of nodes[to].out) { const e2 = edges[ei], i2 = sid(e2, other(e2, to)), c = cost + e2.len + (e2 === e ? PEN : 0); if (c < dist[i2]) { dist[i2] = c; prev[i2] = code; } } };
+  const relax = (cost, e, to, code) => { for (const ei of nodes[to].out) { const e2 = edges[ei], i2 = sid(e2, other(e2, to)), c = cost + e2.cost + (e2 === e ? PEN : 0); if (c < dist[i2]) { dist[i2] = c; prev[i2] = code; } } };
   init.forEach((s, k) => relax(s.cost, s.e, s.to, -(k + 2)));
   for (;;) { let u = -1, bd = Infinity; for (let i = 0; i < E2; i++) if (!done[i] && dist[i] < bd) { bd = dist[i]; u = i; } if (u < 0) break; done[u] = 1; const e = edges[u >> 1]; relax(dist[u], e, (u & 1) ? e.a : e.b, u); }
   // остановка справа по ходу a→b?
@@ -326,20 +439,25 @@ export function routeTo(x, z, hx, hz, poi) {
   let curE = s0.e, curTo = s0.to;
   const sStopEnd = endTo === te.b ? sAB : te.len - sAB;
   // выход на полосу первого ребра
+  let sCur = s0.s0;
   {
-    const from = other(curE, curTo), d = dirTo(curE, curTo);
-    if (inNode) pts.push(lanePoint(curE, from, boxHalf(inNode, d[0], d[1]) + SW * 0.5 + 1.5, laneOff(curE)));
-    else if (seq.length) { const lim = curE.len - boxHalf(nodes[curTo], d[0], d[1]) - SW * 0.5, s1 = Math.min(s0.s0 + 7, lim); if (s1 > s0.s0 + 1) pts.push(lanePoint(curE, from, s1, laneOff(curE))); }
-    else if (sStopEnd - s0.s0 > 14) pts.push(lanePoint(curE, from, s0.s0 + 7, laneOff(curE)));
+    const from = other(curE, curTo);
+    if (inNode) { sCur = edgeBack(inNode, curE) + SW * 0.5 + 1.5; pts.push(lanePoint(curE, from, sCur, laneOff(curE))); }
+    else if (seq.length) { const lim = curE.len - edgeBack(nodes[curTo], curE) - SW * 0.5, s1 = Math.min(s0.s0 + 7, lim); if (s1 > s0.s0 + 1) { pts.push(lanePoint(curE, from, s1, laneOff(curE))); sCur = s1; } }
+    else if (sStopEnd - s0.s0 > 14) { pts.push(lanePoint(curE, from, s0.s0 + 7, laneOff(curE))); sCur = s0.s0 + 7; }
   }
   for (const i of seq) {
     const e2 = edges[i >> 1], to2 = (i & 1) ? e2.a : e2.b, n = nodes[curTo];
+    // по изгибам ребра до узла
+    curvePts(curE, other(curE, curTo), sCur, curE.len - edgeBack(n, curE) - SW * 0.5, laneOff(curE), pts);
     if (e2 === curE) { // разворот в узле
       const d = dirTo(curE, curTo), off = laneOff(curE), h = boxHalf(n, d[0], d[1]) + SW * 0.5;
       pts.push([n.x - d[0] * h - d[1] * off, n.z - d[1] * h + d[0] * off], [n.x, n.z], [n.x - d[0] * h + d[1] * off, n.z - d[1] * h - d[0] * off]);
     } else turnPath(curTo, curE, e2, laneOff(curE), laneOff(e2), pts);
+    sCur = edgeBack(n, e2) + SW * 0.5;
     curE = e2; curTo = to2;
   }
+  curvePts(curE, other(curE, curTo), sCur, endTo === curTo ? sStopEnd : curE.len, laneOff(curE), pts);
   // по последнему ребру до остановки
   {
     const lp = lanePoint(te, other(te, endTo), Math.max(sStopEnd - 6, 0), laneOff(te)), last = pts[pts.length - 1], d = dirTo(te, endTo);

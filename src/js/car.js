@@ -283,6 +283,10 @@ export class PlayerCar {
             const l = cx - c.x0, r = c.x1 - cx, t = cz - c.z0, bt = c.z1 - cz, m = Math.min(l, r, t, bt);
             if (m === l) hit(-1, 0, l + R, c.tag); else if (m === r) hit(1, 0, r + R, c.tag); else if (m === t) hit(0, -1, t + R, c.tag); else hit(0, 1, bt + R, c.tag);
           }
+        } else if (c.t === 2) { // отрезок: отбойник шоссе
+          const ux = c.x1 - c.x0, uz = c.z1 - c.z0, L2 = ux * ux + uz * uz || 1, t = clamp(((cx - c.x0) * ux + (cz - c.z0) * uz) / L2, 0, 1);
+          const dx = cx - c.x0 - ux * t, dz = cz - c.z0 - uz * t, rr = R + c.r, d2 = dx * dx + dz * dz;
+          if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2); hit(dx / d, dz / d, rr - d, c.tag); }
         } else {
           const dx = cx - c.x, dz = cz - c.z, rr = R + c.r, d2 = dx * dx + dz * dz;
           if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2); hit(dx / d, dz / d, rr - d, c.tag); }

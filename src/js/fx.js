@@ -312,9 +312,10 @@ export class Boats {
       b.box(-3.35, WATER_Y + 0.3, 0, 0.3, 0.6, 0.5, 0x3a2a36);
       const m = new THREE.Mesh(b.build(), M.sharedMat); m.castShadow = true; scene.add(m); return m;
     };
-    this.list.push({ m: mk(0xfff6ea), cx: -70, cz: -178, rx: 78, rz: 20, sp: 0.085, ph: 0.3 });
-    this.list.push({ m: mk(0xff8fa8), cx: 60, cz: 172, rx: 120, rz: 22, sp: -0.06, ph: 2.1 });
-    this.list.push({ m: mk(0x8fd9bb), cx: 420, cz: 0, rx: 16, rz: 100, sp: 0.07, ph: 4 });
+    // круги катеров — мимо шоссе (этап 10.2): к северу от него, между Новым городом и южным шоссе, у пляжа
+    this.list.push({ m: mk(0xfff6ea), cx: -40, cz: -212, rx: 95, rz: 11, sp: 0.075, ph: 0.3 });
+    this.list.push({ m: mk(0xff8fa8), cx: 0, cz: 348, rx: 118, rz: 5.5, sp: -0.055, ph: 2.1 });
+    this.list.push({ m: mk(0x8fd9bb), cx: 414, cz: 0, rx: 11, rz: 100, sp: 0.07, ph: 4 });
     this.k = 0;
   }
   update(dt) {

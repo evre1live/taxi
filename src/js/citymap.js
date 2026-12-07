@@ -14,7 +14,7 @@ export const viewV = (x, y, z) => (x * CF.x + z * CF.z) * SP + y * CP;
 // точка кадра (u, v) → точка на земле
 export function groundAt(u, v, o = { x: 0, z: 0 }) { const f = v / SP; o.x = CR.x * u + CF.x * f; o.z = CR.z * u + CF.z * f; return o; }
 // город с водой по краям
-export const CITY = { x0: -260, x1: 460, z0: -215, z1: 360, y1: 34 }; // с Новым городом (этап 9.2)
+export const CITY = { x0: -260, x1: 465, z0: -215, z1: 400, y1: 34 }; // с Новым городом (этап 9.2) и Приморским шоссе (10.2)
 // масштаб карты на весь экран: zoom камеры движка (вид на 26,5 / zoom метров по вертикали)
 export const MAPZ = { min: 0.042, max: 0.62, open: 0.13 };
 export const WAY_COL = 0xa98bff; // своя точка и путь к ней — сиреневые
@@ -23,7 +23,7 @@ export const WAY_COL = 0xa98bff; // своя точка и путь к ней �
 // Город на карте рисуется своими материалами: дома — ровные объёмы (верх светлее стен), улицы, тротуары, парки и вода —
 // плоскими цветами; листва, вывески и разметка скрыты; ночью горят фонари и неон. uN — 0 днём, 1 ночью (сумерки — между).
 const PAL = { // [день, вечер, ночь]: вечером улицы тёплые, кварталы темнеют
-  road: [0xf7f7fa, 0xf0b57a, 0x3a4259], side: [0xdfe2e8, 0x3b3450, 0x171d2e], park: [0xa7d68b, 0x3f6a4c, 0x163430], sand: [0xf1e5c6, 0x8a6a62, 0x2b2840],
+  road: [0xf7f7fa, 0xf0b57a, 0x3a4259], fwy: [0xf4dc86, 0xf2c27a, 0x5b5640], side: [0xdfe2e8, 0x3b3450, 0x171d2e], park: [0xa7d68b, 0x3f6a4c, 0x163430], sand: [0xf1e5c6, 0x8a6a62, 0x2b2840],
   wall: [0xc6ccd8, 0x4a4366, 0x1d2540], top: [0xf0f2f6, 0x655c86, 0x2d3757], water: [0x98cdea, 0x5a4aa0, 0x241a52],
 };
 const MAP_VS = `varying vec3 vN; varying vec3 vC; varying vec3 vW;
@@ -54,7 +54,7 @@ export class MapStyle {
       uniforms: { uA0: { value: C(a[0]) }, uA1: { value: C(a[1]) }, uA2: { value: C(a[2]) }, uB0: { value: C(b[0]) }, uB1: { value: C(b[1]) }, uB2: { value: C(b[2]) },
         uS0: { value: C(PAL.sand[0]) }, uS1: { value: C(PAL.sand[1]) }, uS2: { value: C(PAL.sand[2]) }, uN: this.uN, uFol: { value: fol ? 1 : 0 }, uKind: { value: kind }, uBeach: { value: beach } } });
     this.M = {
-      road: mk(PAL.road, PAL.road, 0), side: mk(PAL.side, PAL.side, 0), park: mk(PAL.park, PAL.park, 0), sand: mk(PAL.side, PAL.side, 0, false, false, BEACH.x0 - 1), water: mk(PAL.water, PAL.water, 0),
+      road: mk(PAL.road, PAL.road, 0), fwy: mk(PAL.fwy, PAL.fwy, 0), side: mk(PAL.side, PAL.side, 0), park: mk(PAL.park, PAL.park, 0), sand: mk(PAL.side, PAL.side, 0, false, false, BEACH.x0 - 1), water: mk(PAL.water, PAL.water, 0),
       bld: mk(PAL.wall, PAL.top, 1, true, true), bldTex: mk(PAL.wall, PAL.top, 1, false, false),
     };
     this.saved = [];
@@ -62,7 +62,7 @@ export class MapStyle {
   // какой материал карты у сетки города (по имени куска: road:…, grass:…, main:… — см. World.finalize), null — на карте не нужна
   pick(o, night) {
     const k = (o.name || '').split(':')[0], M = this.M;
-    if (k === 'road') return M.road; if (k === 'tile' || k === 'pave' || k === 'wood') return M.side; if (k === 'grass') return M.park; if (k === 'grain') return M.sand;
+    if (k === 'road') return M.road; if (k === 'hwy') return M.fwy; if (k === 'tile' || k === 'pave' || k === 'wood') return M.side; if (k === 'grass') return M.park; if (k === 'grain') return M.sand;
     if (k === 'main' || k === 'roof') return o.geometry && o.geometry.attributes.color ? M.bld : M.bldTex;
     if (k === 'neon' || k === 'nglow' || k === 'halo') return night ? 'keep' : null; // ночью горят фонари и неон
     if (k === 'sign' || k === 'decal' || k === 'wet') return null;
@@ -133,7 +133,7 @@ export class CityBake {
 // ---------- своя точка: место на улице ----------
 // x, z — куда нажали; точка встаёт к бордюру ближней улицы на ту сторону, где нажали. Возвращает адрес для routeTo.
 export function wayPoi(x, z) {
-  const ne = nearestEdge(x, z), e = ne.e, a = nodes[e.a], b = nodes[e.b], t = Math.max(0.12, Math.min(0.88, ne.t));
+  const ne = nearestEdge(x, z, { noHwy: true }), e = ne.e, a = nodes[e.a], b = nodes[e.b], t = Math.max(0.12, Math.min(0.88, ne.t));
   const cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t, h = Math.abs(b.x - a.x) > Math.abs(b.z - a.z);
   const s = (h ? Math.sign(z - cz) : Math.sign(x - cx)) || 1, d = e.hw - 1.45;
   const stop = h ? { x: cx, z: cz + s * d, ang: s * Math.PI / 2, nx: 0, nz: s, kind: 'h' } : { x: cx + s * d, z: cz, ang: s < 0 ? 0 : Math.PI, nx: s, nz: 0, kind: 'v' };
