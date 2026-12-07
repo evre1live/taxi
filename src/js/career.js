@@ -46,6 +46,7 @@ export function unlocksAt(lvl, cars = []) {
 export function tripXp(r) {
   let xp = 10 + Math.round((r.len || 0) * 0.0025 * 8) + (r.stars || 0) * 3;
   if (r.kind && r.kind !== 'normal' && (r.stars || 0) >= 4) xp += 8;
+  if (r.story) xp += r.story.xp || 0; // глава сюжета
   return xp;
 }
 

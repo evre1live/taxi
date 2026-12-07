@@ -11,6 +11,8 @@ export class Weather {
     this.events = []; // 'start' | 'stop' — для подсказки игроку; 'thunder' — раскат грома (звук)
     this.thunder = 9 + this.R() * 14; this.TR = rng(seed ^ 0x51ed); // гром считает свой счётчик случайных чисел: расписание дождя от него не меняется
   }
+  // дождь по заказу (глава сюжета «Маяк погас»): начинается сейчас и идёт не меньше sec секунд. Если дождь выключен в настройках — не начнётся
+  storm(sec = 120) { if (!this.on || this.force != null) return false; this.left = this.raining ? Math.max(this.left, sec) : sec; this.raining = true; this.peak = Math.max(this.peak, 0.9); return true; }
   update(dt) {
     let want = 0;
     if (this.force != null) want = this.force;

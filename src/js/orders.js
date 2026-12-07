@@ -37,20 +37,25 @@ export class Orders {
     if (!from) { const near = cand.slice(0, 5); from = near[Math.min(near.length - 1, Math.floor(Math.pow(R(), 1.6) * near.length))].p; }
     let to = null, len = 0;
     if (gig === 'gig') { to = gigPoi; len = poiDistance(from, to); }
+    // глава сюжета (story.js): свои адреса, вид поездки и пассажир; концерт и зона спроса её не трогают
+    const ch = this.story && !this.forceKind ? this.story.next(lvl) : null, P = (id) => pois.find(p => p.id === id);
+    if (ch && P(ch.from) && P(ch.to)) { from = P(ch.from); to = P(ch.to); len = poiDistance(from, to); gig = null; this.story.offered(); }
     for (let k = 0; k < 30 && !to; k++) { const c = open[R.int(0, open.length - 1)]; if (c === from || R() > c.weight) continue; const l = poiDistance(from, c); if (l > 165 || k > 24) { to = c; len = l; break; } }
     if (!to) { to = open.find(p => p !== from); len = poiDistance(from, to); }
     const t = R(); let n = t < 0.52 ? 1 : t < 0.82 ? 2 : t < 0.93 ? 3 : R.int(4, 6);
     let lug = R() < (['pier', 'hotel', 'marina', 'villa', 'light'].includes(from.id) || ['pier', 'hotel'].includes(to.id) ? 0.65 : 0.14);
     // пассажир с характером: спешит, турист, VIP или хрупкий груз (talk.js); forceKind — для проверок
-    const kind = gig || this.forceKind || pickKind(R, S.stats.rating, from, lvl), K = KINDS[kind];
+    const st = ch && to.id === ch.to && from.id === ch.from ? ch : null;
+    const kind = st ? st.kind : gig || this.forceKind || pickKind(R, S.stats.rating, from, lvl), K = KINDS[kind];
     if (K.n) n = R.int(K.n[0], K.n[1]);
     if (K.lug) lug = true; else if (kind === 'rush' || kind === 'vip' || K.nolug) lug = false;
+    if (st) { n = st.n || 1; lug = !!st.lug; }
     n = Math.min(n, seats);
     // в дождь такси нужнее — тариф на четверть выше; ночью — на пятую часть; из зоны спроса — в полтора раза
-    const hot = this.demand && !gig ? this.demand.boost(from) : 1, night = !!this.night; // у зрителей концерта своя надбавка — со спросом она не складывается
+    const hot = this.demand && !gig && !st ? this.demand.boost(from) : 1, night = !!this.night; // у зрителей концерта своя надбавка — со спросом она не складывается
     const fare = Math.round((5 + 12.5 * len * KM) * (1 + 0.2 * (n - 1)) * (this.rain ? 1.25 : 1) * (K.fareK || 1) * (night ? NIGHT_K : 1) * hot);
     const sig = poiTrip(from, to).sig; // светофоры на пути: на каждый — запас времени
-    this.offer = { from, to, len, n, lug, fare, rain: !!this.rain, night, hot, kind, sig, par: parTime(len, sig) * (K.parK || 1) };
+    this.offer = { from, to, len, n, lug, fare, rain: !!this.rain, night, hot, kind, sig, par: parTime(len, sig) * (K.parK || 1), story: st };
     this.set('offer'); this.h.sfx && this.h.sfx('offer');
   }
   accept() {
@@ -62,11 +67,12 @@ export class Orders {
     for (let i = 0; i < o.n; i++) {
       const k = i - (o.n - 1) / 2;
       const p = this.people.add({ x: o.from.wait.x + ax * k * 0.75 + st.nx * (i % 2) * 0.5, z: o.from.wait.z + az * k * 0.75 + st.nz * (i % 2) * 0.5, y: CURB, a: Math.atan2(-st.nx, -st.nz), seed: this.R.int(1, 1e9), bag: i === 0 && o.lug ? 'suitcase' : (this.R() < 0.2 ? 'tote' : null),
-        ...(i === 0 ? kindLook(o.kind, this.R) : o.kind === 'tourist' ? { hat: this.R() < 0.5 ? 'cap' : null, legs: this.R() < 0.5 ? 'shorts' : 'skirt' } : null) });
+        ...(i === 0 ? (o.story && o.story.look ? o.story.look : kindLook(o.kind, this.R)) : o.kind === 'tourist' ? { hat: this.R() < 0.5 ? 'cap' : null, legs: this.R() < 0.5 ? 'shorts' : 'skirt' } : null) });
       if (p) { p.jobs = []; p.wave = 0; p.ride = { host: this.car, i: [2, 3, 1, 4, 5][this.pax.length] }; this.pax.push(p); } // в машине пассажиры сидят сзади, третий — рядом с водителем
     }
     // чьим голосом говорит обычный пассажир — по тому, кто пришёл первым
-    o.female = o.kind === 'vip' || (o.kind === 'normal' && !!this.pax[0] && ['girl', 'lady', 'beachF'].includes(castOf(this.pax[0].look)));
+    o.female = o.story ? !!o.story.female : o.kind === 'vip' || (o.kind === 'normal' && !!this.pax[0] && ['girl', 'lady', 'beachF'].includes(castOf(this.pax[0].look)));
+    if (o.story) this.h.onStory && this.h.onStory('accept', o.story);
     this.routeT = 0; this.set('toPickup'); this.h.sfx && this.h.sfx('accept');
   }
   decline() { if (this.state !== 'offer') return; this.offer = null; this.next = this.R.range(2.5, 5); this.set('free'); }
@@ -131,6 +137,8 @@ export class Orders {
     const line = this.say(r.good ? 'good' : 'bad', 0, true);
     const res = this.result = { fare: o.fare, tip: r.tip, bonus: r.bonus, cut: r.cut, total, stars: r.stars, rating: S.stats.rating, ratingWas: was, kind: o.kind, cargo: o.cargo, line: line ? line.text : '', from: o.from, to: o.to, len: o.len,
       night: !!o.night, rain: !!o.rain, hot: o.hot || 1, clean: !o.crashes && !o.scares && !o.fined }; // clean — без аварий, испуганных пешеходов и штрафов
+    // сюжет: довезённая глава засчитана (премия — если поездка не хуже трёх звёзд); обычная поездка приближает следующую главу
+    if (this.story) { if (o.story) { res.story = this.story.complete(o.story.idx, r.stars); if (res.story) { res.total += res.story.pay; res.chapter = res.story.pay; } } else this.story.trip(); }
     S.money += res.total; S.stats.trips++; S.stats.earned += res.total; S.stats.tips += r.tip; S.stats.km += o.len * KM; save();
     this.h.onPay && this.h.onPay(res); this.h.sfx('cash');
     this.paid = true;
@@ -158,7 +166,7 @@ export class Orders {
       if (!o.r0 && this.remain > 1) o.r0 = this.remain;
       const prog = o.r0 ? 1 - Math.min(1, this.remain / o.r0) : 0;
       if (prog > 0.4 && !o.said.mid0 && o.time > 6) this.say('mid', 0);
-      if (o.kind === 'tourist' && prog > 0.72 && !o.said.mid1) this.say('mid', 1);
+      if ((o.story ? o.story.lines.mid && o.story.lines.mid.length > 1 : o.kind === 'tourist') && prog > 0.72 && !o.said.mid1) this.say('mid', 1);
       if (o.kind === 'rush' && !o.said.slow0 && o.time > o.par * 0.55 && prog < 0.5) this.say('slow', 0);
       // рывки: занос дольше трети секунды (бордюры приходят событием машины — jolt)
       if (o.joltCd > 0) o.joltCd -= dt;

@@ -22,6 +22,7 @@ export const ICON = {
   clock: sv('0 0 48 48', '<circle cx="24" cy="26" r="17" fill="none" stroke="currentColor" stroke-width="5"/><path d="M24 15v11l8 5M18 4h12" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>'),
   camera: sv('0 0 48 48', '<path d="M5 15h9l4-6h12l4 6h9v25H5z" fill="currentColor"/><circle cx="24" cy="27" r="8" fill="#441c2c"/>'),
   star: sv('0 0 48 48', '<path d="M24 3l6.5 13.5L45 18.5 34.5 29l2.5 15L24 37l-13 7 2.5-15L3 18.5l14.5-2z" fill="currentColor"/>'),
+  book: sv('0 0 48 48', '<path d="M24 12C19 8 12 7 5 8v28c7-1 14 0 19 4 5-4 12-5 19-4V8c-7-1-14 0-19 4z" fill="currentColor"/><path d="M24 12v28" stroke="#441c2c" stroke-width="3"/>'),
   box: sv('0 0 48 48', '<path d="M6 16l18-9 18 9v18l-18 9-18-9z" fill="currentColor"/><path d="M6 16l18 9 18-9M24 25v18" fill="none" stroke="#441c2c" stroke-width="3.5"/>'),
   fuel: sv('0 0 48 52', '<path d="M6 48V10a6 6 0 016-6h14a6 6 0 016 6v38z" fill="currentColor"/><rect x="11" y="10" width="16" height="12" rx="2" fill="#441c2c"/><path d="M32 20h4a5 5 0 015 5v13a3.5 3.5 0 007 0V18l-7-8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="46" width="32" height="5" rx="2" fill="currentColor"/>'),
   bolt: sv('0 0 48 52', '<path d="M28 2L8 30h13l-4 20 23-30H26z" fill="currentColor"/>'),
@@ -71,7 +72,7 @@ export class UI {
     <div class="pill status" id="status">${ICON.taxi}<i class="bar"></i><span id="st-text">Свободен</span></div>
     <div class="sub hide" id="st-sub"></div>
     <div class="card offer hide" id="offer">
-      <div class="row">${ICON.taxi.replace('<svg', '<svg style="width:calc(var(--h)*84);height:calc(var(--h)*40)"')}<i class="bar"></i><span>Новый заказ</span></div>
+      <div class="row">${ICON.taxi.replace('<svg', '<svg style="width:calc(var(--h)*84);height:calc(var(--h)*40)"')}<i class="bar"></i><span id="of-head">Новый заказ</span></div>
       <div class="line"></div>
       <div class="row route">${ICON.pin}<span id="of-route"></span></div>
       <div class="meta" id="of-meta"></div>
@@ -85,6 +86,7 @@ export class UI {
       <div class="r2"><span>Поездка</span><span id="dn-fare"></span></div>
       <div class="r2 hide" id="dn-extra-r"><span id="dn-extra-t"></span><span id="dn-extra"></span></div>
       <div class="r2"><span>Чаевые</span><span id="dn-tip"></span></div>
+      <div class="r2 sty hide" id="dn-story"><span id="dn-story-t"></span><span id="dn-story-v"></span></div>
       <div class="line"></div>
       <div class="total" id="dn-total"></div>
       <div class="rate" id="dn-rate"></div>
@@ -185,8 +187,10 @@ export class UI {
     this.el('done').classList.add('hide');
     this.el('of-route').textContent = `${o.from.short} → ${o.to.short}`;
     this.el('of-meta').innerHTML = `<span><b>${kmText}</b></span><span>≈ <b>$${o.fare}</b>${o.rain ? `<i class="wetfare" title="Дождь: тариф +25%">${ICON.rain}</i>` : ''}${o.night ? `<i class="wetfare night" title="Ночной тариф: +20%">${ICON.moon}</i>` : ''}${o.hot > 1 ? `<i class="wetfare hot" title="Высокий спрос: тариф ×1,5">${ICON.flame}</i>` : ''}</span><span><b>${o.n}</b> ${o.n === 1 ? 'пассажир' : o.n < 5 ? 'пассажира' : 'пассажиров'}${o.lug ? ' · багаж' : ''}</span>`;
-    const K = KINDS[o.kind], kd = this.el('of-kind');
-    if (K && K.name) { kd.className = 'kind k-' + o.kind; kd.innerHTML = `${ICON[KIND_ICON[o.kind]]}<b>${K.name}</b><span>${KIND_HINT[o.kind]}</span>`; } else kd.className = 'kind hide';
+    const K = KINDS[o.kind], kd = this.el('of-kind'), ch = o.story;
+    this.el('of-head').textContent = ch ? `Сюжет · глава ${ch.idx + 1} из ${ch.total}` : 'Новый заказ';
+    if (ch) { kd.className = 'kind k-story'; kd.innerHTML = `${ICON.book}<b>${ch.title}</b><span>${ch.tag}</span>`; }
+    else if (K && K.name) { kd.className = 'kind k-' + o.kind; kd.innerHTML = `${ICON[KIND_ICON[o.kind]]}<b>${K.name}</b><span>${KIND_HINT[o.kind]}</span>`; } else kd.className = 'kind hide';
     const c = this.el('offer'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL();
   }
   offerTime(k) { this.el('of-bar').style.transform = `scaleX(${Math.max(0, k)})`; }
@@ -203,6 +207,8 @@ export class UI {
     if (r.bonus) { ex.classList.remove('hide'); this.el('dn-extra-t').textContent = 'За скорость'; this.el('dn-extra').textContent = '+$' + r.bonus; }
     else if (r.cut) { ex.classList.remove('hide'); this.el('dn-extra-t').textContent = 'Помятый груз'; this.el('dn-extra').textContent = '−$' + r.cut; }
     else ex.classList.add('hide');
+    // глава сюжета: строка с номером главы и премией
+    const sr = this.el('dn-story'); if (r.story) { sr.classList.remove('hide'); this.el('dn-story-t').textContent = `Сюжет · глава ${r.story.n} из ${r.story.total}`; this.el('dn-story-v').textContent = r.story.pay ? '+$' + r.story.pay : 'без премии'; } else sr.classList.add('hide');
     const rt = this.el('dn-rate');
     if (r.rating != null) { const d = Math.round((r.rating - r.ratingWas) * 100) / 100; rt.innerHTML = `Рейтинг <b>★ ${fmtRating(r.rating)}</b>${d ? `<em class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲' : '▼'}</em>` : ''}`; rt.classList.remove('hide'); } else rt.classList.add('hide');
     // опыт за поездку и новый уровень, если он взят
@@ -229,7 +235,7 @@ export class UI {
     else if (this.toastQ && this.toastQ.length) { this.toastGap = (this.toastGap || 0) - dt; if (this.toastGap <= 0) { const q = this.toastQ.shift(); this.toast(q[0], q[1], q[2]); } } // следующая из очереди — после короткой паузы
   }
   // облачко с репликой пассажира над машиной; место задаёт sayAt каждый кадр
-  say(text, d = 3.2) { const e = this.el('say'); this.el('say-t').textContent = text; e.classList.remove('hide'); e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); this.sayT = d; this.sayText = text; }
+  say(text, d = 3.2) { const e = this.el('say'); this.el('say-t').textContent = text; e.classList.remove('hide'); e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); this.sayT = d; this.sayText = text; this.sayW = this.el('say-t').offsetWidth; } // ширину облачка знает main.js: длинная реплика не должна вылезать за край экрана
   sayAt(x, y) { if (this.sayT > 0) this.el('say').style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
   sayTick(dt) { if (this.sayT > 0) { this.sayT -= dt; if (this.sayT <= 0) this.el('say').classList.add('hide'); } }
   // cls: 'bad' — штраф и прочие неприятности, 'good' — удача
@@ -273,6 +279,7 @@ export class UI {
     e.innerHTML = `<div class="cr-top"><div class="cr-lvl">${c.lvl}</div><div class="cr-name"><b>Уровень ${c.lvl}</b><em>${c.title}</em></div><div class="cr-xp">${c.need ? `${c.cur} / ${c.need}` : 'максимум'}</div></div>
       <div class="cr-bar"><i style="width:${Math.round(c.k * 100)}%"></i></div>
       ${c.next ? `<div class="cr-next">Уровень ${c.lvl + 1}: ${c.next}</div>` : ''}
+      ${c.story ? `<div class="cr-story">${ICON.book}<span>Сюжет: <b>${c.story.done} из ${c.story.total}</b>${c.story.next ? (c.story.next.open ? ` · дальше — «${c.story.next.title}»` : ` · дальше — с уровня ${c.story.next.lvl}`) : ' · пройден'}</span></div>` : ''}
       ${D ? `<div class="cr-h">Задания на сегодня${D.streak ? `<span>дней подряд: ${D.streak}</span>` : ''}</div>
       ${D.tasks.map(t => `<div class="cr-task${t.done ? ' done' : ''}"><span class="t">${t.text}</span><span class="r">${t.done ? '✓' : '+$' + t.pay}</span><div class="tb"><i style="width:${Math.round(Math.min(1, t.have / t.need) * 100)}%"></i></div><span class="p">${t.done ? 'выполнено' : taskProgress(t)}</span></div>`).join('')}
       <div class="cr-all${D.bonus ? ' done' : ''}">${D.bonus ? 'Все задания выполнены — до завтра!' : `Все три — ещё <b>+$${c.bonusPay}</b>${left === 1 ? ' · осталось одно' : ''}`}</div>` : ''}`;

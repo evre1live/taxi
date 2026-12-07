@@ -50,6 +50,7 @@ svg{display:block}
 .offer .kind.k-vip{color:#ffd66b}.offer .kind.k-vip b{background:#ffd66b}
 .offer .kind.k-fragile{color:#ff9fc0}.offer .kind.k-fragile b{background:#ff9fc0}
 .offer .kind.k-gig,.offer .kind.k-after{color:#ff8fd0}.offer .kind.k-gig b,.offer .kind.k-after b{background:#ff8fd0}
+.offer .kind.k-story{color:#c9b4ff}.offer .kind.k-story b{background:#c9b4ff}
 .btn-accept{display:block;margin:calc(var(--h)*13) auto 0;width:calc(var(--h)*230);height:calc(var(--h)*52);border-radius:calc(var(--h)*13)!important;background:var(--mint)!important;color:#3a1728!important;font-weight:700!important;font-size:calc(var(--h)*29)!important;position:relative;overflow:hidden}
 .btn-accept i{position:absolute;left:0;bottom:0;height:calc(var(--h)*5);background:rgba(58,23,40,.45);width:100%;transform-origin:left}
 .btn-accept span{font-size:calc(var(--h)*17);opacity:.6;margin-left:calc(var(--h)*8);font-weight:600}
@@ -65,6 +66,7 @@ svg{display:block}
 .done .rate b{color:#ffd66b;font-weight:700}
 .done .rate em{font-style:normal;margin-left:calc(var(--h)*6);font-size:calc(var(--h)*17)}
 .done .rate em.up{color:var(--mint)}.done .rate em.dn{color:var(--coral)}
+.done .r2.sty span:first-child{color:#c9b4ff}.done .r2.sty span:last-child{color:#c9b4ff;font-weight:700}
 .done .xp{font-size:calc(var(--h)*21);font-weight:500;color:var(--dim);text-align:right;margin-top:calc(var(--h)*3)}
 .done .xp b{color:var(--mint);font-weight:700}
 .done .lvl{margin-top:calc(var(--h)*10);padding:calc(var(--h)*7) calc(var(--h)*13);border-radius:calc(var(--h)*11);background:var(--mint);color:#3a1728;font-size:calc(var(--h)*23);font-weight:600;display:flex;gap:calc(var(--h)*8);align-items:baseline}
@@ -78,7 +80,7 @@ svg{display:block}
 .sub .cargo i{width:calc(var(--h)*14);height:calc(var(--h)*14);border-radius:calc(var(--h)*3);background:#ff9fc0;display:block}
 .sub .cargo i.off{background:#7a5564}
 .say{position:absolute;left:0;top:0;z-index:2;pointer-events:none;will-change:transform}
-.say span{position:absolute;left:0;bottom:calc(var(--h)*14);transform:translateX(-50%);display:block;background:var(--cream);color:#3a1728;font-weight:600;font-size:calc(var(--h)*24);line-height:1.15;padding:calc(var(--h)*9) calc(var(--h)*15);border-radius:calc(var(--h)*16);white-space:nowrap;box-shadow:0 calc(var(--h)*4) calc(var(--h)*12) rgba(40,10,25,.35)}
+.say span{position:absolute;left:0;bottom:calc(var(--h)*14);transform:translateX(-50%);display:block;background:var(--cream);color:#3a1728;font-weight:600;font-size:calc(var(--h)*24);line-height:1.15;padding:calc(var(--h)*9) calc(var(--h)*15);border-radius:calc(var(--h)*16);width:max-content;max-width:min(calc(var(--h)*500),84vw);text-align:center;box-shadow:0 calc(var(--h)*4) calc(var(--h)*12) rgba(40,10,25,.35)}
 .say span::after{content:'';position:absolute;left:50%;bottom:calc(var(--h)*-9);margin-left:calc(var(--h)*-9);border:calc(var(--h)*9) solid transparent;border-top-color:var(--cream);border-bottom:0}
 .say.in span{animation:sayIn .28s cubic-bezier(.2,.9,.3,1.3)}
 @keyframes sayIn{from{transform:translateX(-50%) translateY(calc(var(--h)*10)) scale(.8);opacity:0}}
@@ -192,6 +194,9 @@ svg{display:block}
 .cr-bar{height:calc(var(--h)*12);border-radius:calc(var(--h)*6);background:#6c4454;margin:calc(var(--h)*14) 0 calc(var(--h)*8);overflow:hidden}
 .cr-bar i{display:block;height:100%;background:var(--mint);border-radius:inherit}
 .cr-next{color:var(--dim);font-weight:500;font-size:calc(var(--h)*21);line-height:1.25}
+.cr-story{display:flex;align-items:center;gap:calc(var(--h)*8);color:var(--dim);font-weight:500;font-size:calc(var(--h)*21);line-height:1.25;margin-top:calc(var(--h)*6)}
+.cr-story svg{width:calc(var(--h)*22);height:calc(var(--h)*22);flex:none;color:#c9b4ff}.cr-story b{color:#c9b4ff;font-weight:700}
+#p-career .cr-story{display:none} /* на паузе панель и так впритык — сюжет виден в меню */
 .cr-h{margin-top:calc(var(--h)*16);padding-top:calc(var(--h)*13);border-top:calc(var(--h)*2) solid rgba(248,206,180,.35);font-weight:700;font-size:calc(var(--h)*26);display:flex;justify-content:space-between;align-items:baseline}
 .cr-h span{font-weight:500;font-size:calc(var(--h)*20);color:#ffd66b}
 .cr-task{display:grid;grid-template-columns:1fr auto;gap:calc(var(--h)*5) calc(var(--h)*14);margin-top:calc(var(--h)*13);align-items:center}

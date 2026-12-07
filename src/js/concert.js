@@ -76,13 +76,13 @@ export class ConcertShow {
       const p = m.p;
       if (m.st === 'wait') { m.wait -= dt; if (m.wait <= 0 && this.spawn(m, m.path[0])) { m.st = 'come'; m.leg = 1; } continue; }
       if (!p) continue;
+      if (far && ph === 'none') { this.drop(m); continue; } // концерта нет и театра не видно — публику можно убрать разом
       if (m.st === 'come') { if (this.walk(m, dt, m.path)) { m.st = 'stand'; p.a = m.slot.a; } continue; }
       if (m.st === 'go') { if (this.walk(m, dt, m.back)) this.drop(m); continue; }
       // стоит на месте: танцует, пока идёт концерт; потом расходится (или исчезает, если его никто не видит)
       if (show) { if (!p.acts) { p.acts = ACTS[m.i % ACTS.length]; p.dirty = true; } }
       else if (ph !== 'soon') {
         if (p.acts) { p.acts = null; p.dirty = true; }
-        if (far && ph === 'none') { this.drop(m); continue; }
         m.wait -= dt; if (m.wait <= 0) { m.st = 'go'; m.leg = 0; m.back = [m.path[1], m.path[0]]; continue; }
       }
       // машина игрока едет прямо на зрителя — он отскакивает; это такой же «напуганный пешеход»
