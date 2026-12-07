@@ -118,6 +118,8 @@ export function westPlan(RT, grid, K = {}) {
   // улицы с мостов: от узла острова на запад, за окружную (хвост потом срежется)
   for (const [z, type, name, gi] of [[-38, 'st', 'ул. Лимонная', grid[0]], [38, 'ave', 'бульвар Заката', grid[1]], [245.4, 'ave', 'проспект Навои', grid[2]]])
     st([[-150, z], [-500, z]], type, name, { bridge: true, anchor: gi });
+  // подъезды за протоками (этап 10.5): от узла снаружи (порт, аэропорт) прямо к кольцу; внутри кольца хвост срежется
+  for (const sp of K.spurs || []) st([[sp.x, sp.z], [sp.x, sp.z < 0 ? -120 : 300]], 'st', sp.name, { spur: true, anchor: sp.anchor });
   // северная сетка повёрнута на 17° (вдоль бульвара и поперёк него), южная средняя — на −16°: «ёлочка»
   const rot = (deg) => { const a = deg * Math.PI / 180; return [Math.cos(a), Math.sin(a)]; };
   const lines = (O, ang, ka, kb, len, zone, names) => {
@@ -171,6 +173,7 @@ export function westPlan(RT, grid, K = {}) {
     if (p.ring) return true;
     const M = mid(p), zone = p.line.zone;
     if (p.line.bridge && !inRing(M)) return M[0] > -300; // мост: от острова до бульвара (за окружной — хвост)
+    if (p.line.spur) return !inRing(M); // подъезд: только снаружи кольца
     if (!inRing(M)) return false;
     if (zone === 'N') return M[1] < (K.nZ ?? -38) - 2;
     if (zone === 'M') return M[1] > 38 + 2 && M[1] < 245.4 - 2;
@@ -178,6 +181,7 @@ export function westPlan(RT, grid, K = {}) {
     return true;
   });
   for (const p of pieces) if (p.line.bridge && !inRing(mid(p))) { p.bridge = true; nodes[p.b].fixed = true; }
+  for (const p of pieces) if (p.line.spur) { p.spur = true; nodes[p.b].fixed = true; }
   for (const n of nodes) if (n.anchor !== undefined) n.fixed = true;
   // хвосты: куски, которые кончаются ни с чем не соединённым концом
   for (let guard = 0; guard < 60; guard++) {
@@ -192,7 +196,7 @@ export function westPlan(RT, grid, K = {}) {
       const at = new Map(); for (const p of pieces) for (const k of [p.a, p.b]) { if (!at.has(k)) at.set(k, []); at.get(k).push(p); }
       let done = true;
       for (const [k, ps] of at) {
-        if (ps.length !== 2 || nodes[k].fixed || ps[0].line !== ps[1].line || ps[0].bridge || ps[1].bridge) continue;
+        if (ps.length !== 2 || nodes[k].fixed || ps[0].line !== ps[1].line || ps[0].bridge || ps[1].bridge || ps[0].spur || ps[1].spur) continue;
         const [p, q] = ps[0].s0 < ps[1].s0 ? ps : [ps[1], ps[0]];
         if (p.b !== k || q.a !== k) continue; // стык замкнутого кольца через начало линии остаётся узлом
         pieces = pieces.filter(x => x !== p && x !== q);
@@ -206,7 +210,7 @@ export function westPlan(RT, grid, K = {}) {
   // перекрёстки, стоящие слишком близко (между ними должна встать машина, не задевая ни один из них) или под слишком острым углом: улица-«виновница» убирается,
   // соседние кварталы сливаются в один (форма у них любая). Главные дороги (кольцо, проспекты, мосты) остаются.
   const lenOf = (p) => { const P = ptsOf(p); let l = 0; for (let i = 1; i < P.length; i++) l += hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return l; };
-  const minor = (p) => !p.ring && !p.bridge && p.type === 'st';
+  const minor = (p) => !p.ring && !p.bridge && !p.spur && p.type === 'st';
   let removed = 0;
   for (let guard = 0; guard < 120; guard++) {
     const at = new Map();
@@ -223,7 +227,7 @@ export function westPlan(RT, grid, K = {}) {
     if (!kill) {
       let wv = 0;
       for (const p of pieces) {
-        if (p.bridge) continue; const v = lenOf(p) - B.get(p.id + 'a') - B.get(p.id + 'b') - (K.gap ?? 13); if (v >= wv) continue;
+        if (p.bridge || p.spur) continue; const v = lenOf(p) - B.get(p.id + 'a') - B.get(p.id + 'b') - (K.gap ?? 13); if (v >= wv) continue;
         let c = minor(p) ? p : null;
         if (!c) for (const k of [p.a, p.b]) for (const a of at.get(k)) if (a.p !== p && minor(a.p) && (!c || lenOf(a.p) < lenOf(c))) c = a.p;
         if (c) { wv = v; kill = c; }
@@ -242,7 +246,7 @@ export function westPlan(RT, grid, K = {}) {
   const used = new Map(), N = [];
   for (const p of pieces) for (const k of [p.a, p.b]) if (!used.has(k)) { used.set(k, N.length); const n = nodes[k]; N.push({ id: N.length, x: n.x, z: n.z, anchor: n.anchor, fixed: !!n.fixed, out: [] }); }
   const E = pieces.map((p, i) => {
-    const e = { id: i, a: used.get(p.a), b: used.get(p.b), pts: ptsOf(p), type: p.type, name: p.name, ring: p.ring, bridge: !!p.bridge, hw: RT[p.type].hw };
+    const e = { id: i, a: used.get(p.a), b: used.get(p.b), pts: ptsOf(p), type: p.type, name: p.name, ring: p.ring, bridge: !!p.bridge, spur: !!p.spur, hw: RT[p.type].hw };
     N[e.a].out.push(i); N[e.b].out.push(i); return e;
   });
   // плечи перекрёстков: размеры и порядок по кругу
@@ -267,7 +271,7 @@ export function westPlan(RT, grid, K = {}) {
     faces.push({ runs, poly, A: area(poly) });
   }
   const outer = faces.reduce((m, f) => Math.abs(f.A) > Math.abs(m.A) ? f : m, faces[0]);
-  const blocks = faces.filter(f => f !== outer && Math.sign(f.A) !== Math.sign(outer.A) && !f.runs.some(r => r.e.bridge));
+  const blocks = faces.filter(f => f !== outer && Math.sign(f.A) !== Math.sign(outer.A) && !f.runs.some(r => r.e.bridge || r.e.spur));
   for (const b of blocks) Object.assign(b, blockShape(b, SW));
   WEST.ring = ring; WEST.land = land; WEST.ccw = ccw;
   return { ring, land, ccw, nodes: N, edges: E, blocks, D, merges };

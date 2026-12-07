@@ -26,9 +26,10 @@ import { buildAnhorBridges } from './district.js';
 import { buildPlan } from './landmarks2.js';
 import { CARS, CAR_ORDER, PAINTS, RIMS, lookOf, stockLook } from './vehicles.js';
 import { CAM, CF, CR } from './config.js';
-import { pois, VX, poiById, routeTo, poiDistance, poiTrip, parTime, queryColliders, surfaceR, surface, nodes, edges, PLACE_DO, VBRIDGES, ISLANDS, ANHOR, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj } from './map.js';
+import { pois, VX, poiById, routeTo, poiDistance, poiTrip, parTime, queryColliders, surfaceR, surface, nodes, edges, PLACE_DO, VBRIDGES, ISLANDS, ANHOR, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS } from './map.js';
 import { buildHighway, hwyShoreGaps, buildViaduct } from './highway.js';
 import { buildWest, westShoreGaps } from './westside.js';
+import { buildFar, Planes, AIRPLAN } from './portair.js';
 import { People } from './people.js';
 import { loadFolk, loadClips, FOLK_IDS } from './folk.js';
 import { Peds } from './peds.js';
@@ -137,6 +138,7 @@ async function boot() {
   const A = makeArt(atlas);
   ui.loading(0.22, 'Строим мосты и причалы…'); await frame();
   const pier = buildPier(world, A); buildBridges(world); buildAnhorBridges(world); buildHighway(world); buildViaduct(world); { const t0 = performance.now(); G.westParts = buildWest(world); G.westMs = Math.round(performance.now() - t0); } // время стройки Западного берега — для проверки
+  { const t0 = performance.now(); buildFar(world); G.farMs = Math.round(performance.now() - t0); } // порт и аэропорт (этап 10.5)
   const { plan, shore } = buildPlan(world, A);
   ui.loading(0.36, 'Возводим кварталы…'); await frame();
   buildCity(world, { ...plan, M20: { ov: { ...plan.M20.ov, SW: laundromat(world, A) } }, M30: { ov: { SE: fishMarket(world, A) } }, E01: { ov: { SE: rioTheatre(world, A) } } });
@@ -174,7 +176,7 @@ async function boot() {
   car.driver = people.addRider(car, 0, { seed: 31337, cast: 'guy', top: 0xfff6ea, bottom: 0x3a4a6a, hair: 0x2a1c1c, skin: 0xd09a74 }); traffic.addRiders(people);
   peds.carNear = (x, z) => traffic.near(x, z, 11) || (car.speed > 1.5 && Math.hypot(car.x - x, car.z - z) < 12);
   const dfx = new DriveFx(engine.scene);
-  const fx = new RouteFx(engine.scene), boats = new Boats(engine.scene, water), mini = new Minimap(ui.el('minimap'));
+  const fx = new RouteFx(engine.scene), boats = new Boats(engine.scene, water), planes = new Planes(engine.scene), mini = new Minimap(ui.el('minimap'));
   // карта: снимок города в 2,5D для мини-карты (готовится по куску за кадр, когда пришли модели) и карта на весь экран
   const keepVis = new Set([world.group, water, signals.group]);
   // спрятать подвижное (машины, люди, стрелки, дождь, катера) — для карты и снимка; возвращает «показать снова»
@@ -345,7 +347,7 @@ async function boot() {
       G.time += dt; U.uTime.value = G.time;
       signals.update(dt);
       weather.update(dt); car.wet = weather.wet; orders.rain = weather.rain > 0.3; people.rain = weather.rain; // дождь: дорога скользкая, тариф выше, прохожие под зонтами
-      boats.update(dt); traffic.update(dt, car, peds); peds.update(dt, st === 'play' ? car : null);
+      boats.update(dt); planes.update(dt); traffic.update(dt, car, peds); peds.update(dt, st === 'play' ? car : null);
       if (gig) gig.update(dt, concert, G.time, G.forceNight != null ? G.forceNight : nightAt(G.time), st === 'play' ? car : null, Math.hypot(G.cam.x - gig.x, G.cam.z - gig.z) > 150);
     }
     if (st === 'play') {
@@ -542,7 +544,7 @@ async function boot() {
   const dbgOrder = (from, to, n = 1, lug = false, kind = 'normal') => { const f = poiById(from), t = poiById(to), len = poiDistance(f, t), K = KINDS[kind]; if (orders.state !== 'free') orders.cancel(); const sig = poiTrip(f, t).sig; orders.offer = { from: f, to: t, len, n, lug: lug || !!K.lug, kind, sig, fare: Math.round((5 + 12.5 * len * 0.0025) * (1 + 0.2 * (n - 1)) * (K.fareK || 1)), par: parTime(len, sig) * (K.parK || 1) }; orders.set('offer'); };
   const dbgTp = (id, back = 0) => { const st = poiById(id).stop; const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1; let a = st.ang; car.place(st.x - Math.sin(a) * back, st.z - Math.cos(a) * back, a); G.cam.x = car.x; G.cam.z = car.z; void ax; void az; };
   const dbgRide = (from, to, n = 1, lug = false, kind = 'normal') => { dbgOrder(from, to, n, lug, kind); orders.accept(); for (const p of orders.pax) { p.inCar = true; p.vis = false; p.dirty = true; } orders.set('ride'); orders.routeT = 0; orders.order.helloT = 0.6; orders.order.r0 = 0; };
-  window.__dbg = { mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj }, boats, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
+  window.__dbg = { mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS, AIRPLAN }, boats, planes, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
   ui.loading(1, 'Поехали!'); await frame();
   setState('menu');
   requestAnimationFrame(loop);

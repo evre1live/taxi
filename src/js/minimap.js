@@ -1,8 +1,9 @@
 // Мини-карта: заранее нарисованный план города + маршрут, цель и стрелка игрока.
-import { ISLANDS, BEACH, CANAL, BRIDGES, VBRIDGES, ANHOR, VX, HZ, RT, VT, HT, blocks, pois, HWY, WB, WBRIDGES, edges, VIA } from './map.js';
+import { ISLANDS, BEACH, CANAL, BRIDGES, VBRIDGES, ANHOR, VX, HZ, RT, VT, HT, blocks, pois, HWY, WB, WBRIDGES, edges, VIA, PORT, AIR, SPURS } from './map.js';
+import { AIRPLAN } from './portair.js';
 import { CAM } from './config.js';
 
-const PX = 1.6, X0 = -510, Z0 = -235, W = 975, H = 635; // с Приморским шоссе (этап 10.2) и Западным берегом (10.3)
+const PX = 1.6, X0 = -610, Z0 = -362, W = 1080, H = 955; // с Приморским шоссе (этап 10.2), Западным берегом (10.3), портом и аэропортом (10.5)
 
 export class Minimap {
   constructor(canvas) {
@@ -35,6 +36,14 @@ export class Minimap {
     for (const B of WBRIDGES) { g.fillStyle = '#efcdb0'; R(B.x0, B.z - B.hw - 1.2, B.xs + 2, B.z + B.hw + 1.2); }
     g.fillStyle = '#efcdb0'; poly(WB.ringCurb); g.fill();
     for (const b of WB.blocks) if (b.curb) { g.fillStyle = b.park ? '#4f7257' : '#4a2236'; poly(b.curb); g.fill(); }
+    // порт и аэропорт (этап 10.5): суша, мостики, улицы, лётное поле, полоса, терминал
+    const { RW, TW, TERM } = AIRPLAN;
+    g.fillStyle = '#6b3a4c'; R(PORT.x0, PORT.z0, PORT.x1, PORT.z1); R(AIR.x0, AIR.z0, AIR.x1, AIR.z1);
+    g.fillStyle = '#efcdb0'; for (const S of SPURS) R(S.x - S.hw - 1.2, S.z0, S.x + S.hw + 1.2, S.z1);
+    R(PORT.x0, PORT.PN.z - RT.st.hw - 1.2, PORT.x1, PORT.PN.z + RT.st.hw + 1.2); R(AIR.x0, AIR.z0, AIR.x1, AIR.curbZ + RT.ave.hw + 1.2);
+    g.fillStyle = '#4f7257'; R(AIR.x0, TERM.z0, AIR.x1, AIR.z1);
+    g.fillStyle = '#8f7f86'; R(RW.x0, RW.z - RW.hw, RW.x1, RW.z + RW.hw); R(TW.x0, TW.z - TW.hw, TW.x1, TW.z + TW.hw);
+    g.fillStyle = '#4a2236'; R(TERM.x0, TERM.z0, TERM.x1, TERM.z1);
     void CANAL; void BRIDGES; void edges;
   }
   // снимок города в 2,5D (citymap.js): когда готов, мини-карта рисуется из него, до того — плоский план

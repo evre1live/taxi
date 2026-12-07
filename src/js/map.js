@@ -1,5 +1,5 @@
 // Карта Пальма-Бэй: три острова, сетка дорог, кварталы, точки посадки и высадки, граф дорог.
-import { westPlan, inPoly, offsetLine, armDir } from './west.js';
+import { westPlan, inPoly, offsetLine, armDir, junction } from './west.js';
 export const SW = 4.6;      // тротуар
 export const PW = 6.0;      // набережная
 export const BW = 3.4;      // тротуар на мосту
@@ -37,7 +37,7 @@ export const BRIDGES = [
 export const ANHOR = { x0: SOUTH.x0, x1: SOUTH.x1, z0: MAIN.z1, z1: SOUTH.z0 };
 export const VBRIDGES = [1, 2, 3].map(i => ({ i, x: VX[i], hw: vhw(i), half: vhw(i) + BW, kind: i === 2 ? 'arch' : 'stone' }));
 export const BEACH = { x0: EAST.x1, x1: EAST.x1 + 26, z0: Z0 + 6, z1: Z1 - 6 };
-export const BOUNDS = { x0: -540, x1: 470, z0: -250, z1: 440 }; // с Западным берегом (этап 10.3)
+export const BOUNDS = { x0: -640, x1: 470, z0: -390, z1: 600 }; // с Западным берегом (этап 10.3), портом и аэропортом (10.5)
 
 const sameIsland = (a, b) => (a <= 4) === (b <= 4);
 
@@ -125,7 +125,16 @@ export const HWY = { nodes: [], edges: [], ramps: [] };
 export const DECKS = []; // рёбра на высоте: эстакада и петли
 // эстакада (этап 10.4): проходит над рекой по x = vx на высоте H; развязка с мостом бульвара Заката — узел BX на мосту в x = bx
 export const VIA = { vx: -182, H: 8, bx: -206, bz: 38, R: 20, BX: null, nodes: [], edges: [], loops: [] };
-export const WB = westPlan(RT, [nodeAt(0, 1).id, nodeAt(0, 2).id, nodeAt(0, 5).id], { SW });
+// порт и аэропорт (этап 10.5): за протоками к северу и к югу от Западного берега; подъезды от кольца берега — к узлам PN и AN
+export const PORT = { x0: -470, x1: -290, z0: -352, z1: -262, PN: null, nodes: [], edges: [] };
+export const AIR = { x0: -600, x1: -250, z0: 432, z1: 578, AN: null, nodes: [], edges: [], curbZ: 450 };
+export const SPURS = [];
+const genNode = (x, z, name, o = {}) => { const n = { id: nodes.length, i: -2, j: -2, x, z, out: [], gen: true, r: 4, bx: 4, bz: 4, back: {}, cross: {}, name, ...o }; nodes.push(n); return n; };
+PORT.PN = genNode(-340, -282, 'PN'); AIR.AN = genNode(-380, AIR.curbZ, 'AN');
+// контора порта и кафе — севернее Причальной улицы, лицом к ней (остановки в городе — у северной стороны улиц: дом за ними не заслоняет);
+// терминал аэропорта отодвинут от бордюра площадью: его крыша не закрывает остановку
+PORT.office = { x0: -333, x1: -293, z1: PORT.PN.z - RT.st.hw - SW, z0: PORT.PN.z - RT.st.hw - SW - 12.5 }; AIR.termZ = AIR.curbZ + 20;
+export const WB = westPlan(RT, [nodeAt(0, 1).id, nodeAt(0, 2).id, nodeAt(0, 5).id], { SW, spurs: [{ x: PORT.PN.x, z: PORT.PN.z, anchor: PORT.PN.id, name: 'Портовая ул.' }, { x: AIR.AN.x, z: AIR.AN.z, anchor: AIR.AN.id, name: 'ул. Аэропорт' }] });
 export const WBRIDGES = [];
 export const WBX = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }; // рамка суши Западного берега
 {
@@ -137,6 +146,7 @@ export const WBX = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
   for (const w of WB.edges) {
     const a = map[w.a], b = map[w.b], o = { pts: w.pts.map(p => p.slice()), wb: true, name: w.name, ring: w.ring };
     if (w.bridge) { o.bridge = true; o.hj = (a.gen ? b : a).j; } else o.gen = true;
+    if (w.spur) o.spur = true;
     if (w.bridge && Math.abs(w.pts[0][1] - VIA.bz) < 1) { // мост бульвара Заката: посреди реки — узел развязки с эстакадой (этап 10.4)
       const isl = a.gen ? b : a, ring = a.gen ? a : b, z = VIA.bz;
       const BX = VIA.BX = { id: nodes.length, i: -1, j: -1, x: VIA.bx, z, bx: RT.st.hw, bz: RT[w.type].hw, out: [], sea: true, name: 'BX', y: 0 };
@@ -147,11 +157,11 @@ export const WBX = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
     }
     w.gid = addEdge(a, b, w.type, w.bridge ? 'h' : 'g', o).id;
   }
-  WB.nodes.forEach((n, k) => { const g = map[k]; if (!g.gen) return; for (const A of n.arms) { const gid = WB.edges[A.e].gid; g.back[gid] = A.box; g.cross[gid] = A.cross; } });
+  WB.nodes.forEach((n, k) => { const g = map[k]; if (!g.gen || g === PORT.PN || g === AIR.AN) return; for (const A of n.arms) { const gid = WB.edges[A.e].gid; g.back[gid] = A.box; g.cross[gid] = A.cross; } }); // у PN и AN плечи досчитаем, когда будут все дороги
   for (const p of WB.land) { WBX.x0 = Math.min(WBX.x0, p[0]); WBX.x1 = Math.max(WBX.x1, p[0]); WBX.z0 = Math.min(WBX.z0, p[1]); WBX.z1 = Math.max(WBX.z1, p[1]); }
   // внешний бордюр кольца: за ним до воды — набережная
   WB.ringCurb = offsetLine(WB.ring, WB.ccw ? -RT.ave.hw : RT.ave.hw, true);
-  for (const w of WB.edges) if (w.bridge) {
+  for (const w of WB.edges) if (w.bridge && !w.spur) {
     const e = edges[w.gid0 ?? w.gid], z = w.pts[0][1];
     // где мост выходит на сушу Западного берега: самая восточная точка края суши на этой линии
     const L = WB.land, xe = (zz) => { let x = -Infinity; for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; if ((a[1] - zz) * (b[1] - zz) <= 0 && a[1] !== b[1]) x = Math.max(x, a[0] + (b[0] - a[0]) * (zz - a[1]) / (b[1] - a[1])); } return x; };
@@ -159,6 +169,26 @@ export const WBX = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
     WBRIDGES.push({ z, hw: e.hw, half: e.hw + BW, x0, x1: VX[0] - RT.st.hw, xs: VX[0] - RT.st.hw - PW, edge: e.id, j: e.hj, kind: 'stone' });
   }
   for (const b of WB.blocks) { const P = b.curb || b.poly; b.bb = [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]; }
+}
+// ---------- порт и аэропорт: свои дороги, мостики-подъезды ----------
+{
+  const road = (a, b, type, name) => { const e = addEdge(a, b, type, 'g', { pts: [[a.x, a.z], [b.x, b.z]], gen: true, name, far: true }); return e; };
+  // порт: вдоль южного края — дорога от узла подъезда в обе стороны; на концах — развороты
+  const PW = genNode(PORT.x0 + 16, PORT.PN.z, 'PW'), PE = genNode(PORT.x1 - 16, PORT.PN.z, 'PE');
+  PORT.nodes.push(PORT.PN, PW, PE); PORT.edges.push(road(PORT.PN, PW, 'st', 'Причальная ул.'), road(PORT.PN, PE, 'st', 'Причальная ул.'));
+  // аэропорт: дорога у терминала, на концах — развороты
+  const AW = genNode(-470, AIR.curbZ, 'AW'), AE = genNode(-300, AIR.curbZ, 'AE');
+  AIR.nodes.push(AIR.AN, AW, AE); AIR.edges.push(road(AIR.AN, AW, 'ave', 'Терминальная ул.'), road(AIR.AN, AE, 'ave', 'Терминальная ул.'));
+  // плечи всех этих узлов (и узлов подъезда): размеры перекрёстков
+  for (const g of [...PORT.nodes, ...AIR.nodes]) {
+    const arms = junction(g.out.map(i => { const e = edges[i], d = dirAt(e, g.id); return { e: i, ang: Math.atan2(d[1], d[0]), hw: e.hw }; }), SW);
+    for (const A of arms) { g.back[A.e] = A.box; g.cross[A.e] = A.cross; }
+    g.r = g.bx = g.bz = Math.max(...arms.map(A => A.box));
+  }
+  // мостики через протоки: от края суши Западного берега до края порта и аэропорта
+  const L = WB.land, landZ = (x, north) => { let best = north ? Infinity : -Infinity; for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) { const z = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); best = north ? Math.min(best, z) : Math.max(best, z); } } return best; };
+  SPURS.push({ x: PORT.PN.x, z0: PORT.z1, z1: landZ(PORT.PN.x, true), hw: RT.st.hw, half: RT.st.hw + BW, to: 'port' });
+  SPURS.push({ x: AIR.AN.x, z0: landZ(AIR.AN.x, false), z1: AIR.z0, hw: RT.st.hw, half: RT.st.hw + BW, to: 'air' });
 }
 // ---------- Эстакада над рекой (этап 10.4) ----------
 // Продолжает Приморское шоссе от его западных концов (W1 у Центра, W2 у Нового города) над рекой между островом
@@ -286,9 +316,23 @@ export function onBridge(x, z) {
   return null;
 }
 export function islandAt(x, z) { for (const I of ISLANDS) if (x >= I.x0 && x <= I.x1 && z >= I.z0 && z <= I.z1) return I; return null; }
-export function isLand(x, z) { return !!islandAt(x, z) || !!onBridge(x, z) || westLand(x, z); }
+export function isLand(x, z) { return !!islandAt(x, z) || !!onBridge(x, z) || westLand(x, z) || inRect(PORT, x, z) || inRect(AIR, x, z) || !!spurAt(x, z); }
 // суша Западного берега (без мостов)
 export function westLand(x, z) { return x > WBX.x0 && x < WBX.x1 && z > WBX.z0 && z < WBX.z1 && inPoly(WB.land, x, z); }
+// порт и аэропорт (прямоугольники суши) и мостики к ним
+const inRect = (R, x, z) => x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1;
+export function spurAt(x, z) { for (const S of SPURS) if (Math.abs(x - S.x) < S.half && z > S.z0 - 0.5 && z < S.z1 + 0.5) return S; return null; }
+export function farSurface(x, z) {
+  const S = spurAt(x, z); if (S) return Math.abs(x - S.x) < S.hw ? 'road' : 'walk';
+  if (inRect(PORT, x, z)) { // порт: бетон и дорога (контейнеры и краны — препятствия); южнее дороги — тротуар, въезд с мостика и дома
+    const zc = PORT.PN.z + RT.st.hw, dx = Math.abs(x - PORT.PN.x), O = PORT.office;
+    if (x > O.x0 && x < O.x1 && z > O.z0 && z < PORT.PN.z - RT.st.hw) return z > O.z1 ? 'walk' : 'block'; // контора и кафе с тротуаром
+    if (z < zc || dx < RT.st.hw) return 'road';
+    return z < zc + SW || dx < RT.st.hw + BW ? 'walk' : 'block';
+  }
+  if (inRect(AIR, x, z)) return z < AIR.curbZ + RT.ave.hw ? 'road' : z < AIR.termZ ? 'walk' : 'block'; // аэропорт: стоянка и подъезд, площадь у терминала, за ним — лётное поле за забором
+  return null;
+}
 // поверхность на Западном береге: квартал, тротуар (у кварталов — до бордюра, у кольца — набережная) или дорога
 function westSurface(x, z) {
   for (const b of WB.blocks) {
@@ -297,6 +341,7 @@ function westSurface(x, z) {
   }
   if (inPoly(WB.ringCurb, x, z)) return 'road';
   for (const B of WBRIDGES) if (Math.abs(z - B.z) < B.hw && x > B.x0 - 30) return 'road'; // мост поперёк набережной (у восточного края суши)
+  for (const S of SPURS) if (Math.abs(x - S.x) < S.hw && (S.to === 'port' ? z < S.z1 + 40 : z > S.z0 - 40)) return 'road'; // мостик в порт или аэропорт поперёк набережной
   return 'walk';
 }
 function hSpanHas(j, x, pad) {
@@ -309,6 +354,7 @@ export function surface(x, z) {
   if (x < VX[0] - RT.st.hw - PW) { // к западу от острова: река, мосты, Западный берег
     const b = onBridge(x, z); if (b) return Math.abs(z - b.z) < b.hw ? 'road' : 'walk';
     if (westLand(x, z)) return westSurface(x, z);
+    const f = farSurface(x, z); if (f) return f;
     return onHwy(x, z) ? 'road' : 'water';
   }
   if (!isLand(x, z)) return onHwy(x, z) ? 'road' : 'water';
@@ -491,6 +537,8 @@ export const WPOI = [
   ['college', 'Колледж искусств', 'Колледж', -430, -150],
   ['cinema', 'Кинотеатр «Ривьера»', 'Кинотеатр', -356, 160],
   ['mall', 'ТЦ «Ракушка»', 'ТЦ «Ракушка»', -400, 322],
+  ['port', 'Порт «Пальма-Бэй»', 'Порт', -322, -292],
+  ['airport', 'Аэропорт', 'Аэропорт', -408, 462],
 ].map(([id, name, short, x, z]) => addPoi(id, name, stopNear(x, z), { short }));
 export const rides = pois.filter(p => !p.svc); // адреса, между которыми ездят пассажиры
 

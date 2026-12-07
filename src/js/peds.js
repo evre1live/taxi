@@ -1,5 +1,5 @@
 // Пешеходы: гуляют вокруг кварталов и по набережным, переходят по «зебрам», отскакивают от машины.
-import { blocks, CURB, ISLANDS, BRIDGES, VBRIDGES, CANAL, ANHOR, PW, VX, HZ, RT, VT, HT, BW, nodes, HWY, WB, WBRIDGES, SW, VIA } from './map.js';
+import { blocks, CURB, ISLANDS, BRIDGES, VBRIDGES, CANAL, ANHOR, PW, VX, HZ, RT, VT, HT, BW, nodes, HWY, WB, WBRIDGES, SW, VIA, SPURS, PORT, AIR } from './map.js';
 import { offsetLine, cumOf } from './west.js';
 import { rng } from './geom.js';
 import { randomLook } from './people.js';
@@ -69,12 +69,16 @@ export class Peds {
     for (const b of WB.blocks) if (b.curb) poly(b.lot ? offsetLine(b.curb, SW * 0.5, true) : b.curb.map(q => q.slice()), true);
     { // набережная вдоль кольца — посередине между бордюром и краем суши; мосты рвут её на куски
       const mid = WB.ringCurb.map((q, i) => [(q[0] + WB.land[i][0]) / 2, (q[1] + WB.land[i][1]) / 2]);
-      const cut = q => WBRIDGES.some(B => Math.abs(q[1] - B.z) < B.hw + 2.2 && q[0] > B.x0 - 30);
+      const cut = q => WBRIDGES.some(B => Math.abs(q[1] - B.z) < B.hw + 2.2 && q[0] > B.x0 - 30) || SPURS.some(S => Math.abs(q[0] - S.x) < S.hw + 2.2 && (S.to === 'port' ? q[1] < S.z1 + 40 : q[1] > S.z0 - 40));
       let start = mid.findIndex(cut); if (start < 0) start = 0;
       let run = [];
       for (let k = 1; k <= mid.length; k++) { const q = mid[(start + k) % mid.length]; if (cut(q)) { if (run.length > 3) poly(run, false); run = []; } else run.push(q); }
       if (run.length > 3) poly(run, false);
     }
+    // порт и аэропорт (этап 10.5): по тротуарам мостиков, вдоль причальной улицы и у терминала
+    for (const S of SPURS) for (const s of [-1, 1]) { const x = S.x + s * (S.hw + BW * 0.5); if (S.to === 'port') line1(x, PORT.PN.z + RT.st.hw + SW * 0.5, x, S.z1 + 3); else line1(x, S.z0 - 3, x, S.z1 - 0.6); }
+    { const zz = PORT.PN.z + RT.st.hw + SW * 0.5, x = PORT.PN.x, w = RT.st.hw + 1.2; line1(PORT.x0 + 4, zz, x - w, zz); line1(x + w, zz, PORT.x1 - 4, zz); }
+    { const zz = AIR.curbZ + RT.ave.hw + 2.05; line1(AIR.x0 + 6, zz, AIR.x1 - 6, zz); }
     // расселить
     for (const p of P) {
       const n = p.few ? Math.max(1, Math.round(p.len / (p.closed ? 120 : 90))) : p.closed ? 3 + (R() < 0.5 ? 1 : 0) : Math.max(1, Math.round(p.len / 75));

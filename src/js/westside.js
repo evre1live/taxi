@@ -1,7 +1,7 @@
 // Западный берег (этап 10.3): земля, тротуары кварталов любой формы, набережная с балюстрадой, мосты, разметка,
 // пальмы и фонари вдоль улиц под любыми углами. План (улицы, кварталы, суша) — в west.js, граф — в map.js.
 import * as THREE from 'three';
-import { WB, WBRIDGES, VIA, RT, nodes, edges, armOffsets, edgePoint, CURB, WATER_Y, SW, BW, addSeg, addCircle, pois, XF, WPOI } from './map.js';
+import { WB, WBRIDGES, SPURS, VIA, RT, nodes, edges, armOffsets, edgePoint, CURB, WATER_Y, SW, BW, addSeg, addCircle, pois, XF, WPOI } from './map.js';
 import { C } from './config.js';
 import { rng, shade, WXF } from './geom.js';
 import { flat } from './ground.js';
@@ -13,9 +13,11 @@ import { gardenStrip } from './city.js';
 
 const RS = 1 / 12, TS = 1 / 8, PS = 1 / 8;
 const cen = P => P.reduce((a, p) => [a[0] + p[0] / P.length, a[1] + p[1] / P.length], [0, 0]);
+// мостик в порт или аэропорт (этап 10.5) режет набережную только у своего берега: у северного — порт, у южного — аэропорт
+export const spurSide = S => S.to === 'port' ? (p => p[1] < S.z1 + 40) : (p => p[1] > S.z0 - 40);
 
 // многоугольник с дырами — треугольниками в текстурный слой (нормаль вверх, uv из мировых координат)
-function fill(batch, contour, holes, y, sc, col) {
+export function fill(batch, contour, holes, y, sc, col) {
   const V = p => new THREE.Vector2(p[0], p[1]);
   const idx = THREE.ShapeUtils.triangulateShape(contour.map(V), holes.map(h => h.map(V)));
   const all = contour.concat(...holes);
@@ -26,7 +28,7 @@ function fill(batch, contour, holes, y, sc, col) {
   }
 }
 // вертикальная грань (бордюр, стенка набережной) вдоль a→b лицом в сторону n
-function face(b, a, c, y0, y1, n, col) {
+export function face(b, a, c, y0, y1, n, col) {
   const A = [a[0], y0, a[1]], B = [c[0], y0, c[1]], Cc = [c[0], y1, c[1]], D = [a[0], y1, a[1]];
   const ux = c[0] - a[0], uz = c[1] - a[1];
   if (-uz * n[0] + ux * n[1] > 0) b.qn(A, B, Cc, D, n[0], 0, n[1], col, 0, 0); else b.qn(B, A, D, Cc, n[0], 0, n[1], col, 0, 0);
@@ -48,7 +50,7 @@ function rightN(P, closed) {
   return P.map((p, i) => { const a = P[closed ? (i - 1 + n) % n : Math.max(0, i - 1)], b = P[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], d = norm(b[0] - a[0], b[1] - a[1]); return [d[1], -d[0]]; });
 }
 // отрезать многоугольник полуплоскостью: оставить точки, где f(p) >= 0
-function clip(P, f) {
+export function clip(P, f) {
   const out = [];
   for (let i = 0; i < P.length; i++) {
     const a = P[i], b = P[(i + 1) % P.length], fa = f(a), fb = f(b);
@@ -72,20 +74,23 @@ export function buildWest(world) {
     curbLine(world, b.curb, rightN(b.curb, true), true);
   }
   // ---------- набережная: между внешним бордюром кольца и краем суши; мосты режут её проезжей частью ----------
-  const bands = WBRIDGES.map(B => ({ z0: B.z - B.hw, z1: B.z + B.hw, x: B.x0 - 30 }));
-  const inBand = (p, k = 0) => bands.some(q => p[1] > q.z0 - k && p[1] < q.z1 + k && p[0] > q.x);
+  // полоса проезда: k — ось поперёк проезда (1 — мост вдоль x режет набережную по z, 0 — мостик вдоль z режет по x), lo…hi; on(p) — у того ли берега
+  const bands = [...WBRIDGES.map(B => ({ k: 1, lo: B.z - B.hw, hi: B.z + B.hw, on: p => p[0] > B.x0 - 30 })), ...SPURS.map(S => ({ k: 0, lo: S.x - S.hw, hi: S.x + S.hw, on: spurSide(S) }))];
+  const inBand = (p, k = 0) => bands.some(q => p[q.k] > q.lo - k && p[q.k] < q.hi + k && q.on(p));
   const n = ring.length;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     let Q = [rc[i], rc[j], land[j], land[i]];
-    for (const q of bands) if (Q.some(p => p[0] > q.x) && Q.some(p => p[1] > q.z0) && Q.some(p => p[1] < q.z1)) {
-      // кусок набережной пересекает проезд моста: оставить части севернее и южнее проезда
-      const A = clip(Q, p => q.z0 - p[1]), B2 = clip(Q, p => p[1] - q.z1);
+    for (const q of bands) if (Q.some(q.on) && Q.some(p => p[q.k] > q.lo) && Q.some(p => p[q.k] < q.hi)) {
+      // кусок набережной пересекает проезд моста: оставить части по обе стороны проезда
+      const A = clip(Q, p => q.lo - p[q.k]), B2 = clip(Q, p => p[q.k] - q.hi);
       for (const part of [A, B2]) if (part.length > 2) { const ch = world.at(...cen(part)); fill(ch.tile, part, [], CURB, TS, C.prom); }
       // бордюры вдоль проезда моста
-      for (const [zz, s] of [[q.z0, 1], [q.z1, -1]]) {
-        const xs = []; for (let k = 0; k < 4; k++) { const a = Q[k], c = Q[(k + 1) % 4]; if ((a[1] - zz) * (c[1] - zz) < 0) xs.push(a[0] + (c[0] - a[0]) * (zz - a[1]) / (c[1] - a[1])); }
-        if (xs.length === 2) { const ch = world.at((xs[0] + xs[1]) / 2, zz); face(ch.main, [xs[0], zz], [xs[1], zz], 0, CURB, [0, s], C.curbSide); flat(ch.main, [xs[0], zz], [xs[1], zz], [xs[1], zz - s * 0.28], [xs[0], zz - s * 0.28], CURB + 0.004, C.curb); }
+      for (const [vv, s] of [[q.lo, 1], [q.hi, -1]]) {
+        const us = []; for (let k = 0; k < 4; k++) { const a = Q[k], c = Q[(k + 1) % 4]; if ((a[q.k] - vv) * (c[q.k] - vv) < 0) us.push(a[1 - q.k] + (c[1 - q.k] - a[1 - q.k]) * (vv - a[q.k]) / (c[q.k] - a[q.k])); }
+        if (us.length !== 2) continue;
+        const P0 = q.k ? [us[0], vv] : [vv, us[0]], P1 = q.k ? [us[1], vv] : [vv, us[1]], n = q.k ? [0, s] : [s, 0], ch = world.at((P0[0] + P1[0]) / 2, (P0[1] + P1[1]) / 2);
+        face(ch.main, P0, P1, 0, CURB, n, C.curbSide); flat(ch.main, P0, P1, [P1[0] - n[0] * 0.28, P1[1] - n[1] * 0.28], [P0[0] - n[0] * 0.28, P0[1] - n[1] * 0.28], CURB + 0.004, C.curb);
       }
       Q = null; break;
     }
@@ -101,17 +106,17 @@ export function buildWest(world) {
   // ---------- стенка набережной и балюстрада: у мостов — разрыв точно по краю моста ----------
   {
     const toWater = land.map((p, i) => norm(p[0] - rc[i][0], p[1] - rc[i][1]));
-    const cutters = WBRIDGES.map(B => ({ z0: B.z - B.half - 0.3, z1: B.z + B.half + 0.3, x: B.x0 - 30 }));
+    const cutters = [...WBRIDGES.map(B => ({ k: 1, lo: B.z - B.half - 0.3, hi: B.z + B.half + 0.3, on: p => p[0] > B.x0 - 30 })), ...SPURS.map(S => ({ k: 0, lo: S.x - S.half - 0.3, hi: S.x + S.half + 0.3, on: spurSide(S) }))];
     const outside = (a, c) => { // куски отрезка a→c вне проездов мостов
       let segs = [[a, c]];
       for (const q of cutters) {
         const out = [];
         for (const [p, r] of segs) {
-          if (Math.max(p[0], r[0]) < q.x) { out.push([p, r]); continue; }
-          const ts = [0, 1]; for (const zz of [q.z0, q.z1]) if ((p[1] - zz) * (r[1] - zz) < 0) ts.push((zz - p[1]) / (r[1] - p[1]));
+          if (!q.on(p) && !q.on(r)) { out.push([p, r]); continue; }
+          const ts = [0, 1]; for (const vv of [q.lo, q.hi]) if ((p[q.k] - vv) * (r[q.k] - vv) < 0) ts.push((vv - p[q.k]) / (r[q.k] - p[q.k]));
           ts.sort((u, v) => u - v);
           for (let k = 0; k < ts.length - 1; k++) {
-            const t0 = ts[k], t1 = ts[k + 1], tm = (t0 + t1) / 2, zm = p[1] + (r[1] - p[1]) * tm; if (t1 - t0 < 1e-4 || (zm > q.z0 && zm < q.z1)) continue;
+            const t0 = ts[k], t1 = ts[k + 1], tm = (t0 + t1) / 2, vm = p[q.k] + (r[q.k] - p[q.k]) * tm; if (t1 - t0 < 1e-4 || (vm > q.lo && vm < q.hi)) continue;
             out.push([[p[0] + (r[0] - p[0]) * t0, p[1] + (r[1] - p[1]) * t0], [p[0] + (r[0] - p[0]) * t1, p[1] + (r[1] - p[1]) * t1]]);
           }
         }
@@ -234,14 +239,15 @@ function marks(world, e) {
     }
   };
   const room = L - oa.cross - ob.cross >= 6; // есть место для «зебр» с обеих сторон
-  const sA = (room ? oa.stop : oa.box + 1.5) + 0.5, sB = L - (room ? ob.stop : ob.box + 1.5) - 0.5;
+  const deadA = a.out.length === 1, deadB = bn.out.length === 1; // тупик с разворотом (порт, аэропорт): ни стоп-линии, ни «зебры»
+  const sA = deadA ? oa.box + 10 : (room ? oa.stop : oa.box + 1.5) + 0.5, sB = deadB ? L - ob.box - 10 : L - (room ? ob.stop : ob.box + 1.5) - 0.5;
   if (sB - sA > 2) {
     for (let s = sA; s < sB - 0.01; s += 18) { const s1 = Math.min(s + 18, sB); strip(s, s1, 0.1, 0.24, C.lineY); strip(s, s1, -0.24, -0.1, C.lineY); }
     if (e.lanes === 2) for (let s = sA + 1.2; s < sB - 2.6; s += 6.4) { strip(s, s + 2.6, e.lw - 0.07, e.lw + 0.07, C.lineW); strip(s, s + 2.6, -e.lw - 0.07, -e.lw + 0.07, C.lineW); }
-    strip(sA - 0.55, sA - 0.1, -e.hw + 0.3, -0.35, C.lineW);
-    strip(sB + 0.1, sB + 0.55, 0.35, e.hw - 0.3, C.lineW);
+    if (!deadA) strip(sA - 0.55, sA - 0.1, -e.hw + 0.3, -0.35, C.lineW);
+    if (!deadB) strip(sB + 0.1, sB + 0.55, 0.35, e.hw - 0.3, C.lineW);
   }
-  if (room) for (const s of [oa.cross, L - ob.cross]) for (let l = -e.hw + 0.45; l < e.hw - 0.9; l += 1.15) strip(s - 1.55, s + 1.55, l, l + 0.6, C.lineW);
+  if (room) for (const [s, dead] of [[oa.cross, deadA], [L - ob.cross, deadB]]) if (!dead) for (let l = -e.hw + 0.45; l < e.hw - 0.9; l += 1.15) strip(s - 1.55, s + 1.55, l, l + 0.6, C.lineW);
 }
 
 // пальмы, фонари, скамейки и урны вдоль улиц Западного берега; на набережной — скамейки лицом к воде
@@ -249,7 +255,7 @@ function furniture(world, R) {
   const near = (x, z, r) => pois.some(p => Math.hypot(p.stop.x - x, p.stop.z - z) < r);
   const pp = {};
   for (const e of edges) {
-    if (!e.gen) continue;
+    if (!e.gen || e.spur || e.far) continue; // мостики и дороги порта и аэропорта обставлены в portair.js
     const a = nodes[e.a], bn = nodes[e.b], oa = armOffsets(a, e), ob = armOffsets(bn, e);
     const s0 = oa.stop + 2.2, s1 = e.len - ob.stop - 2.2; if (s1 - s0 < 4) continue;
     for (const side of [-1, 1]) {
@@ -272,7 +278,7 @@ function furniture(world, R) {
   }
   // набережная: скамейки лицом к воде и пальмы в ряд между ними
   const land = WB.land, rc = WB.ringCurb, C2 = cumOf(land.concat([land[0]])), L = C2[C2.length - 1];
-  const bad = q => WBRIDGES.some(B => Math.abs(q[1] - B.z) < B.half + 3 && q[0] > B.x0 - 30);
+  const bad = q => WBRIDGES.some(B => Math.abs(q[1] - B.z) < B.half + 3 && q[0] > B.x0 - 30) || SPURS.some(S => Math.abs(q[0] - S.x) < S.half + 3 && spurSide(S)(q));
   for (let s = 6; s < L - 6; s += 15) {
     const i = C2.findIndex(c => c > s) - 1, k = Math.max(0, i), mid = [(land[k][0] * 0.62 + rc[k][0] * 0.38), (land[k][1] * 0.62 + rc[k][1] * 0.38)];
     if (bad(mid)) continue;

@@ -1,6 +1,6 @@
 // Вода: бирюзовая, с сеткой бликов, пеной у берега и искрами заката.
 import * as THREE from 'three';
-import { ISLANDS, BOUNDS, WATER_Y, BEACH, WB } from './map.js';
+import { ISLANDS, BOUNDS, WATER_Y, BEACH, WB, PORT, AIR } from './map.js';
 import { U } from './gfx.js';
 import { C } from './config.js';
 
@@ -15,6 +15,7 @@ function landMask() {
   const rect = (r) => b.fillRect((r.x0 - BOUNDS.x0) * sx, (r.z0 - BOUNDS.z0) * sz, (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sz);
   for (const I of ISLANDS) rect(I); rect({ x0: BEACH.x0 - 1, x1: BEACH.x1 - 5, z0: BEACH.z0, z1: BEACH.z1 });
   b.beginPath(); WB.land.forEach((p, i) => { const X = (p[0] - BOUNDS.x0) * sx, Y = (p[1] - BOUNDS.z0) * sz; if (i) b.lineTo(X, Y); else b.moveTo(X, Y); }); b.closePath(); b.fill(); // Западный берег
+  rect(PORT); rect(AIR); // порт и аэропорт (этап 10.5)
   // размытие через уменьшение и обратное растяжение (работает во всех браузерах)
   const blur = (k) => {
     const s = document.createElement('canvas'); s.width = Math.max(2, W / k | 0); s.height = Math.max(2, H / k | 0);
@@ -36,7 +37,7 @@ function landMask() {
 }
 
 export function makeWater(quality = 'high') {
-  const geo = new THREE.PlaneGeometry(BOUNDS.x1 - BOUNDS.x0 + 600, BOUNDS.z1 - BOUNDS.z0 + 600, 1, 1);
+  const geo = new THREE.PlaneGeometry(BOUNDS.x1 - BOUNDS.x0 + 1600, BOUNDS.z1 - BOUNDS.z0 + 1600, 1, 1); // с запасом: карту можно отвести далеко к порту и аэропорту
   geo.rotateX(-Math.PI / 2);
   geo.translate((BOUNDS.x0 + BOUNDS.x1) / 2, WATER_Y, (BOUNDS.z0 + BOUNDS.z1) / 2);
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });

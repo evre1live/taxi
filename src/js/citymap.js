@@ -4,7 +4,7 @@
 // своя точка. Перетаскивание и масштаб пальцами, колесом и кнопками; нажатие на улицу или адрес ставит точку, на точку — убирает.
 import * as THREE from 'three';
 import { CAM, CF, CR } from './config.js';
-import { pois, nearestEdge, nodes, blocks, BEACH } from './map.js';
+import { pois, nearestEdge, nodes, blocks, BEACH, PORT, AIR } from './map.js';
 import { DISTRICTS } from './career.js';
 
 const SP = Math.sin(CAM.pitch), CP = Math.cos(CAM.pitch);
@@ -14,7 +14,7 @@ export const viewV = (x, y, z) => (x * CF.x + z * CF.z) * SP + y * CP;
 // точка кадра (u, v) → точка на земле
 export function groundAt(u, v, o = { x: 0, z: 0 }) { const f = v / SP; o.x = CR.x * u + CF.x * f; o.z = CR.z * u + CF.z * f; return o; }
 // город с водой по краям
-export const CITY = { x0: -505, x1: 465, z0: -235, z1: 405, y1: 34 }; // с Новым городом (9.2), Приморским шоссе (10.2) и Западным берегом (10.3)
+export const CITY = { x0: -610, x1: 465, z0: -362, z1: 590, y1: 34 }; // с Новым городом (9.2), Приморским шоссе (10.2), Западным берегом (10.3), портом и аэропортом (10.5)
 // масштаб карты на весь экран: zoom камеры движка (вид на 26,5 / zoom метров по вертикали)
 export const MAPZ = { min: 0.042, max: 0.62, open: 0.13 };
 export const WAY_COL = 0xa98bff; // своя точка и путь к ней — сиреневые
@@ -88,7 +88,7 @@ export class MapStyle {
 // ---------- снимок города для мини-карты ----------
 // Два снимка в оформлении карты — днём и ночью; мини-карта смешивает их по времени суток.
 export class CityBake {
-  constructor(engine, { pxm = 1.9, tile = 1024 } = {}) { // с Новым городом снимок выше: точек на метр меньше, чтобы холсты не выросли
+  constructor(engine, { pxm = 1.6, tile = 1024 } = {}) { // город вырос (порт и аэропорт): точек на метр меньше, чтобы холсты остались по 6 кусков
     this.E = engine; this.pxm = pxm; this.T = tile; this.ready = false; this.queue = null; this.n = 0;
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
     for (const x of [CITY.x0, CITY.x1]) for (const z of [CITY.z0, CITY.z1]) for (const y of [0, CITY.y1]) {
@@ -215,10 +215,10 @@ export class MapView {
       g.strokeStyle = `rgba(40,14,50,${0.42 - 0.2 * nk})`; g.lineWidth = w + 4; g.stroke(); g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
     // районы — крупно, полупрозрачно, посреди квартала без адресов; закрытый — с уровнем. Совсем близко подписи районов не нужны
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (k < 3.4) for (const D of DISTRICTS) {
-      const A = districtAt(D), q = P(A.x, A.z), open = (I.lvl || 1) >= D.lvl, fs = Math.max(15, Math.min(34, k * 15));
+    if (k < 3.4) for (const D of DISTRICTS) for (const [A, name] of districtSpots(D)) { // порт и аэропорт — один район, но подписи у каждого свои
+      const q = P(A.x, A.z), open = (I.lvl || 1) >= D.lvl, fs = Math.max(15, Math.min(34, k * 15));
       g.font = `800 ${fs}px 'Fira Sans', system-ui, sans-serif`; g.lineWidth = fs * 0.22; g.strokeStyle = 'rgba(40,14,34,.42)'; g.fillStyle = open ? 'rgba(255,244,230,.86)' : 'rgba(255,214,196,.7)';
-      const txt = D.name.toUpperCase(); g.strokeText(txt, q[0], q[1]); g.fillText(txt, q[0], q[1]);
+      const txt = name.toUpperCase(); g.strokeText(txt, q[0], q[1]); g.fillText(txt, q[0], q[1]);
       if (!open) { const f2 = fs * 0.55; g.font = `700 ${f2}px 'Fira Sans', system-ui, sans-serif`; g.lineWidth = f2 * 0.25; const t2 = `откроется с ${D.lvl}-го уровня`; g.strokeText(t2, q[0], q[1] + fs * 0.95); g.fillText(t2, q[0], q[1] + fs * 0.95); }
     }
     // зона спроса и концерт
@@ -271,6 +271,10 @@ function pin(g, x, y, col, s = 1) {
 }
 // место подписи района: середина квартала в его пределах, дальше всего от адресов (чтобы не спорить с их подписями)
 const DIST_AT = {};
+function districtSpots(D) {
+  if (D.id === 'far') return [[{ x: (PORT.x0 + PORT.x1) / 2 - 20, z: (PORT.z0 + PORT.PN.z) / 2 }, 'Порт'], [{ x: (AIR.x0 + AIR.x1) / 2, z: AIR.z1 - 32 }, 'Аэропорт']]; // над штабелями и над лётным полем
+  return [[districtAt(D), D.name]];
+}
 function districtAt(D) {
   if (DIST_AT[D.id]) return DIST_AT[D.id];
   const ps = D.pois.map(id => pois.find(p => p.id === id)).filter(Boolean), xs = ps.map(p => p.stop.x), zs = ps.map(p => p.stop.z);
