@@ -21,6 +21,13 @@
    "lead": "A single cartoon character, 3D game asset concept, full body, straight front view, standing upright in an A-pose: both arms straight and held out to the sides at 45 degrees away from the body, open hands with fingers together, legs straight and slightly apart, feet flat on the ground pointing forward, head straight, calm friendly face. Whole figure in frame with margin above the head and below the feet.",
    "style": "Stylized 3D render in the style of a colourful mobile game, 1980s Miami mood. Chunky simple proportions, slightly oversized head, big simple hands, smooth clean surfaces, flat solid colors with soft shading, no patterns on clothes, no logos, no outlines",
    "concept": "Plain light grey background, soft even studio light, no cast shadow, no ground, nothing in the hands, no bag, no hat, no glasses, no text"
+  },
+  "vehicle": {
+   "lead": "A single vehicle, 3D game asset concept, isometric three-quarter view from above, whole vehicle in frame with margin.",
+   "style": "Stylized 3D render, 1980s Miami, warm sunset light, hand-painted textures, rich detail, clean readable shapes, no outlines",
+   "concept": "Plain light grey background, soft even light, no long shadows, no people, no cars, no extra text",
+   "edit": "Draw a completely different object in exactly the same art style, the same isometric camera angle and the same lighting as this picture. Do not copy the cinema, its sign or its marquee, and draw no building at all. The new object is",
+   "editTail": "The whole vehicle complete and free-standing, nothing cropped. Stylized 3D render, hand-painted textures, rich detail, clean readable shapes. No text and no letters anywhere. Plain light grey background, no water, no ground, no street, no people"
   }
  },
  "groupDefaults": {
@@ -1958,6 +1965,109 @@
      ]
     }
    ]
+  },
+  {
+   "id": "ap-plane",
+   "group": "landmark",
+   "lead": "vehicle",
+   "name": "Самолёт",
+   "from": "lm-rio#1",
+   "w": 31,
+   "slab": false,
+   "posts": false,
+   "deskew": false,
+   "prompt": "a cartoon passenger jet airliner, a short twin-engine airliner seen from above at the front left: a long round white fuselage with a row of small dark windows and a thin coral stripe along the side, dark cockpit windows at the rounded nose, two swept-back white wings, two coral jet engines under the wings, a tall coral orange tail fin with a yellow stripe, small white horizontal tail wings, landing gear down with black wheels. No text, no logos",
+   "faces": 12000
+  },
+  {
+   "id": "ap-tower",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Диспетчерская вышка",
+   "from": "lm-rio#1",
+   "h": 34,
+   "prompt": "a very tall and slender airport control tower, about six times taller than wide, the whole tower in frame: a tall thin round white concrete shaft rising from a small round base with a glass door, at the very top a wide octagonal control cab with tilted dark teal glass windows all around, a narrow balcony ring under the cab, a flat white roof with a small radar dish and a thin antenna mast. No people, no text, no logos",
+   "faces": 12000,
+   "glow": [{"hue": [165, 210], "sat": 0.2, "val": 0.22, "y": [21, 31], "face": "side", "k": 0.9, "min": 2}],
+   "warm": 1
+  },
+  {
+   "id": "ap-terminal",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Зал аэропорта",
+   "poi": "airport",
+   "from": "lm-rio#1",
+   "w": 36,
+   "prompt": "a long low airport terminal building, one storey, five times wider than deep: a big white wavy roof with three gentle arches along its length, a glass front with thin white mullions along the whole long side, a central glass entrance with a long blank sign board above it, teal accents. No people, no text, no logos",
+   "faces": 20000,
+   "yaw": -90,
+   "glow": [{"hue": [168, 206], "sat": 0.22, "val": 0.28, "y": [0.6, 9.4], "face": "side", "k": 0.9, "min": 3}],
+   "warm": 1
+  },
+  {
+   "id": "pt-office",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Контора порта",
+   "poi": "port",
+   "from": "lm-rio#1",
+   "w": 18,
+   "yaw": -90,
+   "prompt": "a three-storey port authority office building in 1930s art deco Miami style: cream stucco walls with teal horizontal bands, a rounded corner with ribbon windows, a tall central pylon fin above the entrance, round porthole windows, a small flagpole and a ship's wheel emblem on the roof, a blank sign board above the glass entrance doors, flower boxes with pink flowers. No people, no text, no logos",
+   "faces": 20000,
+   "door": 3.2,
+   "glow": [{"hue": [24, 46], "sat": 0.68, "val": 0.6, "face": "side", "k": 0.6, "min": 3, "open": 2}]
+  },
+  {
+   "id": "pt-ship",
+   "group": "landmark",
+   "lead": "vehicle",
+   "name": "Контейнеровоз",
+   "from": "lm-rio#1",
+   "slab": false,
+   "posts": false,
+   "prompt": "a long container cargo ship seen from above at the front left: a dark navy blue hull with a red bottom stripe and a white line along the deck edge, a pointed bow, a tall white superstructure with a bridge and rows of windows at the stern, a funnel with a coral band, the whole deck stacked with many colorful shipping containers (red, blue, yellow, green, white) in neat rows, the ship about seven times longer than wide, floating alone without any water. No people, no text, no logos",
+   "faces": 16000,
+   "l": 88,
+   "yaw": -90
+  },
+  {
+   "id": "pt-truck",
+   "group": "landmark",
+   "lead": "vehicle",
+   "name": "Тягач с контейнером",
+   "from": "lm-rio#1",
+   "w": 2.5,
+   "slab": false,
+   "posts": false,
+   "prompt": "a cartoon semi truck seen from above at the front left: a short boxy coral orange cab with dark windows and a chrome grille, pulling a flat trailer that carries one long blue shipping container with ribbed walls, ten black wheels on the ground. No people, no text, no logos",
+   "faces": 8000,
+   "yaw": -90
+  },
+  {
+   "id": "pt-warehouse",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Склад порта",
+   "from": "lm-rio#1",
+   "w": 46,
+   "prompt": "a long low port warehouse, about three times longer than deep: pale mint corrugated metal walls, a gently curved light grey roof with skylight strips, four large roller doors in a row on the long front side with small canopies above them, a wide blank sign board in the middle above the doors, a concrete loading dock edge along the front. No people, no text, no logos",
+   "faces": 12000
+  },
+  {
+   "id": "pt-container",
+   "group": "unused",
+   "lead": "vehicle",
+   "name": "Контейнер",
+   "from": "lm-rio#1",
+   "w": 2.44,
+   "slab": false,
+   "posts": false,
+   "faces": 1000,
+   "tex": 512,
+   "prompt": "a single 40-foot steel shipping container seen from above at the front left, painted plain white all over: ribbed corrugated side walls and roof, double cargo doors with four vertical locking bars and handles on the front end, sturdy corner castings at all eight corners, a little light wear and rust at the edges, the container about five times longer than wide. No text, no logos, no numbers",
+   "note": "Модель с face_limit 1000 вышла с дырами в стенах (упрощение порвало сетку) — контейнер нарисован кодом (portair.js, containerGeo)."
   }
  ]
 }

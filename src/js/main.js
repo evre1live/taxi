@@ -132,7 +132,7 @@ async function boot() {
   ui.loading(0.04, 'Смешиваем краски…'); await frame();
   try { const T = 'РЫНОК Неон Taxi RIO 123'; await Promise.race([Promise.all([document.fonts.load('700 40px Oswald', T), document.fonts.load('600 40px Oswald', T), document.fonts.load('400 40px Pacifico', T), document.fonts.load("700 20px 'Fira Sans'", T), document.fonts.load("800 20px 'Fira Sans'", T)]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* шрифты не обязательны */ }
   makeTextures(); TEX.glow = glowTexture(); TEX.streak = streakTexture(); makeProtos(); WET.on = true; // с этого места огни города записываются для отражений
-  const atlas = new Atlas(2048), world = new World(atlas);
+  const atlas = new Atlas(2048, 3072), world = new World(atlas); // вывесок стало больше, чем помещалось в 2048 × 2048 (этап 10.6)
   ui.loading(0.12, 'Кладём асфальт…'); await frame();
   buildGround(world);
   const A = makeArt(atlas);
@@ -218,7 +218,7 @@ async function boot() {
   // тени в углах после этого снимаются заново — у модели другие очертания, чем у заглушки
   const reAO = () => { clearTimeout(G.aoT); G.aoT = setTimeout(() => { if (!G.ao) return; try { const old = G.ao, t0 = performance.now(); G.ao = bakeAO(engine.renderer, world.group, engine.post.ok); G.aoN = (G.aoN || 1) + 1; G.aoAt = performance.now(); G.aoMs = G.aoAt - t0; if (old.rt) old.rt.dispose(); } catch (e) { console.warn('Тени в углах не пересняты.', e && e.message); } }, Math.max(250, 4000 - (performance.now() - (G.aoAt || -1e9)))); }; // не чаще раза в четыре секунды: на медленной сети модели приходят по одной
   const siteQ = [...world.sites].sort((a, b) => Math.hypot(a.x - car.x, a.z - car.z) - Math.hypot(b.x - car.x, b.z - car.z));
-  const siteRun = async () => { for (let S; (S = siteQ.shift());) { if (attachModel(world, S, await loadModel(S.id))) reAO(); } };
+  const siteRun = async () => { for (let S; (S = siteQ.shift());) { const m = await loadModel(S.id); if (attachModel(world, S, m)) reAO(); if (S.id === 'ap-plane') planes.useModel(m); } }; // самолёт над полосой — та же модель, что у выходов
   // люди-модели: сетки и движения приходят после старта; до тех пор (и на самой слабой графике) люди — фигурки из частей.
   // ?folk=0 — оставить фигурки
   const folkLoad = new URLSearchParams(location.search).get('folk') === '0' ? Promise.resolve() :

@@ -22,7 +22,7 @@ export function bakeAO(renderer, group, float = true) {
   cam.position.set((x0 + x1) / 2, 300, (z0 + z1) / 2); cam.up.set(0, 0, -1); cam.lookAt((x0 + x1) / 2, 0, (z0 + z1) / 2); cam.updateMatrixWorld();
   // высота поверхности; листва (то, что качается на ветру) в счёт не идёт: крона — не стена
   const hMat = new THREE.ShaderMaterial({
-    vertexShader: 'attribute vec2 aFx; varying float vH; varying float vLeaf; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vH = wp.y; vLeaf = aFx.y; gl_Position = projectionMatrix * viewMatrix * wp; }',
+    vertexShader: 'attribute vec2 aFx; varying float vH; varying float vLeaf; void main(){ vec4 lp = vec4(position, 1.0);\n#ifdef USE_INSTANCING\n lp = instanceMatrix * lp;\n#endif\n vec4 wp = modelMatrix * lp; vH = wp.y; vLeaf = aFx.y; gl_Position = projectionMatrix * viewMatrix * wp; }',
     fragmentShader: `precision highp float; varying float vH; varying float vLeaf; void main(){ if (vLeaf > 0.004) discard; gl_FragColor = vec4(vec3(clamp(vH / ${AO_RANGE.toFixed(1)}, 0.0, 1.0)), 1.0); }`,
     side: THREE.DoubleSide,
   });

@@ -8,7 +8,7 @@
 Модель поворачивается входом к +Z, стены выравниваются по осям, плита-основание уходит под тротуар.
 Настройки модели в art/models.json:
     yaw    — на сколько градусов повернуть вокруг вертикали, чтобы вход смотрел на +Z (мелкий перекос убирается сам);
-    w      — ширина (по X после поворота) в метрах: под неё подбирается масштаб; либо h — высота;
+    w      — ширина (по X после поворота) в метрах: под неё подбирается масштаб; либо h — высота, либо l — длина (по Z);
     slab   — false, если у модели нет плиты-основания; base — высота верха плиты над низом модели в долях высоты (если сама не нашлась);
     door   — смещение входа по X от середины стен, м (к нему привязывается остановка);
     glow   — что светится вечером: [{"hue": [от, до], "sat": 0.4, "val": 0.6, "y": [от, до], "k": 1}] — оттенок в градусах,
@@ -82,7 +82,7 @@ def build(m, spec, mask=False):
     skew = (skew + 45) % 90 - 45
     if abs(skew) > 0.15 and m.get('deskew', True): P, N = rot_y(P, N, -skew)  # нормаль под углом skew к +Z → к +Z
     ext = P.max(0) - P.min(0)
-    k = m['w'] / ext[0] if 'w' in m else m['h'] / ext[1] if 'h' in m else 1.0
+    k = m['w'] / ext[0] if 'w' in m else m['h'] / ext[1] if 'h' in m else m['l'] / ext[2] if 'l' in m else 1.0  # l — длина по Z (судно)
     P = P * k
     P[:, 1] -= P[:, 1].min()
     H0 = float(P[:, 1].max())
@@ -266,6 +266,7 @@ def build(m, spec, mask=False):
     if posts: meta['posts'] = posts
     if rects: meta['rects'] = rects
     if rules: meta['glow'] = True
+    if m.get('warm'): meta['warm'] = float(m['warm'])  # стекло по маске вечером горит тёплым светом (models.js, propMat)
     if lights: meta['lights'] = lights
     return meta
 

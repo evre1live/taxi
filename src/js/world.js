@@ -19,16 +19,24 @@ export class World {
     this.lmK = 1;         // сила ночного света фонарей и неона на земле и стенах
     this.boats = [];
     this.sites = [];      // знаковые места моделями (см. sites.js)
+    this.caps = [];       // запасные версии из кода для моделей Tripo (см. capture)
+  }
+  // Запасная версия из кода, пока модель Tripo в пути или если она не пришла: всё, что строится через возвращённый «мир»,
+  // копится в своём наборе слоёв, а в finalize становится отдельной группой сеток (cap.group) — её можно убрать целиком.
+  capture() {
+    const c = this.mkChunk('cap' + this.caps.length); this.caps.push(c);
+    const w = Object.create(this); w.at = () => c; w.cap = c;
+    return w;
+  }
+  mkChunk(k) {
+    return { k, main: new Batch(), road: new TBatch(), hwy: new TBatch(), tile: new TBatch(), pave: new TBatch(), grain: new TBatch(), grass: new TBatch(), roof: new TBatch(), wood: new TBatch(), sign: new TBatch(), decal: new TBatch(), neon: new TBatch(), nglow: new TBatch(), halo: new TBatch(), wet: new TBatch() };
   }
   person(x, z, a, o = {}) { this.statics.push({ x, z, a, y: o.y, pose: o.pose || 'stand', ...o }); }
   key(x, z) { return Math.floor((x + 150) / CX) + ',' + Math.floor((z + 114) / CZ); }
   at(x, z) {
     const k = this.key(x, z);
     let c = this.chunks.get(k);
-    if (!c) {
-      c = { k, main: new Batch(), road: new TBatch(), hwy: new TBatch(), tile: new TBatch(), pave: new TBatch(), grain: new TBatch(), grass: new TBatch(), roof: new TBatch(), wood: new TBatch(), sign: new TBatch(), decal: new TBatch(), neon: new TBatch(), nglow: new TBatch(), halo: new TBatch(), wet: new TBatch() };
-      this.chunks.set(k, c);
-    }
+    if (!c) { c = this.mkChunk(k); this.chunks.set(k, c); }
     return c;
   }
   makeMaterials() {
@@ -53,7 +61,9 @@ export class World {
       main: { cast: true, recv: true, depth: true }, road: { recv: true }, hwy: { recv: true }, tile: { recv: true }, pave: { recv: true }, grain: { recv: true }, grass: { recv: true }, wood: { recv: true, cast: true },
       roof: { cast: true, recv: true }, sign: { recv: true }, decal: { recv: true, order: 2 }, wet: { order: 3 }, neon: { order: 5 }, nglow: { order: 6 }, halo: { order: 7 },
     };
-    for (const c of this.chunks.values()) {
+    for (const c of [...this.chunks.values(), ...this.caps]) {
+      const into = c.k.startsWith('cap') ? (c.group = new THREE.Group()) : this.group;
+      if (into !== this.group) { c.group.name = c.k; this.group.add(c.group); }
       for (const name of Object.keys(cfg)) {
         const b = c[name]; if (!b || !b.pos.length) continue;
         const mesh = new THREE.Mesh(b.build(), M[name]);
@@ -62,13 +72,13 @@ export class World {
         if (f.depth) mesh.customDepthMaterial = M.depth;
         if (f.order) mesh.renderOrder = f.order;
         mesh.matrixAutoUpdate = false; mesh.name = name + ':' + c.k;
-        this.group.add(mesh);
+        into.add(mesh);
         this.stats.tris += b.tris; this.stats.meshes++;
         c[name] = null;
       }
     }
     this.chunks.clear();
-    for (const S of this.sites) if (!S.mesh && !S.ph) { S.ph = placeholder(S, M.main, M.depth); this.group.add(S.ph); this.stats.meshes++; }
+    for (const S of this.sites) if (!S.mesh && !S.ph) { if (S.cap && S.cap.group) { S.ph = S.cap.group; continue; } S.ph = placeholder(S, M.main, M.depth); this.group.add(S.ph); this.stats.meshes++; }
   }
   // яркость неона и ореолов по времени суток
   setNight(n) {

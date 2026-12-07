@@ -4,20 +4,25 @@
 // с волнистой крышей и телетрапами, перрон с самолётами, ангар, рулёжка, взлётная полоса с разметкой и огнями, диспетчерская
 // вышка, забор лётного поля. Planes — самолёт, который по кругу садится, разворачивается на полосе и взлетает.
 // Камера смотрит с юго-востока: видны южные и восточные стены, поэтому вывески и фасады — на них (как у домов города).
+// Этап 10.6: самолёты, вышка, зал терминала, контора порта, склад, контейнеровоз и тягачи — модели Tripo; пока модель в пути
+// (или если не пришла), на её месте запасная версия из кода. Контейнеры — одна сетка с рисованной фактурой, копии разных цветов.
 import * as THREE from 'three';
 import { PORT, AIR, SPURS, WB, RT, CURB, WATER_Y, SW, addRect, addSeg, addCircle } from './map.js';
 import { C } from './config.js';
-import { Batch, rng, shade, NOBOT, SIDES } from './geom.js';
+import { Batch, TBatch, rng, shade, NOBOT, SIDES } from './geom.js';
 import { flat } from './ground.js';
 import { lampAt, chainPosts, palmPit } from './street.js';
 import { building, shopSign, signQuad } from './buildings.js';
 import { PROTO, halo, glowQuad, pool, GL, GN, GW, bougainvillea } from './props.js';
 import { fill, face } from './westside.js';
 import { carMaterials } from './car.js';
+import { MODELS, propMat } from './models.js';
+import { placeModel } from './sites.js';
 
 const RS = 1 / 12, PS = 1 / 8, TS = 1 / 8, GS = 1 / 6;
 const CONC = 0xeadbd0, APRON_C = 0xeee4da, RUNWAY = 0x86716f, TAXI = 0x917a77;
 const CCOL = [0xe8604f, 0x3f86c8, 0xf2b13a, 0x4fae80, 0xf4ede2, 0x8a62c0, 0xf0844a, 0x2f8f96, 0xd9567e, 0x7fa8c8];
+const SHIP_Y = -5.2; // насколько утопить модель судна: красная полоса днища — под водой
 const lerp2 = (a, c, t) => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
 
 // план аэропорта: полоса, рулёжка, перрон, терминал, места стоянки самолётов (x)
@@ -85,6 +90,115 @@ function southSign(world, text, style, x, z, v, h, back = 0xfff0dc) {
   return w;
 }
 
+// ---------- модели Tripo с запасной версией из кода (этап 10.6) ----------
+// (cx, cz) — середина стен модели; q — куда смотрит её вход (0 — +Z, 1 — +X, 2 — −Z, 3 — −X)
+function placeAt(world, id, q, cx, cz, o) {
+  const M = MODELS[id], c = [1, 0, -1, 0][q], s = [0, 1, 0, -1][q], dx = M.door || 0, dz = M.wall[3];
+  return placeModel(world, id, q, cx + dx * c + dz * s, cz - dx * s + dz * c, o);
+}
+// Модель id и её запасная версия из кода: draw(w, solid) строит её через «мир» w; solid — ставить ли препятствия (у модели свои).
+// Модели нет в манифесте — запасная версия и есть итог. sign(W, S) — сетка, которая встанет вместе с моделью (вывеска на её щите)
+function withModel(world, id, place, draw, sign) {
+  if (!MODELS[id]) { draw(world, true); return null; }
+  const S = place(), w = world.capture(); draw(w, false); S.cap = w.cap; if (sign) S.extra = (W) => sign(W, S);
+  return S;
+}
+// вывеска на пустом щите модели: B — щит в координатах модели (середина x, низ y, ширина w, высота h, лицо z); своя сетка
+function boardSign(world, S, rect, B) {
+  const tb = new TBatch(), h = Math.min(B.h, B.w / rect.asp);
+  tb.setM(new THREE.Matrix4().makeRotationY(S.q * Math.PI / 2).setPosition(S.x, S.y, S.z));
+  signQuad(tb, rect, B.x, B.y + (B.h - h) / 2, h, B.z); tb.setM(null);
+  const mesh = new THREE.Mesh(tb.build(), world.mats.sign); mesh.receiveShadow = true; mesh.name = 'sign:' + S.id; mesh.updateMatrix(); mesh.matrixAutoUpdate = false;
+  return mesh;
+}
+// красный огонь на макушке модели: светящийся кубик и ореол (ореол разгорается к ночи вместе с остальными)
+function beacon(world, x, y, z) {
+  const b = new Batch(), tb = new TBatch(), g = new THREE.Group(), M = world.mats;
+  b.box(x, y, z, 0.55, 0.55, 0.55, 0xff4a3a, { g: GN(0.6) }); glowQuad(tb, x, y + 0.4, z, 2.8, 0xff4030); // без отражения в асфальте: оно собирается при постройке города
+  const m1 = new THREE.Mesh(b.build(), M.main), m2 = new THREE.Mesh(tb.build(), M.halo);
+  m1.name = 'main:beacon'; m2.name = 'halo:beacon'; m2.renderOrder = 7;
+  for (const m of [m1, m2]) { m.updateMatrix(); m.matrixAutoUpdate = false; g.add(m); }
+  return g;
+}
+// щит в две строки: сверху мелко — что за место, снизу крупно — имя (без верхней строки — одна крупная)
+function twoLine(atlas, top, name, asp, o) {
+  const H = 84, W = Math.round(H * asp); // атлас вывесок почти полон: щит невелик, а на экране он ещё меньше
+  return atlas.add(W, H, (g, w, h) => {
+    const rr = (x, y, ww, hh, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + ww, y, x + ww, y + hh, r); g.arcTo(x + ww, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + ww, y, r); g.closePath(); };
+    g.fillStyle = o.bg; rr(0, 0, w, h, 8); g.fill();
+    g.strokeStyle = o.border; g.lineWidth = 4; rr(3.5, 3.5, w - 7, h - 7, 6); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (!top) { g.font = `700 ${Math.round(h * 0.56)}px Oswald`; g.fillStyle = o.fg; g.fillText(name, w / 2, h * 0.54, w - 30); return; }
+    g.font = `700 ${Math.round(h * 0.24)}px Oswald`; g.fillStyle = o.fg2; g.fillText(top, w / 2, h * 0.3, w - 22);
+    g.font = `700 ${Math.round(h * 0.42)}px Oswald`; g.fillStyle = o.fg; g.fillText(name, w / 2, h * 0.66, w - 22);
+  });
+}
+// пустые щиты моделей (сняты по сетке: светлые плоские куски фасада +Z)
+const BOARD = {
+  'pt-office': { x: 3.24, y: 5.62, w: 5.1, h: 1.8, z: 7.52 },
+  'pt-warehouse': { x: 0, y: 9.5, w: 10.2, h: 3.1, z: 9.84 },
+  'ap-terminal': { x: 0.27, y: 8.62, w: 10.5, h: 1.42, z: 7.7 }, // бирюзовый щит над входом
+};
+
+// ---------- контейнеры: одна сетка с рисованной фактурой, копии разных цветов (по участку — один вызов отрисовки) ----------
+// Фактура светлая (рёбра гофры, балки, двери с запорами, угловые фитинги, немного износа) — цвет даёт копия.
+// Длина вдоль x; двери на торце +x (его видно с камеры), у части контейнеров — задом.
+const CONT = { L: 12.2, H: 2.56, W: 2.44, list: [] };
+function containerTex() {
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), R = rng(77);
+  g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, S, S); // весь холст непрозрачный: прозрачность в этом материале — маска огней (ночью светилось бы)
+  const ribs = (x0, y0, w, h, n, vert, base) => { // гофра: у каждого ребра светлая и тёмная сторона
+    g.fillStyle = base; g.fillRect(x0, y0, w, h);
+    for (let i = 0; i < n; i++) {
+      const a = (vert ? x0 + w * i / n : y0 + h * i / n), st = (vert ? w : h) / n;
+      g.fillStyle = 'rgba(255,255,255,0.6)'; if (vert) g.fillRect(a + st * 0.1, y0, st * 0.34, h); else g.fillRect(x0, a + st * 0.1, w, st * 0.34);
+      g.fillStyle = 'rgba(60,60,72,0.24)'; if (vert) g.fillRect(a + st * 0.56, y0, st * 0.32, h); else g.fillRect(x0, a + st * 0.56, w, st * 0.32);
+    }
+  };
+  const wear = (x0, y0, w, h, n) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${150 + R() * 40 | 0},${105 + R() * 30 | 0},${80 + R() * 20 | 0},${(0.1 + R() * 0.18).toFixed(2)})`; g.fillRect(x0 + R() * w, y0 + R() * h, 1 + R() * 3, 2 + R() * 9); } };
+  const fit = (x, y) => { g.fillStyle = '#8c7c6c'; g.fillRect(x, y, 10, 10); g.fillStyle = '#3a3440'; g.fillRect(x + 3, y + 3, 4, 4); };
+  // бок: 512 × 128 сверху текстуры
+  ribs(0, 0, S, 128, 46, true, '#ebebeb'); g.fillStyle = '#c2c2c6'; g.fillRect(0, 0, S, 7); g.fillStyle = '#a6a6ac'; g.fillRect(0, 118, S, 10); g.fillRect(0, 0, 9, 128); g.fillRect(S - 9, 0, 9, 128);
+  wear(0, 0, S, 128, 70); fit(0, 0); fit(S - 10, 0); fit(0, 118); fit(S - 10, 118);
+  // крыша: 512 × 128 под боком
+  ribs(0, 128, S, 128, 32, true, '#f2f2f2'); g.fillStyle = '#c6c6ca'; g.fillRect(0, 128, S, 6); g.fillRect(0, 250, S, 6); wear(0, 128, S, 128, 40);
+  // торец с дверями (128 × 128) и глухой торец (128 × 128)
+  g.fillStyle = '#e4e4e4'; g.fillRect(0, 256, 128, 128); ribs(5, 262, 57, 112, 9, false, '#e8e8e8'); ribs(66, 262, 57, 112, 9, false, '#e8e8e8');
+  g.fillStyle = '#9a9aa0'; g.fillRect(0, 256, 128, 6); g.fillRect(0, 376, 128, 8); g.fillRect(0, 256, 5, 128); g.fillRect(123, 256, 5, 128); g.fillRect(62, 262, 4, 114);
+  for (const x of [18, 44, 84, 110]) { g.fillStyle = '#76767e'; g.fillRect(x - 2, 262, 4, 114); g.fillStyle = '#55555d'; g.fillRect(x - 4, 314, 8, 10); g.fillRect(x - 3, 268, 6, 5); g.fillRect(x - 3, 364, 6, 5); }
+  fit(0, 256); fit(118, 256); fit(0, 374); fit(118, 374);
+  ribs(128, 256, 128, 128, 10, true, '#e6e6e6'); g.fillStyle = '#a6a6ac'; g.fillRect(128, 256, 128, 6); g.fillRect(128, 376, 128, 8); fit(128, 256); fit(246, 256); fit(128, 374); fit(246, 374); wear(0, 256, 256, 128, 30);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+function containerGeo() {
+  const { L, H, W } = CONT, x0 = -L / 2, x1 = L / 2, z0 = -W / 2, z1 = W / 2, P = [], N = [], U = [], I = [];
+  // четырёхугольник a b c d (против часовой, если смотреть снаружи), нормаль n, место на текстуре [u0, v низа, u1, v верха]
+  const quad = (a, b, c, d, n, r) => { const k = P.length / 3; P.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) N.push(...n); U.push(r[0], r[1], r[2], r[1], r[2], r[3], r[0], r[3]); I.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+  const v = row => 1 - row / 512;
+  quad([x0, 0, z1], [x1, 0, z1], [x1, H, z1], [x0, H, z1], [0, 0, 1], [0, v(128), 1, v(0)]);
+  quad([x1, 0, z0], [x0, 0, z0], [x0, H, z0], [x1, H, z0], [0, 0, -1], [0, v(128), 1, v(0)]);
+  quad([x0, H, z1], [x1, H, z1], [x1, H, z0], [x0, H, z0], [0, 1, 0], [0, v(256), 1, v(128)]);
+  quad([x1, 0, z1], [x1, 0, z0], [x1, H, z0], [x1, H, z1], [1, 0, 0], [0, v(384), 0.25, v(256)]);
+  quad([x0, 0, z0], [x0, 0, z1], [x0, H, z1], [x0, H, z0], [-1, 0, 0], [0.25, v(384), 0.5, v(256)]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I);
+  return geo;
+}
+// копии контейнеров по участкам 40 м: у каждого участка своя рамка — то, что вне кадра, не рисуется
+function containerMeshes(world) {
+  if (!CONT.list.length) return 0;
+  const geo = containerGeo(), mat = propMat(containerTex()), cells = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), col = new THREE.Color();
+  for (const c of CONT.list) { const k = Math.floor(c.x / 40) + ',' + Math.floor(c.z / 40); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(c); }
+  for (const [k, L] of cells) {
+    const mesh = new THREE.InstancedMesh(geo, mat, L.length);
+    L.forEach((c, i) => { q.setFromAxisAngle(up, c.a); m4.compose(p.set(c.x, c.y, c.z), q, one); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, col.setHex(c.col)); });
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'cont:' + k; mesh.computeBoundingSphere();
+    world.group.add(mesh); world.stats.tris += L.length * 10; world.stats.meshes++;
+  }
+  return cells.size;
+}
+
 // ---------- самолёт: нос по +z, длина ~36 м, размах ~31 м ----------
 export function planeProto(livery = 0x3fbfb0, accent = 0xff7fa0, lights = false) {
   const b = new Batch(), W = 0xfbf8f3, Wd = 0xe6ebef, G = 0xb9c2cc, D = 0x2e3a48, Y = 3.2, R = 1.9;
@@ -123,16 +237,16 @@ export function planeProto(livery = 0x3fbfb0, accent = 0xff7fa0, lights = false)
   }
   return b;
 }
-// тягач с контейнером на прицепе: нос по +z, длина ~16 м
-function truckProto(cab, cont) {
-  const b = new Batch();
-  b.box(0, 0.45, -2.7, 2.5, 0.45, 12.6, 0x3a3f48);
-  b.box(0, 0.9, -2.7, 2.44, 2.56, 12.2, cont, { top: shade(cont, 1.12) });
-  for (const s of [-1, 1]) b.box(s * 1.22, 0.95, -2.7, 0.06, 2.46, 12.0, shade(cont, 0.88), { f: 1 | 2 });
-  b.box(0, 0.45, 5.4, 2.4, 0.5, 3.6, 0x3a3f48);
-  b.box(0, 0.8, 6.0, 2.5, 2.6, 2.5, cab, { top: shade(cab, 1.12) });
-  b.box(0, 2.0, 7.27, 2.2, 1.0, 0.04, 0x2f4a5a, { f: 16 });
-  for (const z of [-7.6, -6.4, 4.9, 6.8]) for (const s of [-1, 1]) b.box(s * 1.1, 0, z, 0.42, 0.95, 0.95, C.tire);
+// тягач с контейнером на прицепе: нос по +z; L — длина контейнера (12,2 — сорокафутовый), середина машины — в нуле
+function truckProto(cab, cont, L = 12.2) {
+  const b = new Batch(), zb = -(L + 3.9) / 2, zf = zb + L; // зад контейнера и его перед
+  b.box(0, 0.45, zb + L / 2, 2.5, 0.45, L + 0.4, 0x3a3f48);
+  b.box(0, 0.9, zb + L / 2, 2.44, 2.56, L, cont, { top: shade(cont, 1.12) });
+  for (const s of [-1, 1]) b.box(s * 1.22, 0.95, zb + L / 2, 0.06, 2.46, L - 0.2, shade(cont, 0.88), { f: 1 | 2 });
+  b.box(0, 0.45, zf + 2.0, 2.4, 0.5, 3.6, 0x3a3f48);
+  b.box(0, 0.8, zf + 2.6, 2.5, 2.6, 2.5, cab, { top: shade(cab, 1.12) });
+  b.box(0, 2.0, zf + 3.87, 2.2, 1.0, 0.04, 0x2f4a5a, { f: 16 });
+  for (const z of [zb + 1.2, zb + 2.4, zf + 1.5, zf + 3.4]) for (const s of [-1, 1]) b.box(s * 1.1, 0, z, 0.42, 0.95, 0.95, C.tire);
   return b;
 }
 // легковая машина на стоянке: нос по +z
@@ -203,19 +317,19 @@ function crane(world, cx, zA, zB, zTip, R) {
     b.tube([ap, [cx + dx, bt + 2.2, zTip + 4]], 0.08, 3, dark); b.tube([ap, [cx + dx, bt + 2.2, zBack - 1]], 0.08, 3, dark);
   }
   // тележка на стреле, кабина крановщика, захват с контейнером
-  const tz = zTip + 8 + R() * 16, hy = 6.5 + R() * 9;
+  const tz = zTip + 8 + R() * 16, hy = 16.5 + R() * 4; // контейнер на захвате — выше груза на палубе
   b.box2(cx - 1.7, bt - 1.0, tz - 1.9, cx + 1.7, bt + 2.6, tz + 1.9, dark, { top: 0x4a505a });
   b.box2(cx - 1.4, bt - 3.6, tz + 2.2, cx + 1.4, bt - 0.4, tz + 4.8, cream, {}); b.box2(cx - 1.42, bt - 2.8, tz + 2.18, cx + 1.42, bt - 1.0, tz + 4.82, 0x2f6f7c, { f: SIDES, g: GW[2] });
   for (const dx of [-0.9, 0.9]) b.tube([[cx + dx, bt - 1.0, tz], [cx + dx, hy + 3.4, tz]], 0.05, 3, dark);
   b.box2(cx - 6.25, hy + 2.6, tz - 1.35, cx + 6.25, hy + 3.4, tz + 1.35, 0xf2c94a, {});
-  const cc = CCOL[R.int(0, CCOL.length - 1)]; b.box2(cx - 6.1, hy, tz - 1.22, cx + 6.1, hy + 2.56, tz + 1.22, cc, { top: shade(cc, 1.12) });
+  CONT.list.push({ x: cx, y: hy, z: tz, a: R() < 0.5 ? 0 : Math.PI, col: CCOL[R.int(0, CCOL.length - 1)] }); // контейнер на захвате
   // огни: красный на макушке, прожекторы под стрелой
   const ch = world.at(cx, zA);
   b.box(ap[0], ap[1] - 0.2, ap[2], 0.55, 0.55, 0.55, 0xff4a3a, { g: GN(0.6) }); halo(ch.halo, ap[0], ap[1] + 0.2, ap[2], 3.4, 0xff4a3a);
   for (const zz of [zTip + 7, zA - 2]) { glowQuad(ch.halo, cx, bt - 0.5, zz, 3.6, 0xfff0d0); pool(ch.halo, cx, zz, 20, 0x8a7a50, 0.03); }
 }
-function ship(world, P, R) {
-  const zs = P.z0 - 9.8, xa = P.x0 + 16, xb = P.x1 - 36, dk = 3.4, b = world.at((xa + xb) / 2, zs).main;
+function ship(world, P, R, SH) {
+  const { zs, xa, xb } = SH, dk = 3.4, b = world.at((xa + xb) / 2, zs).main;
   const hull = [[xa, zs - 6.8], [xa + 2.2, zs - 8], [xb - 10, zs - 8], [xb + 2, zs - 6.4], [xb + 9, zs - 2.6], [xb + 11, zs], [xb + 9, zs + 2.6], [xb + 2, zs + 6.4], [xb - 10, zs + 8], [xa + 2.2, zs + 8], [xa, zs + 6.8]];
   b.poly(hull, WATER_Y - 0.8, WATER_Y + 1.1, 0xd8483e, { cap: false, smooth: true });
   b.poly(hull, WATER_Y + 1.1, dk - 0.4, 0x2c4a6e, { cap: false, smooth: true });
@@ -238,7 +352,7 @@ function ship(world, P, R) {
   for (const x of [xa + 5, xa + 26, xb - 22, xb + 3]) b.tube([[x, dk - 0.2, zs + 7.6], [x + 1.5, 1.6, P.z0 - 0.6], [x + 2.2, 0.75, P.z0 + 0.45]], 0.06, 3, 0x3a3440);
   return { xa, xb, zs };
 }
-function warehouse(world, x0, x1, zN, zS, name, R) { // южная стена (к воде и к камере) — с воротами и вывеской
+function warehouse(world, x0, x1, zN, zS, name, R, solid = true) { // южная стена (к воде и к камере) — с воротами и вывеской
   const b = world.at((x0 + x1) / 2, (zN + zS) / 2).main, H = CURB + 8.4, wall = R() < 0.5 ? 0xf6dcc8 : 0xdfe9e2, band = 0x3f8f86;
   b.box2(x0, CURB - 0.3, zN, x1, H, zS, wall, { top: 0xd9cdc4 });
   for (let x = x0 + 0.5; x < x1 - 0.5; x += 1.15) b.box2(x, CURB + 0.7, zS, x + 0.5, H - 1.0, zS + 0.07, shade(wall, 0.94), { f: 16 | 4 }); // гофра
@@ -253,7 +367,7 @@ function warehouse(world, x0, x1, zN, zS, name, R) { // южная стена (�
   }
   for (let x = x0 + 4; x < x1 - 6; x += 9) b.box2(x, H, zN + 2.2, x + 3.4, H + 0.6, zS - 2.2, 0xbfe0e6, { top: 0x9fd0da }); // световые фонари на крыше
   for (let x = x0 + 6; x < x1 - 4; x += 14) b.stamp(PROTO.vent, x, H, zN + 1.4, 0);
-  addRect(x0, zN, x1, zS, 'b');
+  if (solid) addRect(x0, zN, x1, zS, 'b');
   if (name) southSign(world, name, 1, (x0 + x1) / 2 + ((x1 - x0) / nd) * 0.5 * (nd % 2 ? 1 : 0), zS + 0.1, CURB + 5.9, 1.5);
 }
 function buildPort(world, R) {
@@ -282,9 +396,14 @@ function buildPort(world, R) {
   for (let x = P.x0 + 6; x < P.x1 - 3; x += 15) { world.at(x, P.z0).main.stamp(PROTO.mooring, x, 0, P.z0 + 0.4, 0, 1.5); }
   const zA = P.z0 + 4.5, zB = P.z0 + 18.5;
   for (const zz of [zA, zB]) mark(world, P.x0 + 1, zz - 0.18, P.x1 - 1, zz + 0.18, 0x6a6470, 0.012);
-  // ---- судно и краны ----
-  const sh = ship(world, P, R);
-  for (const cx of [-430, -390, -350]) crane(world, cx, zA, zB, sh.zs - 22, R);
+  // ---- контейнеровоз у причала (модель Tripo; пока она в пути — судно из кода) и три крана над ним ----
+  // судно носом на восток: корма у x = −425, нос у −337; надстройка у кормы — между кранами, не под стрелой
+  const SHM = MODELS['pt-ship'], stern = -425, bow = -337, shipZ = SHM ? P.z0 - 1.2 + SHM.box[0] : P.z0 - 10; // у модели борт — в 1,2 м от причала
+  withModel(world, 'pt-ship', () => placeAt(world, 'pt-ship', 1, stern - SHM.box[1], shipZ, { y: SHIP_Y, collide: false }), (w) => ship(w, P, R, { xa: stern, xb: bow - 11, zs: P.z0 - 9.8 }));
+  for (const cx of [-440, -380, -356]) crane(world, cx, zA, zB, shipZ - 15, R); // западный кран стоит без работы: судно короче причала
+  // склад во дворе у улицы (модель Tripo): где он, там штабелей нет
+  const WHM = MODELS['pt-warehouse'], whX = -437, whF = -295; // середина и линия фасада склада
+  const WH = WHM ? [whX + WHM.box[0], whF - WHM.wall[3] + WHM.box[1], whX + WHM.box[2], whF - WHM.wall[3] + WHM.box[3]] : [whX - 20.4, whF - 19.4, whX + 20.4, whF];
   // ---- штабеля контейнеров: два блока по 5 рядов, проезды между ними и посередине (напротив въезда) ----
   const rows = [], z1 = zB + 7.5; for (let k = 0; k < 5; k++) rows.push(z1 + k * 2.74); for (let k = 0; k < 5; k++) rows.push(z1 + 5 * 2.74 + 6.8 + k * 2.74);
   for (let x = P.x0 + 8; x + 12.2 < P.x1 - 8; x += 13.2) {
@@ -292,19 +411,26 @@ function buildPort(world, R) {
     if (Math.abs(x + 6.1 - (-403)) < 5) continue;  // поперечный проезд
     for (const [ri, z] of rows.entries()) {
       if (R() < 0.12 || (ri >= 5 && x + 12.2 > PORT.office.x0 - 3)) continue; // за конторой и кафе — проезд
-      const h = R.int(1, 4), b = world.at(x + 6.1, z + 1.22).main;
-      stack(b, x + 6.1, 0, z + 1.22, h, R); addRect(x, z, x + 12.2, z + 2.44, 'cont');
+      if (x < WH[2] + 1 && x + 12.2 > WH[0] - 1 && z < WH[3] + 1 && z + 2.44 > WH[1] - 1) continue; // склад
+      const h = R.int(1, 4), a = R() < 0.5 ? 0 : Math.PI;
+      for (let k = 0; k < h; k++) CONT.list.push({ x: x + 6.1, y: 0.02 + k * 2.6, z: z + 1.22, a, col: CCOL[R.int(0, CCOL.length - 1)] });
+      addRect(x, z, x + 12.2, z + 2.44, 'cont');
     }
   }
-  // тягачи с контейнерами: в проездах и под краном
-  const trucks = [[-455, z1 + 5 * 2.74 + 3.4, Math.PI / 2], [-372, z1 + 5 * 2.74 + 3.4, -Math.PI / 2], [-390, (zA + zB) / 2, Math.PI / 2], [-403, RZ - hw - 9, 0], [-318, z1 + 5 * 2.74 + 3.4, Math.PI / 2]];
-  trucks.forEach(([x, z, a], i) => {
-    const pr = truckProto([0xff7f5a, 0x3f86c8, 0xfff6ea, 0xf2b13a, 0x4fae80][i % 5], CCOL[R.int(0, CCOL.length - 1)]), b = world.at(x, z).main;
-    b.stamp(pr, x, 0, z, a); const c = Math.abs(Math.sin(a)) > 0.5; addRect(x - (c ? 8.5 : 1.35), z - (c ? 1.35 : 8.5), x + (c ? 8.5 : 1.35), z + (c ? 1.35 : 8.5), 'truck');
+  // тягачи с контейнерами (модель Tripo): в проездах и под кранами; q — куда смотрит кабина
+  const zAis = z1 + 5 * 2.74 + 3.4, trucks = [[-360, zAis, 1], [-318, zAis, 1], [-380, (zA + zB) / 2, 1], [-356, (zA + zB) / 2, 3], [-403, RZ - hw - 9, 0]];
+  trucks.forEach(([x, z, q], i) => {
+    const a = [0, Math.PI / 2, Math.PI, -Math.PI / 2][q], c = q % 2 === 1;
+    withModel(world, 'pt-truck', () => placeAt(world, 'pt-truck', q, x, z, { tag: 'truck' }), (w, solid) => {
+      w.at(x, z).main.stamp(truckProto([0xff7f5a, 0x3f86c8, 0xfff6ea, 0xf2b13a, 0x4fae80][i % 5], CCOL[R.int(0, CCOL.length - 1)], 4.2), x, 0, z, a);
+      if (solid) addRect(x - (c ? 4.1 : 1.3), z - (c ? 1.3 : 4.1), x + (c ? 4.1 : 1.3), z + (c ? 1.3 : 4.1), 'truck');
+    });
   });
+  const whSign = twoLine(world.atlas, 'СКЛАД', 'ПАЛЬМА-КАРГО', BOARD['pt-warehouse'].w / BOARD['pt-warehouse'].h, { bg: '#fff6ea', fg: '#2f6f7c', fg2: '#e8604f', border: '#3f8f86' });
+  withModel(world, 'pt-warehouse', () => placeAt(world, 'pt-warehouse', 0, whX, whF - WHM.wall[3]), (w, solid) => warehouse(w, whX - 20.4, whX + 20.4, whF - 19.4, whF, 'СКЛАД 3', R, solid), (W, S) => boardSign(W, S, whSign, BOARD['pt-warehouse']));
   // прожекторы: у причала и вдоль улицы
   for (const x of [-455, -403, -318]) mast(world, x, zB + 4.2);
-  for (const x of [-436, -370]) mast(world, x, RZ - hw - 2.2);
+  for (const x of [-411, -370]) mast(world, x, RZ - hw - 2.2);
   // ---- дома южнее улицы: склады, контора порта (адрес), кафе ----
   warehouse(world, P.x0 + 2, -412, zw + 0.4, P.z1 - 1.2, 'СКЛАД 1', R);
   warehouse(world, -408, sx - half - 2.5, zw + 0.4, P.z1 - 1.2, 'СКЛАД 2', R);
@@ -315,9 +441,13 @@ function buildPort(world, R) {
   const O = P.office, zN = RZ - hw;
   tiles(world, 'tile', O.x0, O.z1, O.x1, zN, CURB, TS, C.walk); tiles(world, 'pave', O.x0, O.z0, O.x1, O.z1, CURB, PS, C.plaza);
   curbRun(world, [O.x0, zN], [O.x1, zN], [0, 1]); curbRun(world, [O.x0, O.z0], [O.x0, zN], [-1, 0]); curbRun(world, [O.x1, O.z0], [O.x1, zN], [1, 0]); curbRun(world, [O.x0, O.z0], [O.x1, O.z0], [0, -1]);
-  building(world, O.x0 + 3, O.z0 + 0.6, -312, O.z1, { seed: 9517, floors: 3, gh: 4.8, shopS: true, shopE: false, facE: true, roof: 'flat', fin: true, round: 2.5, pent: false, sign: 'ПОРТ «ПАЛЬМА-БЭЙ»', signStyle: 1, awnKind: 0, wall: 0xfff6ea, trim: 0x3f8f86, acc: 0xff7f66 });
+  const officeSign = twoLine(world.atlas, 'ПОРТ', 'ПАЛЬМА-БЭЙ', BOARD['pt-office'].w / BOARD['pt-office'].h, { bg: '#2f6f7c', fg: '#fff6ea', fg2: '#ffd98a', border: '#fff0d6' });
+  withModel(world, 'pt-office', () => placeModel(world, 'pt-office', 0, -322.4, O.z1), // вход — против остановки
+    (w, solid) => building(w, O.x0 + 3, O.z0 + 0.6, -312, O.z1, { seed: 9517, floors: 3, gh: 4.8, shopS: true, shopE: false, facE: true, roof: 'flat', fin: true, round: 2.5, pent: false, sign: 'ПОРТ «ПАЛЬМА-БЭЙ»', signStyle: 1, awnKind: 0, wall: 0xfff6ea, trim: 0x3f8f86, acc: 0xff7f66, collide: solid }),
+    (W, S) => boardSign(W, S, officeSign, BOARD['pt-office']));
   building(world, -309.5, O.z0 + 1.6, O.x1 - 1.5, O.z1, { seed: 9533, floors: 1, gh: 4.4, shopS: true, shopE: true, roof: 'flat', pent: false, sign: 'КАФЕ «ЯКОРЬ»', signStyle: 3 });
   for (const x of [O.x0 + 1.4, O.x1 - 1.0]) lampAt(world, x, zN - 0.55, 0, 1);
+  if (MODELS['pt-office']) palmPit(world, -313.6, O.z1 - 2.4, R, { size: 1.7 }); // между конторой и кафе
   for (let k = 0; k < 4; k++) world.person(-327 + k * 2.4 + R.range(-0.4, 0.4), O.z1 + 1.0 + R() * 1.6, R() * 6, k % 2 ? { top: 0x3f86c8, hat: 'cap', hatCol: 0xf2b13a } : { top: 0xf2b13a });
   for (let k = 0; k < 3; k++) world.person(-305 + k * 2.6, O.z1 + 1.2 + R() * 1.4, R() * 6, { pose: k === 1 ? 'stand' : 'stand', top: R.pick([0xfff6ea, 0xff8fa8, 0x8fd9bb]) });
 }
@@ -387,53 +517,65 @@ function buildAirport(world, R) {
   for (let x = RW.x0 + 2; x <= RW.x1 - 2; x += 20) for (const s of [-1, 1]) { const z = RW.z + s * (RW.hw + 0.8), ch = world.at(x, z); ch.main.box(x, 0, z, 0.3, 0.35, 0.3, 0xf4efe8); glowQuad(ch.halo, x, 0.45, z, 1.9, 0xfff2d0); }
   for (const [x, col] of [[RW.x0 + 1, 0x60ff90], [RW.x1 - 1, 0xff5a4a]]) for (let z = RW.z - RW.hw + 1; z <= RW.z + RW.hw - 1; z += 2.75) { const ch = world.at(x, z); ch.main.box(x, 0.03, z, 0.3, 0.3, 0.3, 0xf4efe8); glowQuad(ch.halo, x, 0.42, z, 1.7, col); }
   for (let x = TW.x0 + 6; x < TW.x1 - 4; x += 24) for (const s of [-1, 1]) { const z = TW.z + s * (TW.hw + 0.6); glowQuad(world.at(x, z).halo, x, 0.4, z, 1.4, 0x6fa8ff); }
-  // ---- терминал: стеклянный, крыша волной (гребни над выходами к самолётам), вывеска на крыше ----
+  // ---- терминал: посередине — зал (модель Tripo, вывеска на его щите), по бокам — стеклянные крылья под крышей волной
+  // (гребни над выходами к самолётам); пока зал в пути — середина из кода с вывеской на крыше ----
+  const T = TERM, TH = 9, TM = MODELS['ap-terminal'], PM = MODELS['ap-plane'], hallX = GATES[1], g0 = hallX - 16, g1 = hallX + 16;
+  const TC = TM ? { body: 0xf6e4d8, top: 0xefd8ca, frame: 0xfbeee4, roof: 0xf2bba7, edge: 0xf7d6c6 } : { body: 0xf6f2ec, top: 0xe9e4de, frame: 0xfdfcfa, roof: 0xd5ece8, edge: 0xfdfcfa }; // крылья — в цветах зала
   {
-    const T = TERM, h = 9, b = world.at((T.x0 + T.x1) / 2, (T.z0 + T.z1) / 2).main, xc = (T.x0 + T.x1) / 2;
-    b.box2(T.x0, CURB - 0.3, T.z0 + 0.8, T.x1, h, T.z1, 0xf6f2ec, { top: 0xe9e4de });
+    const wy = x => TH + 1.2 + 1.0 * Math.cos(2 * Math.PI * (x - GATES[1]) / (GATES[1] - GATES[0]));
+    const za = T.z0 - 0.3, zb = T.z1 + 2.6, rx0 = T.x0 - 2, rx1 = T.x1 + 2, sk = [[T.z0 + 4, T.z0 + 6], [T.z1 - 7, T.z1 - 5]];
+    // кусок терминала от x0 до x1: стены, стёкла к перрону (и с востока у восточного края), крыша с фонарями и рёбрами
+    const part = (w, x0, x1) => {
+      const b = w.at((x0 + x1) / 2, (T.z0 + T.z1) / 2).main, east = x1 === T.x1, r0 = x0 === T.x0 ? rx0 : x0, r1 = east ? rx1 : x1;
+      b.box2(x0, CURB - 0.3, T.z0 + 0.8, x1, TH, T.z1, TC.body, { top: TC.top });
+      for (let x = x0 + 0.6, k = 0; x < x1 - 0.6; x += 4.2, k++) {
+        const xe = Math.min(x1 - 0.6, x + 4.0), bb = w.at((x + xe) / 2, T.z1).main;
+        bb.box2(x, CURB + 0.3, T.z1, xe, TH - 0.6, T.z1 + 0.05, k % 2 ? C.glass : C.glassHi, { f: 16, g: GW[k % 4] });
+        bb.box2(xe, CURB, T.z1, xe + 0.2, TH - 0.3, T.z1 + 0.16, TC.frame, { f: 16 | 1 | 2 });
+      }
+      b.box2(x0, CURB + 4.4, T.z1 + 0.05, x1, CURB + 4.75, T.z1 + 0.18, TC.frame, { f: 16 | 4 });
+      if (east) for (let z = T.z0 + 1.4; z < T.z1 - 0.6; z += 4.2) { const z1 = Math.min(T.z1 - 0.6, z + 4.0); b.box2(x1, CURB + 0.3, z, x1 + 0.05, TH - 0.6, z1, C.glassHi, { f: 1, g: GW[1] }); b.box2(x1, CURB, z1, x1 + 0.16, TH - 0.3, z1 + 0.2, TC.frame, { f: 1 | 16 }); }
+      const n = Math.max(1, Math.ceil((r1 - r0) / 3));
+      for (let i = 0; i < n; i++) {
+        const xa = r0 + (r1 - r0) * i / n, xb = r0 + (r1 - r0) * (i + 1) / n, ya = wy(xa), yb = wy(xb), bb = w.at((xa + xb) / 2, (T.z0 + T.z1) / 2).main;
+        bb.quad([xa, ya, zb], [xb, yb, zb], [xb, yb, za], [xa, ya, za], TC.roof);
+        bb.quad([xa, ya - 0.8, zb], [xb, yb - 0.8, zb], [xb, yb, zb], [xa, ya, zb], TC.edge);
+        bb.quad([xb, yb - 0.8, za], [xa, ya - 0.8, za], [xa, ya, za], [xb, yb, za], TC.edge);
+        if (xa > x0 && xb < x1) for (const [z0, z1] of sk) bb.quad([xa, ya + 0.04, z1], [xb, yb + 0.04, z1], [xb, yb + 0.04, z0], [xa, ya + 0.04, z0], i % 2 ? C.glassHi : C.glass); // световые фонари (ночью не горят: иначе крыша — сплошные полосы света)
+      }
+      const ye = wy(r1); b.quad([r1, ye - 0.8, zb], [r1, ye - 0.8, za], [r1, ye, za], [r1, ye, zb], TC.edge); // торец крыши, видный с востока
+      for (let x = rx0 + 4.2; x < rx1 - 2; x += 8.4) if (x >= r0 && x + 0.35 <= r1) b.box2(x, wy(x) - 0.02, za + 0.4, x + 0.35, wy(x) + 0.12, zb - 0.4, TC.edge, { f: 4 }); // рёбра кровли
+    };
+    // вывеска на крыше лицом к перрону (у середины из кода)
+    const roofSign = (w) => {
+      const xc = hallX, sv = wy(xc) + 0.5, sw = southSign(w, 'АЭРОПОРТ ПАЛЬМА-БЭЙ', 4, xc, T.z1 - 2.5, sv + 0.4, 3.2, 0xfff6ea);
+      for (const s of [-1, 1]) w.at(xc, T.z1).main.box(xc + s * (sw / 2 - 1), sv - 0.6, T.z1 - 2.9, 0.3, 1.5, 0.3, 0x8a939c);
+    };
+    if (TM) {
+      part(world, T.x0, g0); part(world, g1, T.x1);
+      const airSign = twoLine(world.atlas, '', 'АЭРОПОРТ ПАЛЬМА-БЭЙ', BOARD['ap-terminal'].w / BOARD['ap-terminal'].h, { bg: '#fff6ea', fg: '#2f6f7c', border: '#3f8f86' });
+      withModel(world, 'ap-terminal', () => placeAt(world, 'ap-terminal', 0, hallX, T.z1 - 2 - TM.wall[3], { collide: false }), (w) => { part(w, g0, g1); roofSign(w); }, (W, S) => boardSign(W, S, airSign, BOARD['ap-terminal']));
+    } else { part(world, T.x0, T.x1); roofSign(world); }
     addRect(T.x0, T.z0 + 0.8, T.x1, T.z1, 'b');
-    // стеклянная стена к перрону (юг) и с востока: стёкла, стойки, полосы перекрытий
-    for (let x = T.x0 + 0.6, k = 0; x < T.x1 - 0.6; x += 4.2, k++) {
-      const x1 = Math.min(T.x1 - 0.6, x + 4.0), bb = world.at((x + x1) / 2, T.z1).main;
-      bb.box2(x, CURB + 0.3, T.z1, x1, h - 0.6, T.z1 + 0.05, k % 2 ? C.glass : C.glassHi, { f: 16, g: GW[k % 4] });
-      bb.box2(x1, CURB, T.z1, x1 + 0.2, h - 0.3, T.z1 + 0.16, 0xfdfcfa, { f: 16 | 1 | 2 });
-    }
-    for (const v of [CURB + 4.4]) b.box2(T.x0, v, T.z1 + 0.05, T.x1, v + 0.35, T.z1 + 0.18, 0xfdfcfa, { f: 16 | 4 });
-    for (let z = T.z0 + 1.4; z < T.z1 - 0.6; z += 4.2) { const z1 = Math.min(T.z1 - 0.6, z + 4.0); b.box2(T.x1, CURB + 0.3, z, T.x1 + 0.05, h - 0.6, z1, C.glassHi, { f: 1, g: GW[1] }); b.box2(T.x1, CURB, z1, T.x1 + 0.16, h - 0.3, z1 + 0.2, 0xfdfcfa, { f: 1 | 16 }); }
-    // крыша волной: три гребня над тремя выходами
-    const wy = x => h + 1.2 + 1.0 * Math.cos(2 * Math.PI * (x - GATES[1]) / (GATES[1] - GATES[0]));
-    const za = T.z0 - 0.3, zb = T.z1 + 2.6, rx0 = T.x0 - 2, rx1 = T.x1 + 2, n = Math.ceil((rx1 - rx0) / 3), sk = [[T.z0 + 4, T.z0 + 6], [T.z1 - 7, T.z1 - 5]];
-    for (let i = 0; i < n; i++) {
-      const xa = rx0 + (rx1 - rx0) * i / n, xb = rx0 + (rx1 - rx0) * (i + 1) / n, ya = wy(xa), yb = wy(xb), bb = world.at((xa + xb) / 2, (T.z0 + T.z1) / 2).main;
-      bb.quad([xa, ya, zb], [xb, yb, zb], [xb, yb, za], [xa, ya, za], 0xd5ece8);
-      bb.quad([xa, ya - 0.8, zb], [xb, yb - 0.8, zb], [xb, yb, zb], [xa, ya, zb], 0xfdfcfa);
-      bb.quad([xb, yb - 0.8, za], [xa, ya - 0.8, za], [xa, ya, za], [xb, yb, za], 0xfdfcfa);
-      if (xa > T.x0 && xb < T.x1) for (const [z0, z1] of sk) bb.quad([xa, ya + 0.04, z1], [xb, yb + 0.04, z1], [xb, yb + 0.04, z0], [xa, ya + 0.04, z0], i % 2 ? C.glassHi : C.glass); // световые фонари (ночью не горят: иначе крыша — сплошные полосы света)
-    }
-    const ye = wy(rx1); b.quad([rx1, ye - 0.8, zb], [rx1, ye - 0.8, za], [rx1, ye, za], [rx1, ye, zb], 0xfdfcfa);
-    for (let x = rx0 + 4.2; x < rx1 - 2; x += 8.4) b.box2(x, wy(x) - 0.02, za + 0.4, x + 0.35, wy(x) + 0.12, zb - 0.4, 0xfdfcfa, { f: 4 }); // рёбра кровли
-    // вывеска на крыше лицом к перрону
-    const sv = wy(xc) + 0.5, sw = southSign(world, 'АЭРОПОРТ ПАЛЬМА-БЭЙ', 4, xc, T.z1 - 2.5, sv + 0.4, 3.2, 0xfff6ea);
-    for (const s of [-1, 1]) b.box(xc + s * (sw / 2 - 1), sv - 0.6, T.z1 - 2.9, 0.3, 1.5, 0.3, 0x8a939c);
-    // навес у входа со стороны города
+    // навес у входа со стороны города — до стены зала (у крыльев уходит в стену)
     const nb = world.at(-385, T.z0 - 3).main, cz0 = T.z0 - 6.5; // навес над входом — у самого терминала, остановку у бордюра не закрывает
-    nb.box2(-414, 4.4, cz0, -356, 4.8, T.z0 + 1.0, 0xfdfcfa, { top: 0xe3eef2 }); nb.box2(-414, 4.15, cz0, -356, 4.4, cz0 + 0.15, 0x3f8f86, {});
+    nb.box2(-414, 4.4, cz0, -356, 4.8, T.z0 + 2.6, 0xfdfcfa, { top: 0xe3eef2 }); nb.box2(-414, 4.15, cz0, -356, 4.4, cz0 + 0.15, 0x3f8f86, {});
     for (const x of [-411, -385, -359]) { nb.cyl(x, CURB, cz0 + 0.8, 0.2, 0.2, 4.3, 8, 0xd8dde2, { cap: false }); addCircle(x, cz0 + 0.8, 0.3, 'pole'); }
     for (let k = 0; k < 9; k++) world.person(-404 + k * 5.2 + R.range(-1, 1), cz0 + 1.5 + R() * 4, R() * 6, k % 3 === 0 ? { bag: 'suitcase', top: R.pick([0xff8fa8, 0x3f86c8, 0xfff6ea]) } : k % 3 === 1 ? { bag: 'suitcase', hat: 'straw', top: 0xfff6ea } : { bag: 'backpack', top: R.pick([0x8fd9bb, 0xf2b13a]) });
-    // телетрапы к самолётам: от стены терминала к передней двери (слева по борту)
+    // телетрапы к самолётам: от стены терминала (у зала — от его стены) к передней двери, слева по борту
     for (const gx of GATES) {
-      const ax0 = gx - 13, az0 = T.z1 + 0.2, ax1 = gx - 2.4, az1 = APRON.z0 + 10.6, len = Math.hypot(ax1 - ax0, az1 - az0), ang = Math.atan2(ax1 - ax0, az1 - az0), bb = world.at(gx, az0 + 4).main;
+      const ax0 = gx - 13, az0 = (TM && gx === hallX ? T.z1 - 2 : T.z1) + 0.2, ax1 = gx - (PM ? 4.6 : 2.4), az1 = APRON.z0 + (PM ? 9.6 : 10.6), len = Math.hypot(ax1 - ax0, az1 - az0), ang = Math.atan2(ax1 - ax0, az1 - az0), bb = world.at(gx, az0 + 4).main;
       bb.at((ax0 + ax1) / 2, 0, (az0 + az1) / 2, ang); bb.box(0, 3.2, 0, 2.6, 2.4, len, 0xe3e8ec, { top: 0x9aa8b2 }); bb.box(0, 3.2 + 1.0, 0, 2.66, 0.6, len - 1, 0x2f6f7c, { f: SIDES, g: GW[1] }); bb.pop();
       bb.cyl(ax0 + (ax1 - ax0) * 0.7, 0.02, az0 + (az1 - az0) * 0.7, 0.3, 0.3, 3.2, 8, 0x8a939c, { cap: false }); bb.box(ax0 + (ax1 - ax0) * 0.7, 0.02, az0 + (az1 - az0) * 0.7, 2.4, 0.6, 1.0, 0x3a3f48);
     }
   }
-  // ---- самолёты у выходов (нос к терминалу), машины обслуживания ----
-  const liv = [[0x3fbfb0, 0xff7fa0], [0xff7f5a, 0xffd04a], [0x6a5acd, 0x3fbfb0]];
+  // ---- самолёты у выходов (модель Tripo, нос к терминалу; пока она в пути — самолёты из кода), машины обслуживания ----
+  const liv = [[0x3fbfb0, 0xff7fa0], [0xff7f5a, 0xffd04a], [0x6a5acd, 0x3fbfb0]], noseZ = APRON.z0 + 3.7;
   GATES.forEach((gx, i) => {
     const pz = APRON.z0 + 20.5, b = world.at(gx, pz).main;
-    b.stamp(planeProto(...liv[i]), gx, 0.02, pz, Math.PI);
-    for (let k = 0; k < 3; k++) b.box(gx + 6.5, 0.02, pz - 3 + k * 2.6, 1.5, 1.0, 2.1, 0x8a939c, { top: R.pick([0x3f86c8, 0xf2b13a, 0xe8604f]) }); // тележки с багажом
-    b.box(gx + 6.5, 0.02, pz - 6.2, 1.6, 1.3, 2.6, 0xf2c94a, { top: 0xffd860 }); // тягач
+    withModel(world, 'ap-plane', () => placeAt(world, 'ap-plane', 2, gx, noseZ + PM.box[3], { collide: false }), (w) => w.at(gx, pz).main.stamp(planeProto(...liv[i]), gx, 0.02, pz, Math.PI));
+    for (let k = 0; k < 3; k++) b.box(gx + 10.5, 0.02, pz - 3 + k * 2.6, 1.5, 1.0, 2.1, 0x8a939c, { top: R.pick([0x3f86c8, 0xf2b13a, 0xe8604f]) }); // тележки с багажом (под крылом, в стороне от двигателя)
+    b.box(gx + 10.5, 0.02, pz - 6.2, 1.6, 1.3, 2.6, 0xf2c94a, { top: 0xffd860 }); // тягач
     if (i === 1) { b.box(gx + 5.8, 0.02, pz + 8, 2.4, 2.6, 6.5, 0xfff6ea, { top: 0xe8604f }); } // заправщик
   });
   // ---- ангар (дуга, ворота на юг к рулёжке) и диспетчерская вышка ----
@@ -449,14 +591,18 @@ function buildAirport(world, R) {
     b.box2(hx - 11, 0.02, hz1 + 0.05, hx + 11, 8.5, hz1 + 0.3, 0x7f939f, { f: 16 | 4 });
     for (let x = hx - 11; x < hx + 11; x += 2.2) b.box2(x, 0.3, hz1 + 0.3, x + 0.08, 8.3, hz1 + 0.34, 0x6a7e8a, { f: 16 });
     tiles(world, 'pave', hx - Rr, hz0, hx + Rr, TW.z - TW.hw, 0.02, PS, APRON_C);
-    const tx = -526, tz = zw + 8.5, tb = world.at(tx, tz), t = tb.main;
-    t.cyl(tx, 0, tz, 3.0, 2.2, 26, 14, 0xf6f2ec, { cap: false });
-    t.cyl(tx, 26, tz, 3.6, 4.6, 1.2, 16, 0xe6e2dc, {});
-    t.cyl(tx, 27.2, tz, 4.6, 5.1, 3.6, 16, 0x5f9fb8, { cap: false, g: GW[3] });
-    t.cyl(tx, 30.8, tz, 5.4, 3.8, 1.1, 16, 0xf6f2ec, {});
-    t.cyl(tx, 31.9, tz, 0.12, 0.08, 6.5, 4, 0x8a939c, { cap: false });
-    t.box(tx, 38.2, tz, 0.5, 0.5, 0.5, 0xff4a3a, { g: GN(0.6) }); halo(tb.halo, tx, 38.6, tz, 2.8, 0xff4030);
-    addCircle(tx, tz, 3.2, 'b');
+    // диспетчерская вышка (модель Tripo, дверью к перрону; красный огонь на макушке ставится вместе с ней)
+    const tx = -526, tz = zw + 10;
+    withModel(world, 'ap-tower', () => placeAt(world, 'ap-tower', 0, tx, tz), (w, solid) => {
+      const tb = w.at(tx, tz), t = tb.main;
+      t.cyl(tx, 0, tz, 3.0, 2.2, 26, 14, 0xf6f2ec, { cap: false });
+      t.cyl(tx, 26, tz, 3.6, 4.6, 1.2, 16, 0xe6e2dc, {});
+      t.cyl(tx, 27.2, tz, 4.6, 5.1, 3.6, 16, 0x5f9fb8, { cap: false, g: GW[3] });
+      t.cyl(tx, 30.8, tz, 5.4, 3.8, 1.1, 16, 0xf6f2ec, {});
+      t.cyl(tx, 31.9, tz, 0.12, 0.08, 6.5, 4, 0x8a939c, { cap: false });
+      t.box(tx, 38.2, tz, 0.5, 0.5, 0.5, 0xff4a3a, { g: GN(0.6) }); halo(tb.halo, tx, 38.6, tz, 2.8, 0xff4030);
+      if (solid) addCircle(tx, tz, 3.2, 'b');
+    }, (W, S) => beacon(W, S.x, S.y + S.meta.H + 0.25, S.z));
     const wx = RW.x1 - 14, wz = TW.z + TW.hw + 3.6, wb = world.at(wx, wz).main; // ветроуказатель
     wb.cyl(wx, 0, wz, 0.1, 0.08, 6, 6, 0xf4efe8, { cap: false });
     wb.push(new THREE.Matrix4().makeRotationZ(-Math.PI / 2)); wb.cyl(-5.6, wx + 0.2, wz, 0.55, 0.25, 3.2, 8, 0xff7f3a, { cap: false }); wb.pop();
@@ -477,8 +623,26 @@ export class Planes {
     const M = carMaterials();
     this.m = new THREE.Mesh(planeProto(0xff7f5a, 0xffd04a, true).build(), M.sharedMat);
     this.m.castShadow = true; scene.add(this.m);
-    this.T = 90; this.t = 4; this.x = 0; this.y = 0; this.z = RW.z; this.vis = true;
+    this.T = 90; this.t = 4; this.x = 0; this.y = 0; this.z = RW.z; this.vis = true; this.model = null;
     this.update(0);
+  }
+  // модель самолёта пришла: та же сетка, что у самолётов у выходов, плюс огни на концах крыльев и на киле
+  useModel(m) {
+    if (!m || this.model) return false;
+    const P = m.geo.attributes.position, n = P.count;
+    let L = null, Rt = null, top = null; // крайние точки: левое крыло (+x), правое (−x), макушка киля
+    for (let i = 0; i < n; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      if (!L || x > L[0]) L = [x, y, z]; if (!Rt || x < Rt[0]) Rt = [x, y, z]; if (!top || y > top[1]) top = [x, y, z];
+    }
+    const old = this.m.geometry; this.m.geometry = m.geo; this.m.material = m.mat; old.dispose();
+    const b = new Batch();
+    b.box(L[0] + 0.1, L[1] - 0.2, L[2], 0.3, 0.4, 0.5, 0xff3a30, { g: GN(0.7) });
+    b.box(Rt[0] - 0.1, Rt[1] - 0.2, Rt[2], 0.3, 0.4, 0.5, 0x3aff7a, { g: GN(0.7) });
+    b.box(top[0], top[1], top[2], 0.32, 0.32, 0.4, 0xffffff, { g: GN(0.7) });
+    const lights = new THREE.Mesh(b.build(), carMaterials().sharedMat); lights.name = 'plane-lights'; this.m.add(lights);
+    this.model = m.id; this.m.receiveShadow = true;
+    return true;
   }
   update(dt) {
     this.t = (this.t + dt) % this.T;
@@ -497,7 +661,9 @@ export class Planes {
 
 export function buildFar(world) {
   const R = rng(9104);
+  CONT.list = [];
   for (const S of SPURS) spurBridge(world, S);
   buildPort(world, R);
   buildAirport(world, R);
+  world.contCells = containerMeshes(world); world.contN = CONT.list.length;
 }

@@ -559,6 +559,95 @@
       ],
       "concept": "75d1b1ae-8844-4124-8f4d-ad525a82f540",
       "model": "6caa3bef-e467-4684-8632-9ff267d9c995"
+    },
+    "ap-tower": {
+      "concepts": [
+        {
+          "task": "a7b9e6a1-61e1-41ac-a8b9-03d5ef909aac",
+          "file": "art/tripo/raw/ap-tower-concept1.png"
+        },
+        {
+          "task": "df4919d6-5b1e-4cc0-ba1a-74be2555e7aa",
+          "file": "art/tripo/raw/ap-tower-concept2.png"
+        }
+      ],
+      "concept": "df4919d6-5b1e-4cc0-ba1a-74be2555e7aa",
+      "pick": 1,
+      "model": "a78dc61a-d180-4a8c-8653-f766d71bf20c"
+    },
+    "ap-terminal": {
+      "concepts": [
+        {
+          "task": "163fe858-9f20-4605-9c50-3f296c3d6662",
+          "file": "art/tripo/raw/ap-terminal-concept1.png"
+        },
+        {
+          "task": "da7943a9-8f18-4cb7-948b-f357539cdd17",
+          "file": "art/tripo/raw/ap-terminal-concept2.png"
+        }
+      ],
+      "concept": "da7943a9-8f18-4cb7-948b-f357539cdd17",
+      "model": "ad016e0a-2a2e-4961-a790-a02e01d9e37d"
+    },
+    "ap-plane": {
+      "concepts": [
+        {
+          "task": "4f3def7e-7246-4e05-a782-0ccf7a662810",
+          "file": "art/tripo/raw/ap-plane-concept1.png"
+        }
+      ],
+      "concept": "4f3def7e-7246-4e05-a782-0ccf7a662810",
+      "model": "efa6605a-0727-44f6-93cb-33d68a8589a9"
+    },
+    "pt-office": {
+      "concepts": [
+        {
+          "task": "9ad7bb66-cda5-4d25-86ff-88a3faa3a255",
+          "file": "art/tripo/raw/pt-office-concept1.png"
+        }
+      ],
+      "concept": "9ad7bb66-cda5-4d25-86ff-88a3faa3a255",
+      "model": "244890ea-22cf-4051-83e0-1d1827ba3e1b"
+    },
+    "pt-warehouse": {
+      "concepts": [
+        {
+          "task": "056b5ce4-2ac4-4d01-ba0f-478cf7c455bd",
+          "file": "art/tripo/raw/pt-warehouse-concept1.png"
+        }
+      ],
+      "concept": "056b5ce4-2ac4-4d01-ba0f-478cf7c455bd",
+      "model": "1722cf75-4184-460a-b154-d6f98b80f237"
+    },
+    "pt-truck": {
+      "concepts": [
+        {
+          "task": "b17390df-a946-4bdb-8188-d838c87e18ae",
+          "file": "art/tripo/raw/pt-truck-concept1.png"
+        }
+      ],
+      "concept": "b17390df-a946-4bdb-8188-d838c87e18ae",
+      "model": "67d08d2d-8e0c-48d2-b350-44f486871c39"
+    },
+    "pt-ship": {
+      "concepts": [
+        {
+          "task": "5406cd54-3d53-4c6c-9eb1-90f0b035a5f4",
+          "file": "art/tripo/raw/pt-ship-concept1.png"
+        }
+      ],
+      "concept": "5406cd54-3d53-4c6c-9eb1-90f0b035a5f4",
+      "model": "9da9958d-eb65-4ca8-836e-18d07dbaec94"
+    },
+    "pt-container": {
+      "concepts": [
+        {
+          "task": "ade14c1f-f6fb-4e0c-bf22-2cdbe1560fde",
+          "file": "art/tripo/raw/pt-container-concept1.png"
+        }
+      ],
+      "concept": "ade14c1f-f6fb-4e0c-bf22-2cdbe1560fde",
+      "model": "b8e68ecd-e449-46b1-a60c-3e4294820264"
     }
   },
   "ledger": [
@@ -1449,6 +1538,132 @@
       "label": "lm-bazaar модель",
       "type": "image_to_model",
       "task": "6caa3bef-e467-4684-8632-9ff267d9c995",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T18:42:22.618Z",
+      "label": "ap-tower образец",
+      "type": "generate_image",
+      "task": "a7b9e6a1-61e1-41ac-a8b9-03d5ef909aac",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T18:42:22.797Z",
+      "label": "ap-terminal образец",
+      "type": "generate_image",
+      "task": "163fe858-9f20-4605-9c50-3f296c3d6662",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T18:42:25.739Z",
+      "label": "ap-plane образец",
+      "type": "generate_image",
+      "task": "4f3def7e-7246-4e05-a782-0ccf7a662810",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T18:42:25.986Z",
+      "label": "pt-office образец",
+      "type": "generate_image",
+      "task": "9ad7bb66-cda5-4d25-86ff-88a3faa3a255",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T18:42:39.465Z",
+      "label": "pt-warehouse образец",
+      "type": "generate_image",
+      "task": "056b5ce4-2ac4-4d01-ba0f-478cf7c455bd",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T18:44:09.292Z",
+      "label": "pt-truck образец",
+      "type": "generate_image",
+      "task": "b17390df-a946-4bdb-8188-d838c87e18ae",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T18:47:43.126Z",
+      "label": "pt-ship образец",
+      "type": "generate_image",
+      "task": "5406cd54-3d53-4c6c-9eb1-90f0b035a5f4",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T18:49:55.968Z",
+      "label": "ap-tower образец",
+      "type": "generate_image",
+      "task": "df4919d6-5b1e-4cc0-ba1a-74be2555e7aa",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T18:59:17.415Z",
+      "label": "pt-container образец",
+      "type": "generate_image",
+      "task": "ade14c1f-f6fb-4e0c-bf22-2cdbe1560fde",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T18:59:57.304Z",
+      "label": "pt-ship модель",
+      "type": "image_to_model",
+      "task": "9da9958d-eb65-4ca8-836e-18d07dbaec94",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T19:00:10.050Z",
+      "label": "ap-plane модель",
+      "type": "image_to_model",
+      "task": "efa6605a-0727-44f6-93cb-33d68a8589a9",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T19:00:17.204Z",
+      "label": "pt-truck модель",
+      "type": "image_to_model",
+      "task": "67d08d2d-8e0c-48d2-b350-44f486871c39",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T19:00:34.775Z",
+      "label": "pt-warehouse модель",
+      "type": "image_to_model",
+      "task": "1722cf75-4184-460a-b154-d6f98b80f237",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T19:00:35.028Z",
+      "label": "ap-tower модель",
+      "type": "image_to_model",
+      "task": "a78dc61a-d180-4a8c-8653-f766d71bf20c",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T19:00:55.991Z",
+      "label": "pt-office модель",
+      "type": "image_to_model",
+      "task": "244890ea-22cf-4051-83e0-1d1827ba3e1b",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T19:01:43.467Z",
+      "label": "ap-terminal образец",
+      "type": "generate_image",
+      "task": "da7943a9-8f18-4cb7-948b-f357539cdd17",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T19:04:08.579Z",
+      "label": "ap-terminal модель",
+      "type": "image_to_model",
+      "task": "ad016e0a-2a2e-4961-a790-a02e01d9e37d",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T19:05:08.509Z",
+      "label": "pt-container модель",
+      "type": "image_to_model",
+      "task": "b8e68ecd-e449-46b1-a60c-3e4294820264",
       "credits": 40
     }
   ]

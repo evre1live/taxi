@@ -289,7 +289,7 @@ const VIS = { 'lm-detail': { H: 11.53, x0: -7.1, x1: 7.1, z1: 5.31 }, 'lm-servic
 const vis = (id) => { const M = MODELS[id], V = VIS[id], k = M.H / V.H; return { x0: V.x0 * k, x1: V.x1 * k, open: V.z1 * k - M.wall[3] }; }; // open — насколько стойки, машины и пальмы выходят за фасад
 // щит в две строки: сверху мелко — что за место, снизу крупно — имя
 function board2(atlas, top, name, asp, o) {
-  const H = 240, W = Math.round(H * asp);
+  const H = 150, W = Math.round(H * asp); // щит на крыше — пара метров: больше точек в атласе не нужно
   return atlas.add(W, H, (g, w, h) => {
     g.fillStyle = o.bg; rr(g, 0, 0, w, h, 22); g.fill();
     g.strokeStyle = o.border; g.lineWidth = 12; rr(g, 9, 9, w - 18, h - 18, 16); g.stroke();

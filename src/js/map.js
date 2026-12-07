@@ -133,7 +133,7 @@ const genNode = (x, z, name, o = {}) => { const n = { id: nodes.length, i: -2, j
 PORT.PN = genNode(-340, -282, 'PN'); AIR.AN = genNode(-380, AIR.curbZ, 'AN');
 // контора порта и кафе — севернее Причальной улицы, лицом к ней (остановки в городе — у северной стороны улиц: дом за ними не заслоняет);
 // терминал аэропорта отодвинут от бордюра площадью: его крыша не закрывает остановку
-PORT.office = { x0: -333, x1: -293, z1: PORT.PN.z - RT.st.hw - SW, z0: PORT.PN.z - RT.st.hw - SW - 12.5 }; AIR.termZ = AIR.curbZ + 20;
+PORT.office = { x0: -333, x1: -293, z1: PORT.PN.z - RT.st.hw - SW, z0: PORT.PN.z - RT.st.hw - SW - 15.5 }; AIR.termZ = AIR.curbZ + 20; // глубина участка конторы — под её модель (этап 10.6)
 export const WB = westPlan(RT, [nodeAt(0, 1).id, nodeAt(0, 2).id, nodeAt(0, 5).id], { SW, spurs: [{ x: PORT.PN.x, z: PORT.PN.z, anchor: PORT.PN.id, name: 'Портовая ул.' }, { x: AIR.AN.x, z: AIR.AN.z, anchor: AIR.AN.id, name: 'ул. Аэропорт' }] });
 export const WBRIDGES = [];
 export const WBX = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }; // рамка суши Западного берега

@@ -27,11 +27,15 @@ const PAL = { // [день, вечер, ночь]: вечером улицы т�
   wall: [0xc6ccd8, 0x4a4366, 0x1d2540], top: [0xf0f2f6, 0x655c86, 0x2d3757], water: [0x98cdea, 0x5a4aa0, 0x241a52],
 };
 const MAP_VS = `varying vec3 vN; varying vec3 vC; varying vec3 vW;
-void main() { vN = normalize(mat3(modelMatrix) * normal); vC = vec3(1.0);
+void main() { vec4 lp = vec4(position, 1.0); vec3 ln = normal; vC = vec3(1.0);
+#ifdef USE_INSTANCING
+  lp = instanceMatrix * lp; ln = mat3(instanceMatrix) * ln;
+#endif
+  vN = normalize(mat3(modelMatrix) * ln);
 #ifdef USE_COLOR
   vC = color;
 #endif
-  vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+  vec4 w = modelMatrix * lp; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const MAP_FS = `uniform vec3 uA0; uniform vec3 uA1; uniform vec3 uA2; uniform vec3 uB0; uniform vec3 uB1; uniform vec3 uB2; uniform vec3 uS0; uniform vec3 uS1; uniform vec3 uS2; uniform float uN; uniform float uFol; uniform float uKind; uniform float uBeach;
 varying vec3 vN; varying vec3 vC; varying vec3 vW;
 void main() {

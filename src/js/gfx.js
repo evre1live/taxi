@@ -253,24 +253,29 @@ export function makeTextures() {
 
 // ---------- атлас вывесок, декалей и неона ----------
 export class Atlas {
-  constructor(size = 2048) {
-    this.size = size;
-    this.canvas = document.createElement('canvas'); this.canvas.width = this.canvas.height = size;
+  // width × height: в WebGL2 у текстуры любой высоты есть мипмапы, поэтому атлас растёт вниз, не вчетверо
+  constructor(size = 2048, height = size) {
+    this.size = size; this.height = height;
+    this.canvas = document.createElement('canvas'); this.canvas.width = size; this.canvas.height = height;
     this.g = this.canvas.getContext('2d');
-    this.x = 4; this.y = 4; this.rowH = 0;
+    this.y = 4; this.shelves = []; this.lost = 0; // полки: { x, y, h } — вывески раскладываются по полкам своей высоты; lost — сколько не поместилось
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
     this.tex.generateMipmaps = true; this.tex.minFilter = THREE.LinearMipmapLinearFilter;
   }
+  // место под картинку w × h: на полку чуть выше неё (не больше чем на четверть), иначе — новая полка ниже; места нет — на любую полку повыше.
+  // Раньше полка была одна на ряд и брала высоту самой высокой вывески: под низкими оставались пустоты, и атлас переполнялся
   add(w, h, draw) {
     w = Math.ceil(w); h = Math.ceil(h);
-    const pad = 6, S = this.size;
-    if (this.x + w + pad > S) { this.x = 4; this.y += this.rowH + pad; this.rowH = 0; }
-    if (this.y + h + pad > S) { console.warn('Атлас переполнен'); return { u0: 0, v0: 0, u1: 0.01, v1: 0.01, w, h, asp: w / h }; }
-    const g = this.g;
-    g.save(); g.translate(this.x, this.y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); draw(g, w, h); g.restore();
-    const r = { u0: this.x / S, u1: (this.x + w) / S, v1: 1 - this.y / S, v0: 1 - (this.y + h) / S, w, h, asp: w / h };
-    this.x += w + pad; this.rowH = Math.max(this.rowH, h);
+    const pad = 6, S = this.size, SH = this.height, fits = (s, k) => s.h >= h && s.h <= h * k + 4 && s.x + w + pad <= S;
+    let sh = null;
+    for (const s of this.shelves) if (fits(s, 1.25) && (!sh || s.h < sh.h)) sh = s;
+    if (!sh && this.y + h + pad <= SH && w + 4 + pad <= S) { sh = { x: 4, y: this.y, h }; this.shelves.push(sh); this.y += h + pad; }
+    if (!sh) for (const s of this.shelves) if (fits(s, 1e9) && (!sh || s.h < sh.h)) sh = s;
+    if (!sh) { this.lost++; console.warn('Атлас переполнен'); return { u0: 0, v0: 0, u1: 0.01, v1: 0.01, w, h, asp: w / h }; }
+    const x = sh.x, y = sh.y, g = this.g; sh.x += w + pad;
+    g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); draw(g, w, h); g.restore();
+    const r = { u0: x / S, u1: (x + w) / S, v1: 1 - y / SH, v0: 1 - (y + h) / SH, w, h, asp: w / h };
     this.tex.needsUpdate = true;
     return r;
   }

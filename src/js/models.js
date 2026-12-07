@@ -147,15 +147,16 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
   m.customProgramCacheKey = () => 'carTex' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '') + (paint ? 'paint' : '') + (spin ? 'spin' : '');
   return m;
 }
-// материал здания или предмета из Tripo: цвет из текстуры; в альфа-канале — маска огней (неон, лампочки, окна): вечером светятся
-export function propMat(map, opts = {}) {
+// материал здания или предмета из Tripo: цвет из текстуры; в альфа-канале — маска огней (неон, лампочки, окна): вечером светятся.
+// warm — у модели по маске стекло (бирюзовое, серое): днём оно своего цвета и не светится, вечером горит тёплым светом, как окна домов из кода
+export function propMat(map, opts = {}, warm = 0) {
   const m = new THREE.MeshLambertMaterial({ map, ...opts });
   m.shadowSide = THREE.DoubleSide;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr;
+    sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr; sh.uniforms.uWarm = { value: warm };
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uHdr;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0); totalEmissiveRadiance += diffuseColor.rgb * gk * (0.25 + 1.15 * uNight) * (1.0 + (uHdr - 1.0) * uNight); }');
+      .replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uHdr; uniform float uWarm;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0); totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.8, 0.52), uWarm) * gk * (0.25 * (1.0 - uWarm) + 1.15 * uNight) * (1.0 + (uHdr - 1.0) * uNight); }');
     lightPatch(sh);
   };
   m.customProgramCacheKey = () => 'propTex';
@@ -283,7 +284,7 @@ export function loadModel(id) {
       const m = { id, meta: MODELS[id], geo: parseMesh(buf), tex };
       if (m.meta.wheelTris) wheelAttr(m);
       if (glass) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(glass.p, 3)); g.setIndex(glass.i); g.computeVertexNormals(); m.glassGeo = g; }
-      m.mat = prop ? propMat(tex) : carMat(tex);
+      m.mat = prop ? propMat(tex, {}, MODELS[id].warm || 0) : carMat(tex);
       done.set(id, m);
       return m;
     } catch (e) { console.warn('Модель ' + id + ' не загрузилась — ' + (MODELS[id].kind === 'prop' ? 'на её месте остаётся простое здание.' : 'рисуем машину из кода.'), e && e.message); return null; }
