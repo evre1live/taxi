@@ -122,6 +122,9 @@ export const HWY = { nodes: [], edges: [], ramps: [] };
 // Материк за рекой: план строит west.js (бульвар вдоль реки и окружная кольцом, сетки под разными углами, кривые улочки,
 // кварталы любой формы). Его узлы — перекрёстки под любыми углами (gen): у каждого плеча свой размер перекрёстка (back)
 // и своё место «зебры» (cross). Три моста продолжают ул. Лимонную, бульвар Заката и проспект Навои.
+export const DECKS = []; // рёбра на высоте: эстакада и петли
+// эстакада (этап 10.4): проходит над рекой по x = vx на высоте H; развязка с мостом бульвара Заката — узел BX на мосту в x = bx
+export const VIA = { vx: -182, H: 8, bx: -206, bz: 38, R: 20, BX: null, nodes: [], edges: [], loops: [] };
 export const WB = westPlan(RT, [nodeAt(0, 1).id, nodeAt(0, 2).id, nodeAt(0, 5).id], { SW });
 export const WBRIDGES = [];
 export const WBX = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }; // рамка суши Западного берега
@@ -134,6 +137,14 @@ export const WBX = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
   for (const w of WB.edges) {
     const a = map[w.a], b = map[w.b], o = { pts: w.pts.map(p => p.slice()), wb: true, name: w.name, ring: w.ring };
     if (w.bridge) { o.bridge = true; o.hj = (a.gen ? b : a).j; } else o.gen = true;
+    if (w.bridge && Math.abs(w.pts[0][1] - VIA.bz) < 1) { // мост бульвара Заката: посреди реки — узел развязки с эстакадой (этап 10.4)
+      const isl = a.gen ? b : a, ring = a.gen ? a : b, z = VIA.bz;
+      const BX = VIA.BX = { id: nodes.length, i: -1, j: -1, x: VIA.bx, z, bx: RT.st.hw, bz: RT[w.type].hw, out: [], sea: true, name: 'BX', y: 0 };
+      nodes.push(BX);
+      w.gid0 = addEdge(isl, BX, w.type, 'h', { ...o, pts: [[isl.x, z], [BX.x, z]] }).id;
+      w.gid = addEdge(BX, ring, w.type, 'h', { ...o, pts: [[BX.x, z], [ring.x, ring.z]] }).id;
+      continue;
+    }
     w.gid = addEdge(a, b, w.type, w.bridge ? 'h' : 'g', o).id;
   }
   WB.nodes.forEach((n, k) => { const g = map[k]; if (!g.gen) return; for (const A of n.arms) { const gid = WB.edges[A.e].gid; g.back[gid] = A.box; g.cross[gid] = A.cross; } });
@@ -141,13 +152,70 @@ export const WBX = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
   // внешний бордюр кольца: за ним до воды — набережная
   WB.ringCurb = offsetLine(WB.ring, WB.ccw ? -RT.ave.hw : RT.ave.hw, true);
   for (const w of WB.edges) if (w.bridge) {
-    const e = edges[w.gid], z = w.pts[0][1];
+    const e = edges[w.gid0 ?? w.gid], z = w.pts[0][1];
     // где мост выходит на сушу Западного берега: самая восточная точка края суши на этой линии
     const L = WB.land, xe = (zz) => { let x = -Infinity; for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; if ((a[1] - zz) * (b[1] - zz) <= 0 && a[1] !== b[1]) x = Math.max(x, a[0] + (b[0] - a[0]) * (zz - a[1]) / (b[1] - a[1])); } return x; };
     const x0 = Math.min(xe(z - e.hw - BW), xe(z), xe(z + e.hw + BW)); // край суши идёт наискось: мост начинается от самой западной его точки
     WBRIDGES.push({ z, hw: e.hw, half: e.hw + BW, x0, x1: VX[0] - RT.st.hw, xs: VX[0] - RT.st.hw - PW, edge: e.id, j: e.hj, kind: 'stone' });
   }
   for (const b of WB.blocks) { const P = b.curb || b.poly; b.bb = [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]; }
+}
+// ---------- Эстакада над рекой (этап 10.4) ----------
+// Продолжает Приморское шоссе от его западных концов (W1 у Центра, W2 у Нового города) над рекой между островом
+// и Западным берегом. На высоте H проходит над всеми тремя мостами; посередине — развязка с мостом бульвара Заката:
+// две петли (по 270°) спускаются с узлов эстакады JN и JS к узлу BX на мосту. Петля проходит над своим же началом.
+// У рёбер эстакады высота по точкам ломаной (e.y): плавный подъём от моря к H и спуск обратно.
+{
+  const H = VIA.H, vx = VIA.vx, BX = VIA.BX, R = VIA.R;
+  const W1 = HWY.nodes.find(n => n.name === 'W1'), W2 = HWY.nodes.find(n => n.name === 'W2');
+  const node = (x, z, name) => { const n = { id: nodes.length, i: -1, j: -1, x, z, bx: RT.fwy.hw, bz: RT.st.hw, out: [], sea: true, via: true, y: H, name }; nodes.push(n); VIA.nodes.push(n); return n; };
+  const JN = node(vx, BX.z - 16, 'JN'), JS = node(vx, BX.z + 16, 'JS');
+  const sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  // ребро на высоте: prof(s, L) — высота в s метрах от начала ломаной
+  const elev = (a, b, type, pts0, prof, o = {}) => {
+    const pts = [pts0[0]]; // частые точки (не реже 5 м): высота задаётся в каждой
+    for (let i = 1; i < pts0.length; i++) { const p = pts0[i - 1], q = pts0[i], k = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 5)); for (let j = 1; j <= k; j++) pts.push([p[0] + (q[0] - p[0]) * j / k, p[1] + (q[1] - p[1]) * j / k]); }
+    const e = addEdge(a, b, type, 'c', { pts, hwy: true, sea: true, via: true, ...o });
+    e.y = e.cum.map(c => prof(c, e.len)); e.bb = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const p of e.pts) { e.bb[0] = Math.min(e.bb[0], p[0] - e.hw - 3); e.bb[1] = Math.min(e.bb[1], p[1] - e.hw - 3); e.bb[2] = Math.max(e.bb[2], p[0] + e.hw + 3); e.bb[3] = Math.max(e.bb[3], p[1] + e.hw + 3); }
+    DECKS.push(e); return e;
+  };
+  // от W1: дуга R32 на юг, прямо вдоль реки; подъём на H за 150 м — над мостом ул. Лимонной уже на полной высоте
+  VIA.edges.push(elev(W1, JN, 'fwy', chain(arcP(W1.x, W1.z + 32, 32, -90 * D2R, -180 * D2R), lineP([vx, W1.z + 32], [vx, JN.z])), (s) => H * sm(s / 150), { name: 'эстакада-север' }));
+  VIA.edges.push(elev(JN, JS, 'fwy', [[vx, JN.z], [vx, JS.z]], () => H, { name: 'эстакада' }));
+  // к W2: над мостом проспекта Навои ещё на полной высоте, спуск — после него
+  { const sD = (245.4 + 16) - JS.z; VIA.edges.push(elev(JS, W2, 'fwy', chain(lineP([vx, JS.z], [vx, W2.z - 32]), arcP(W2.x, W2.z - 32, 32, 180 * D2R, 90 * D2R)), (s, L) => H * (1 - sm((s - sD) / (L - sD))), { name: 'эстакада-юг' })); }
+  // петли: с узла эстакады на запад, разворот на 270° и вниз — к узлу на мосту (с севера и с юга)
+  for (const [J, sg] of [[JN, -1], [JS, 1]]) {
+    // точки от узла эстакады: прямо на запад до (cx, J.z), дуга на 270° до (BX.x, zc), прямо к мосту
+    const zc = BX.z + sg * 36, cx = BX.x - R, a0 = sg < 0 ? -270 * D2R : 270 * D2R, back = arcP(cx, zc, R, a0, 0, 2.5);
+    const pts = chain(lineP([J.x, J.z], [cx, J.z]), back, lineP([BX.x, zc], [BX.x, BX.z])); void a0;
+    VIA.loops.push(elev(J, BX, 'st', pts, (s, L) => H * (1 - sm(s / L)), { name: sg < 0 ? 'петля-север' : 'петля-юг', ramp: true }));
+  }
+}
+// Где машина на эстакаде. Точка ребра-«полотна» рядом с (x, z): из всех кусков ломаной в пределах полотна берётся лучший по pick(s, y, d)
+// (у петли в 2D есть место, где ребро проходит над самим собой: там решает высота или непрерывность s)
+export function deckProj(e, x, z, pick) {
+  const P = e.pts, C = e.cum, Y = e.y, lim = e.hw + 2.5; let best = null, bs = Infinity;
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[i], b = P[i + 1], ux = b[0] - a[0], uz = b[1] - a[1], L2 = ux * ux + uz * uz || 1;
+    let t = ((x - a[0]) * ux + (z - a[1]) * uz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const d = Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t); if (d > lim) continue;
+    const l = Math.sqrt(L2), sv = C[i] + l * t, y = Y[i] + (Y[i + 1] - Y[i]) * t, sc = pick(sv, y, d);
+    if (sc < bs) { bs = sc; best = { s: sv, d, y }; }
+  }
+  return best;
+}
+// полотно или узел эстакады под точкой на высоте около y (± tol): { e, s, y } или { n, y }
+export function deckFind(x, z, y, tol, noEnds) { // noEnds — не брать самые концы рёбер (въезд с земли: у узла внизу машина ещё на земле)
+  for (const n of VIA.nodes) if (Math.abs(x - n.x) < n.bx + 1.2 && Math.abs(z - n.z) < n.bz + 1.2 && Math.abs(n.y - y) <= tol) return { n, y: n.y };
+  let best = null;
+  for (const e of DECKS) {
+    if (x < e.bb[0] || x > e.bb[2] || z < e.bb[1] || z > e.bb[3]) continue;
+    const p = deckProj(e, x, z, (s, yy, d) => Math.abs(yy - y) * 4 + d);
+    if (p && p.d <= e.hw + 1.2 && Math.abs(p.y - y) <= tol && !(noEnds && (p.s < 0.5 || p.s > e.len - 0.5)) && (!best || p.d < best.d)) best = { e, ...p };
+  }
+  return best;
 }
 // полуразмер перекрёстка вдоль направления движения
 export function boxHalf(node, dx, dz) { return dx !== 0 ? node.bx : node.bz; }
@@ -173,6 +241,7 @@ export function edgePoint(e, from, s, out = {}) {
   if (n > 2) { let lo = 0, hi = n - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (C[m] <= u) lo = m; else hi = m - 1; } i = lo; }
   const a = P[i], b = P[i + 1], l = C[i + 1] - C[i] || 1, k = (u - C[i]) / l, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
   out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k;
+  out.y = e.y ? e.y[i] + (e.y[i + 1] - e.y[i]) * Math.max(0, Math.min(1, k)) : 0; // высота полотна (эстакада); у остальных — земля
   if (from === e.a) { out.dx = ux; out.dz = uz; } else { out.dx = -ux; out.dz = -uz; }
   return out;
 }
@@ -314,14 +383,14 @@ export function addRect(x0, z0, x1, z1, tag) {
   const o = { t: 0, x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), tag };
   colliders.rects.push(o); gadd(o, o.x0, o.z0, o.x1, o.z1); return o;
 }
-export function addCircle(x, z, r, tag) {
+export function addCircle(x, z, r, tag, y0, y1) {
   if (XF.m) [x, z] = xfP(x, z);
-  const o = { t: 1, x, z, r, tag };
+  const o = { t: 1, x, z, r, tag }; if (y1 !== undefined) { o.y0 = y0; o.y1 = y1; } // y0…y1 — по высоте (опоры эстакады); без них — на земле
   colliders.circles.push(o); gadd(o, x - r, z - r, x + r, z + r); return o;
 }
 // отрезок толщиной 2r: отбойник, разделитель шоссе
-export function addSeg(x0, z0, x1, z1, r, tag) {
-  const o = { t: 2, x0, z0, x1, z1, r, tag };
+export function addSeg(x0, z0, x1, z1, r, tag, y0, y1) {
+  const o = { t: 2, x0, z0, x1, z1, r, tag }; if (y1 !== undefined) { o.y0 = y0; o.y1 = y1; } // y0…y1 — отбойник на эстакаде
   colliders.segs.push(o); gadd(o, Math.min(x0, x1) - r, Math.min(z0, z1) - r, Math.max(x0, x1) + r, Math.max(z0, z1) + r); return o;
 }
 let _stamp = 0;
@@ -440,7 +509,7 @@ function projectOnEdge(e, x, z) {
 // o.noHwy — без шоссе и съездов (своя точка на карте ставится только на улицу)
 export function nearestEdge(x, z, o) {
   let best = null;
-  for (const e of edges) { if (o && o.noHwy && e.hwy) continue; const p = projectOnEdge(e, x, z); if (!best || p.d < best.d) best = { e, ...p }; }
+  for (const e of edges) { if (o && o.noHwy && e.hwy) continue; if (e.via && !(o && o.via)) continue; const p = projectOnEdge(e, x, z); if (!best || p.d < best.d) best = { e, ...p }; } // эстакада — только если машина на ней (см. routeTo)
   return best;
 }
 // точки ломаной ребра между s0 и s1 метров от узла from, со сдвигом off вправо по ходу (у прямых рёбер — ничего)
@@ -452,7 +521,7 @@ function curvePts(e, from, s0, s1, off, out) {
     if (u <= s0 || u >= s1) continue;
     const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     let dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; if (!fwd) { dx = -dx; dz = -dz; }
-    out.push([P[i][0] - dz * off, P[i][1] + dx * off]);
+    out.push(e.y ? [P[i][0] - dz * off, P[i][1] + dx * off, e.y[i]] : [P[i][0] - dz * off, P[i][1] + dx * off]);
   }
 }
 const other = (e, n) => e.a === n ? e.b : e.a;
@@ -472,13 +541,18 @@ function dijkstra(starts) {
 const _lp = {};
 function lanePoint(e, from, s, off) {
   const p = edgePoint(e, from, s, _lp);
-  return [p.x - p.dz * off, p.z + p.dx * off];
+  return e.y ? [p.x - p.dz * off, p.z + p.dx * off, p.y] : [p.x - p.dz * off, p.z + p.dx * off]; // на эстакаде — с высотой
 }
 // полоса маршрута — крайняя правая (у шоссе — правая из двух, за разделителем)
 export const laneOff = e => e.med + e.lw * (e.lanes - 0.5);
 // ломаная через перекрёсток: с ребра e1 (входим в узел n) на ребро e2
 export function turnPath(n, e1, e2, off1, off2, out, seg = 6) {
-  const node = nodes[n];
+  const node = nodes[n], k0 = out.length;
+  if (node.y) { turnPath0(node, e1, e2, off1, off2, out, seg); for (let i = k0; i < out.length; i++) out[i] = [out[i][0], out[i][1], node.y]; return; } // узел эстакады — на высоте
+  turnPath0(node, e1, e2, off1, off2, out, seg);
+}
+function turnPath0(node, e1, e2, off1, off2, out, seg) {
+  const n = node.id;
   const a1 = dirAt(e1, n), a2 = dirAt(e2, n), d1x = -a1[0], d1z = -a1[1], d2x = a2[0], d2z = a2[1]; // въезд в узел и выезд из него — вдоль осей
   const h1 = edgeBack(node, e1) + SW * 0.5, h2 = edgeBack(node, e2) + SW * 0.5;
   const A = [node.x - d1x * h1 - d1z * off1, node.z - d1z * h1 + d1x * off1];
@@ -501,14 +575,15 @@ const PEN = 26;
 const sid = (e, to) => e.id * 2 + (to === e.b ? 0 : 1);
 const dirTo = (e, to) => { const d = dirAt(e, to); return [-d[0], -d[1]]; }; // направление движения, когда въезжаем по ребру e в узел to
 export function nodeBoxAt(x, z, m = SW * 0.5) { for (const n of nodes) if (n.gen ? Math.hypot(x - n.x, z - n.z) < n.r + m : Math.abs(x - n.x) < n.bx + m && Math.abs(z - n.z) < n.bz + m) return n; return null; }
-export function routeTo(x, z, hx, hz, poi) {
+export function routeTo(x, z, hx, hz, poi, dk) {
   const te = edges[poi.edge], E2 = edges.length * 2;
-  // откуда начинаем: внутри перекрёстка — любое из его плеч, иначе — ближайшее ребро в обе стороны
-  const init = [], inNode = nodeBoxAt(x, z);
+  // откуда начинаем: внутри перекрёстка — любое из его плеч, иначе — ближайшее ребро в обе стороны.
+  // dk — полотно эстакады под машиной (car.deck): на нём начинаем с него самого, а не с моста или воды внизу
+  const init = [], inNode = dk ? (dk.n || null) : nodeBoxAt(x, z);
   if (inNode) {
     for (const ei of inNode.out) { const e = edges[ei], to = other(e, inNode.id), d = dirAt(e, inNode.id), hd = hx * d[0] + hz * d[1]; init.push({ e, to, s0: 0, cost: e.cost + (hd < -0.35 ? PEN : hd < 0.35 ? 4 : 0) }); }
   } else {
-    const st = nearestEdge(x, z), e = st.e, hd = hx * st.tx + hz * st.tz;
+    const st = dk && dk.e ? (() => { const q = edgePoint(dk.e, dk.e.a, dk.s, {}); return { e: dk.e, t: dk.s / dk.e.len, tx: q.dx, tz: q.dz }; })() : nearestEdge(x, z), e = st.e, hd = hx * st.tx + hz * st.tz;
     init.push({ e, to: e.b, s0: st.t * e.len, cost: (1 - st.t) * e.cost + (hd < -0.3 ? PEN : 0) });
     init.push({ e, to: e.a, s0: (1 - st.t) * e.len, cost: st.t * e.cost + (hd > 0.3 ? PEN : 0) });
   }
@@ -543,7 +618,7 @@ export function routeTo(x, z, hx, hz, poi) {
     curvePts(curE, other(curE, curTo), sCur, curE.len - edgeBack(n, curE) - SW * 0.5, laneOff(curE), pts);
     if (e2 === curE) { // разворот в узле
       const d = dirTo(curE, curTo), off = laneOff(curE), h = edgeBack(n, curE) + SW * 0.5;
-      pts.push([n.x - d[0] * h - d[1] * off, n.z - d[1] * h + d[0] * off], [n.x, n.z], [n.x - d[0] * h + d[1] * off, n.z - d[1] * h - d[0] * off]);
+      const yy = n.y || 0; pts.push([n.x - d[0] * h - d[1] * off, n.z - d[1] * h + d[0] * off, yy], [n.x, n.z, yy], [n.x - d[0] * h + d[1] * off, n.z - d[1] * h - d[0] * off, yy]);
     } else turnPath(curTo, curE, e2, laneOff(curE), laneOff(e2), pts);
     sCur = edgeBack(n, e2) + SW * 0.5;
     curE = e2; curTo = to2;

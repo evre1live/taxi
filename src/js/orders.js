@@ -187,7 +187,7 @@ export class Orders {
     const tg = this.target();
     if (tg) {
       this.routeT -= dt;
-      if (this.routeT <= 0) { this.routeT = 0.3; this.route = routeTo(c.x, c.z, Math.sin(c.a), Math.cos(c.a), tg); this.remain = this.route.len; }
+      if (this.routeT <= 0) { this.routeT = 0.3; this.route = routeTo(c.x, c.z, Math.sin(c.a), Math.cos(c.a), tg, c.deck); this.remain = this.route.len; }
     } else this.route = null;
   }
   finish() { for (const p of this.pax) this.people.remove(p); this.pax = []; this.order = null; this.result = null; this.paid = false; this.next = this.R.range(3, 6); this.set('free'); }

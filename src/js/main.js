@@ -26,8 +26,8 @@ import { buildAnhorBridges } from './district.js';
 import { buildPlan } from './landmarks2.js';
 import { CARS, CAR_ORDER, PAINTS, RIMS, lookOf, stockLook } from './vehicles.js';
 import { CAM, CF, CR } from './config.js';
-import { pois, VX, poiById, routeTo, poiDistance, poiTrip, parTime, queryColliders, surfaceR, surface, nodes, edges, PLACE_DO, VBRIDGES, ISLANDS, ANHOR, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint } from './map.js';
-import { buildHighway, hwyShoreGaps } from './highway.js';
+import { pois, VX, poiById, routeTo, poiDistance, poiTrip, parTime, queryColliders, surfaceR, surface, nodes, edges, PLACE_DO, VBRIDGES, ISLANDS, ANHOR, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj } from './map.js';
+import { buildHighway, hwyShoreGaps, buildViaduct } from './highway.js';
 import { buildWest, westShoreGaps } from './westside.js';
 import { People } from './people.js';
 import { loadFolk, loadClips, FOLK_IDS } from './folk.js';
@@ -136,7 +136,7 @@ async function boot() {
   buildGround(world);
   const A = makeArt(atlas);
   ui.loading(0.22, 'Строим мосты и причалы…'); await frame();
-  const pier = buildPier(world, A); buildBridges(world); buildAnhorBridges(world); buildHighway(world); { const t0 = performance.now(); G.westParts = buildWest(world); G.westMs = Math.round(performance.now() - t0); } // время стройки Западного берега — для проверки
+  const pier = buildPier(world, A); buildBridges(world); buildAnhorBridges(world); buildHighway(world); buildViaduct(world); { const t0 = performance.now(); G.westParts = buildWest(world); G.westMs = Math.round(performance.now() - t0); } // время стройки Западного берега — для проверки
   const { plan, shore } = buildPlan(world, A);
   ui.loading(0.36, 'Возводим кварталы…'); await frame();
   buildCity(world, { ...plan, M20: { ov: { ...plan.M20.ov, SW: laundromat(world, A) } }, M30: { ov: { SE: fishMarket(world, A) } }, E01: { ov: { SE: rioTheatre(world, A) } } });
@@ -189,7 +189,7 @@ async function boot() {
   };
   const bake = new CityBake(engine); mini.setBake(bake);
   // своя точка: G.way = { poi } — адрес или место у бордюра; путь к ней пересчитывается, пока едешь
-  const setWay = (x, z, poi) => { const P = poi || wayPoi(x, z); G.way = { poi: P }; G.wayT = 0.4; G.wayRoute = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), P); sound.play('click'); };
+  const setWay = (x, z, poi) => { const P = poi || wayPoi(x, z); G.way = { poi: P }; G.wayT = 0.4; G.wayRoute = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), P, car.deck); sound.play('click'); };
   const wayText = () => G.way ? `${G.way.poi.way ? 'Точка на карте' : G.way.poi.name} · ${fmtKm(G.wayRoute ? G.wayRoute.len : 0)}` : '';
   const clearWay = () => { G.way = null; G.wayRoute = null; };
   const mapv = new MapView(engine, ui.el('map-ov'), { onTap: (x, z, poi) => { setWay(x, z, poi); ui.mapInfo(wayText(), true); }, onClear: () => { clearWay(); ui.mapInfo('', false); } });
@@ -355,13 +355,13 @@ async function boot() {
       const fk = fuelK(), os0 = orders.state;
       if (energyLow(G.auto ? 0.3 : FUEL.low) && (os0 === 'free' || os0 === 'offer') && !G.fueling) {
         G.navT = (G.navT || 0) - dt;
-        if (G.navT <= 0 || !G.nav) { G.navT = 0.4; let best = null; for (const p of energyStops()) { const r = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), p); if (!best || r.len < best.route.len) best = { poi: p, route: r }; } G.nav = best; }
+        if (G.navT <= 0 || !G.nav) { G.navT = 0.4; let best = null; for (const p of energyStops()) { const r = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), p, car.deck); if (!best || r.len < best.route.len) best = { poi: p, route: r }; } G.nav = best; }
       } else G.nav = null;
       pilot.nav = G.nav ? G.nav.route : null;
       // своя точка на карте: путь к ней пересчитывается, пока едешь; доехал — точка снята
       if (G.way) {
         G.wayT = (G.wayT || 0) - dt;
-        if (G.wayT <= 0) { G.wayT = 0.4; G.wayRoute = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), G.way.poi); }
+        if (G.wayT <= 0) { G.wayT = 0.4; G.wayRoute = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), G.way.poi, car.deck); }
         const w = G.way.poi.stop; if (Math.hypot(car.x - w.x, car.z - w.z) < 9) { clearWay(); ui.toastLater('Вы у точки на карте', 3, 'good'); sound.play('pump_ding'); }
       }
       if (G.fueling) car.update(dt, HOLD, traffic.dyn); // колонка работает — стоим на ручнике
@@ -369,7 +369,7 @@ async function boot() {
       else car.update(dt, input.poll(), traffic.dyn);
       orders.update(dt);
       police.update(dt);
-      if (car.impact > 2.2) { const k = clamp(car.impact / 9, 0.15, 1); sound.play('crash', k); G.shake = Math.max(G.shake, k * 0.5); if (car.hit) dfx.sparks(car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, k); if (car.impact > 3.2) { orders.crash(car.impact); if (car.impactTag === 'car') police.report('crash'); } }
+      if (car.impact > 2.2) { const k = clamp(car.impact / 9, 0.15, 1); sound.play('crash', k); G.shake = Math.max(G.shake, k * 0.5); if (car.hit) dfx.sparks(car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, k, car.el || 0); if (car.impact > 3.2) { orders.crash(car.impact); if (car.impactTag === 'car') police.report('crash'); } }
       for (const e of car.events) { if (e.t === 'curb') { sound.play('curb', clamp(e.v / 10, 0.3, 1)); if (e.v > 4.5) orders.jolt(e.v); } else if (e.t === 'rescue') { sound.play('splash'); ui.toast('Машину вытащили на дорогу'); } else if (e.t === 'dent') { S.dents[S.car] = car.dents.map(q => ({ x: q.x, z: q.z, nx: q.nx, nz: q.nz, depth: q.depth })); save(); if (car.damage > 0.6 && !G.dmgTold) { G.dmgTold = true; ui.toast('Машина побита: едет медленнее, чаевых меньше. Ремонт — в гараже', 4, 'bad'); } } } car.events.length = 0;
       // топливо: уходит с дорогой и газом; кончилось — машина глохнет, а встала — её увозит буксир
       { const E = spec(); let f = S.fuel[S.car], bt = S.bat[S.car];
@@ -399,7 +399,7 @@ async function boot() {
     let tx = car.x + fxv * clamp(car.vf * 0.5, -2.5, 8), tz = car.z + fzv * clamp(car.vf * 0.5, -2.5, 8), zm = S.set.zoom / (1 + 0.24 * sf);
     if (st === 'menu') { const port = engine.height > engine.width; tx = car.x + (port ? CF.x * -9 : CR.x * -9 + CF.x * 1.5); tz = car.z + (port ? CF.z * -9 : CR.z * -9 + CF.z * 1.5); zm = 1.08; }
     if (G.camAt) { tx = G.camAt.x; tz = G.camAt.z; if (G.camAt.zoom) zm = G.camAt.zoom; } // для проверок и снимков: камера смотрит в заданную точку, машина остаётся где была
-    const k = 1 - Math.exp(-dt * (st === 'play' ? 4.2 : 3)); G.cam.x += (tx - G.cam.x) * k; G.cam.z += (tz - G.cam.z) * k; G.zoom += (zm - G.zoom) * (1 - Math.exp(-dt * 2.2));
+    const k = 1 - Math.exp(-dt * (st === 'play' ? 4.2 : 3)); G.cam.x += (tx - G.cam.x) * k; G.cam.z += (tz - G.cam.z) * k; G.cam.y = (G.cam.y || 0) + ((car.el || 0) - (G.cam.y || 0)) * k; // на эстакаде камера поднимается вместе с машиной G.zoom += (zm - G.zoom) * (1 - Math.exp(-dt * 2.2));
     G.shake *= Math.exp(-dt * 7);
   }
   function loop(now) {
@@ -436,7 +436,7 @@ async function boot() {
     if (st === 'play') { const pc = police.pursuer; sound.siren(pc ? clamp(1.2 - police.dist / 90, 0.18, 1) : 0, pc ? panOf(pc.x, pc.z) : 0); sound.wetRoad(weather.wet * clamp((car.speed - 2) / 11, 0, 1) * (car.onWalk ? 0.3 : 1)); } else sound.wetRoad(0);
     if (st === 'settings') { const r = ui.previewRect(); engine.viewport = r; engine.updateFrustum(); G.zoom = S.set.zoom; G.cam.x = car.x; G.cam.z = car.z; }
     const shx = G.shake > 0.003 ? (Math.sin(now * 0.071) + Math.sin(now * 0.113)) * G.shake * 0.5 : 0;
-    if (st === 'map') engine.look(mapv.x, mapv.z, mapv.zoom); else engine.look(G.cam.x + shx, G.cam.z + shx * 0.6, G.zoom);
+    if (st === 'map') engine.look(mapv.x, mapv.z, mapv.zoom); else engine.look(G.cam.x + shx, G.cam.z + shx * 0.6, G.zoom, G.cam.y || 0);
     dfx.update(st === 'play' ? dt * n : 0, car, engine, ng, st === 'play', weather.wet);
     if (st !== 'pause') spinSites(world, dt * n, G.cam.x, G.cam.z);
     { const nav = st === 'play' && !orders.route && G.nav ? G.nav : null, way = st === 'play' && !orders.route && !nav && G.way ? G.way : null;
@@ -542,7 +542,7 @@ async function boot() {
   const dbgOrder = (from, to, n = 1, lug = false, kind = 'normal') => { const f = poiById(from), t = poiById(to), len = poiDistance(f, t), K = KINDS[kind]; if (orders.state !== 'free') orders.cancel(); const sig = poiTrip(f, t).sig; orders.offer = { from: f, to: t, len, n, lug: lug || !!K.lug, kind, sig, fare: Math.round((5 + 12.5 * len * 0.0025) * (1 + 0.2 * (n - 1)) * (K.fareK || 1)), par: parTime(len, sig) * (K.parK || 1) }; orders.set('offer'); };
   const dbgTp = (id, back = 0) => { const st = poiById(id).stop; const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1; let a = st.ang; car.place(st.x - Math.sin(a) * back, st.z - Math.cos(a) * back, a); G.cam.x = car.x; G.cam.z = car.z; void ax; void az; };
   const dbgRide = (from, to, n = 1, lug = false, kind = 'normal') => { dbgOrder(from, to, n, lug, kind); orders.accept(); for (const p of orders.pax) { p.inCar = true; p.vis = false; p.dirty = true; } orders.set('ride'); orders.routeT = 0; orders.order.helloT = 0.6; orders.order.r0 = 0; };
-  window.__dbg = { mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint }, boats, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
+  window.__dbg = { mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj }, boats, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
   ui.loading(1, 'Поехали!'); await frame();
   setState('menu');
   requestAnimationFrame(loop);

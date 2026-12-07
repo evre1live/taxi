@@ -113,7 +113,8 @@ function markings(world) {
     strip(oa.stop - 0.05, oa.stop + 0.4, -e.hw + 0.3, -0.35, C.lineW);
     strip(e.len - ob.stop - 0.4, e.len - ob.stop + 0.05, 0.35, e.hw - 0.3, C.lineW);
     // «зебры»
-    for (const s of [oa.cross, e.len - ob.cross]) {
+    for (const [s, n] of [[oa.cross, a], [e.len - ob.cross, bn]]) {
+      if (n.sea) continue; // развязка над водой (у моста — съезды эстакады): тротуаров нет, «зебры» не нужны
       for (let l = -e.hw + 0.45; l < e.hw - 0.9; l += 1.15) strip(s - 1.55, s + 1.55, l, l + 0.6, C.lineW);
     }
   }

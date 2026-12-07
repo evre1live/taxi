@@ -100,9 +100,9 @@ export class Engine {
   // сила дождя 0…1: свет пересчитывается, когда она заметно изменилась
   setWeather(r) { if (Math.abs(r - (this.rain || 0)) > 0.004 || (r === 0 && this.rain)) { this.rain = r; this.setNight(this.night); return true; } return false; }
   // камера смотрит на точку target (на земле)
-  look(x, z, zoom) {
+  look(x, z, zoom, y = 0) { // y — высота точки взгляда (машина на эстакаде)
     if (zoom !== undefined && zoom !== this.zoom) { this.zoom = zoom; this.updateFrustum(); }
-    this.target.set(x, 0, z);
+    this.target.set(x, y, z);
     const c = this.camera;
     c.position.copy(this.target).addScaledVector(this.dirF, -300);
     c.up.set(0, 1, 0);

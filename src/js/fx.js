@@ -174,7 +174,7 @@ class RoutePath {
     const P = this.pts, C = this.cum, n = P.length; let i;
     if (s <= 0) i = 1; else if (s >= this.len) i = n - 1; else { let lo = 1, hi = n - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (C[m] < s) lo = m + 1; else hi = m; } i = lo; }
     const a = P[i - 1], b = P[i], L = C[i] - C[i - 1] || 1, k = (s - C[i - 1]) / L;
-    o.x = a[0] + (b[0] - a[0]) * k; o.z = a[1] + (b[1] - a[1]) * k; return o;
+    o.x = a[0] + (b[0] - a[0]) * k; o.z = a[1] + (b[1] - a[1]) * k; o.y = (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * k; return o; // y — на эстакаде
   }
   // ближайшая точка пути к (x, z) на участке [0, sMax]: расстояние и s
   project(x, z, sMax) {
@@ -189,9 +189,9 @@ class RoutePath {
   pose(s, o) {
     const p = this._p || (this._p = { x: 0, z: 0 }), r = 1.5;
     let x = 0, z = 0;
-    this.at(s - r, p); x += p.x * 0.25; z += p.z * 0.25; this.at(s, p); x += p.x * 0.5; z += p.z * 0.5; this.at(s + r, p); x += p.x * 0.25; z += p.z * 0.25;
+    this.at(s - r, p); x += p.x * 0.25; z += p.z * 0.25; this.at(s, p); x += p.x * 0.5; z += p.z * 0.5; const y = p.y || 0; this.at(s + r, p); x += p.x * 0.25; z += p.z * 0.25;
     this.at(s - 1.8, p); const x0 = p.x, z0 = p.z; this.at(s + 1.8, p);
-    o.x = x; o.z = z; o.yaw = Math.atan2(p.x - x0, p.z - z0); return o;
+    o.x = x; o.z = z; o.y = y; o.yaw = Math.atan2(p.x - x0, p.z - z0); return o;
   }
 }
 const wrapA = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
@@ -260,8 +260,8 @@ export class RouteFx {
     this.flow += dt * ARROWS.FLOW;
     const M = this.mesh, F = this.fade.array, kp = 1 - Math.exp(-dt / 0.07), kb = dt / 0.3, o = this._o;
     let n = 0;
-    const put = (x, z, yaw, f, s) => {
-      this._q.setFromAxisAngle(this._y, yaw); this._p.set(x, 0, z);
+    const put = (x, z, yaw, f, s, y = 0) => {
+      this._q.setFromAxisAngle(this._y, yaw); this._p.set(x, y, z);
       M.setMatrixAt(n, this._m.compose(this._p, this._q, this._s));
       F[n * 2] = f; F[n * 2 + 1] = Math.pow(0.5 + 0.5 * Math.sin((s - t * 15) * 0.42), 6); n++; // по стрелкам бежит светлая волна
     };
@@ -272,23 +272,23 @@ export class RouteFx {
       for (let k = kLo; k <= kHi && n < this.N; k++) {
         const s = k * SP + this.flow - this.g0; P.pose(s, o);
         let a = this.live.get(k);
-        if (!a) { a = { x: o.x, z: o.z, yaw: o.yaw, born: 0, f: 0 }; this.live.set(k, a); }
+        if (!a) { a = { x: o.x, z: o.z, y: o.y || 0, yaw: o.yaw, born: 0, f: 0 }; this.live.set(k, a); }
         else {
           const dx = o.x - a.x, dz = o.z - a.z, dy = wrapA(o.yaw - a.yaw);
           if (dx * dx + dz * dz > 0.64 || Math.abs(dy) > 0.8) { // место заметно сменилось: не ехать туда, а погаснуть и проявиться
-            if (a.f > 0.02) this.dead.push({ x: a.x, z: a.z, yaw: a.yaw, f: a.f });
-            a.x = o.x; a.z = o.z; a.yaw = o.yaw; a.born = 0; this.swaps++;
-          } else { a.x += dx * kp; a.z += dz * kp; a.yaw += dy * kp; }
+            if (a.f > 0.02) this.dead.push({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, f: a.f });
+            a.x = o.x; a.z = o.z; a.y = o.y || 0; a.yaw = o.yaw; a.born = 0; this.swaps++;
+          } else { a.x += dx * kp; a.z += dz * kp; a.y += ((o.y || 0) - a.y) * kp; a.yaw += dy * kp; }
         }
         a.born = Math.min(1, a.born + kb);
         a.f = a.born * smooth(s0, s0 + 4.5, s) * smooth(s1, s1 - 9, s);
-        put(a.x, a.z, a.yaw, a.f, s);
+        put(a.x, a.z, a.yaw, a.f, s, a.y);
       }
     }
     for (let i = this.dead.length - 1; i >= 0; i--) {
       const a = this.dead[i]; a.f -= kb * 1.2;
       if (a.f <= 0) { this.dead[i] = this.dead[this.dead.length - 1]; this.dead.pop(); continue; }
-      if (n < this.N) put(a.x, a.z, a.yaw, a.f, 0);
+      if (n < this.N) put(a.x, a.z, a.yaw, a.f, 0, a.y || 0);
     }
     this.shown = n; M.count = n; this.glow.count = n; M.instanceMatrix.needsUpdate = true; this.fade.needsUpdate = true;
   }

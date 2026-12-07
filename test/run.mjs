@@ -571,10 +571,10 @@ await ev(`const T = d.traffic, N = d.nodes, oth = (e, n) => e.a === n ? e.b : e.
   // машина потока k — на ребро e от узла from, в точку s
   window.__ptPut = (k, e, from, s, lane = 0, v = 0) => { const c = T.cars[k], Q = N[c.to]; if (Q.lock === c) Q.lock = null; T.setHot(c, false); c.e = e; c.from = from; c.to = oth(e, from); c.s = s; c.st = 'edge'; c.turn = null; c.next = null; c.hold = null; c.rel = null; c.lane = lane; c.v = v; c.bumped = 0; c.shift = 0; c.pass = null; c.passCd = 0; c.wait = 0; c.idle = 0; T.place(c); c.a = Math.atan2(c.fx, c.fz); return c; };
   // длинная улица и длинный проспект; улица, которая упирается в перекрёсток без светофора, и соседнее плечо этого перекрёстка
-  const long = (f) => d.edges.filter(q => !q.bridge && !q.wb && f(q)).sort((a, b2) => b2.len - a.len || a.id - b2.id)[0]; // улицы островов (на Западном береге — кривые и под углом)
+  const long = (f) => d.edges.filter(q => !q.bridge && !q.wb && !q.via && f(q)).sort((a, b2) => b2.len - a.len || a.id - b2.id)[0]; // улицы островов (на Западном береге — кривые и под углом, эстакада — на высоте)
   const E1 = window.__ptE1 = long(q => q.type === 'st'), E2 = window.__ptE2 = long(q => q.type === 'ave'), E3 = window.__ptE3 = long(q => q.type === 'st' && !N[q.b].sig && N[q.b].out.length >= 3), E4 = window.__ptE4 = d.edges[N[E3.b].out.find(i => i !== E3.id)];
   // остальные машины стоят на дальних улицах и в сценах не участвуют
-  window.__ptPark = () => { const used = new Set([E1, E2, E3, E4].flatMap(e => [...N[e.a].out, ...N[e.b].out])), free = d.edges.filter(q => !q.bridge && !used.has(q.id)); for (const n of N) n.lock = null; T.cars.forEach((c, k) => { const e = free[(k >> 1) % free.length]; window.__ptPut(k, e, k % 2 ? e.a : e.b, e.len / 2 + (k >> 1 >= free.length ? 9 : 0)); c.bumped = 1e9; }); };
+  window.__ptPark = () => { const used = new Set([E1, E2, E3, E4].flatMap(e => [...N[e.a].out, ...N[e.b].out])), free = d.edges.filter(q => !q.bridge && !q.via && !used.has(q.id)); for (const n of N) n.lock = null; T.cars.forEach((c, k) => { const e = free[(k >> 1) % free.length]; window.__ptPut(k, e, k % 2 ? e.a : e.b, e.len / 2 + (k >> 1 >= free.length ? 9 : 0)); c.bumped = 1e9; }); };
   // такси на ребре e по ходу от узла from: в точке s, в y метрах вправо от осевой
   window.__ptTaxi = (e, from, s, y) => { const A = N[from], B = N[oth(e, from)], dx = Math.sign(B.x - A.x), dz = Math.sign(B.z - A.z); window.__inp = { thr: 0, steer: 0, hand: true, abs: null }; d.car.place(A.x + dx * s - dz * y, A.z + dz * s + dx * y, Math.atan2(dx, dz)); d.G.cam.x = d.car.x; d.G.cam.z = d.car.z; };
   // прогон: что было с машинами ks — фазы объезда, самый большой сдвиг, откат назад, зазор до такси; each(t) — что сделать по ходу
@@ -879,7 +879,7 @@ const wbA = await ev(`const W = d.mapInfo.WB, N = d.nodes, E = d.edges, gen = N.
   return { gen: gen.length, ge: ge.length, odd, curved, lots: lots.length, plazas: W.blocks.filter(b => b.plaza).length, shapes, inLot, onWalk, onRoad, nr, sig: gen.filter(n => n.sig).length, br: br.length, anch, deck: br.every(B => sf((B.x0 + B.xs) / 2, B.z) === 'road' && sf((B.x0 + B.xs) / 2, B.z + B.hw + 1.5) === 'walk' && sf((B.x0 + B.xs) / 2, B.z + B.half + 3) === 'water') }`);
 // поток: за три минуты машины заезжают на Западный берег, не застревают на перекрёстках под углом и не оказываются в воде
 const wbB = await ev(`const T = d.traffic, wb = new Set(d.edges.filter(e => e.wb).map(e => e.id)), seen = new Set(); let water = 0, maxIdle = 0, idleAt = null, turns = 0;
-  for (let i = 0; i < 1800; i++) { d.sim(0.1); for (const c of T.cars) { if (wb.has(c.e.id)) seen.add(c); if (d.surface(c.x, c.z) === 'water') water++; if (wb.has(c.e.id) && c.st === 'turn' && d.nodes[c.to].gen) turns++; if (wb.has(c.e.id) && (c.idle || 0) > maxIdle) { maxIdle = c.idle; idleAt = [Math.round(c.x), Math.round(c.z)]; } } }
+  for (let i = 0; i < 1800; i++) { d.sim(0.1); for (const c of T.cars) { if (wb.has(c.e.id)) seen.add(c); if (d.surface(c.x, c.z) === 'water' && !c.e.via && !(c.next && c.next.via)) water++; if (wb.has(c.e.id) && c.st === 'turn' && d.nodes[c.to].gen) turns++; if (wb.has(c.e.id) && (c.idle || 0) > maxIdle) { maxIdle = c.idle; idleAt = [Math.round(c.x), Math.round(c.z)]; } } }
   return { cars: T.cars.length, wb: seen.size, water, maxIdle: +maxIdle.toFixed(1), idleAt, turns }`);
 // маршруты: от адресов города к точкам Западного берега — ни одной точки над водой; автопилот довозит
 const wbC = await ev(`const ge = d.edges.filter(e => e.gen); let wet = 0, n = 0, maxLen = 0;
@@ -905,6 +905,50 @@ ok('Западный берег: перекрёстки под любыми уг
 ok('поток на Западном береге: машины заезжают, поворачивают на перекрёстках под углом, не стоят дольше 25 с и не бывают в воде', wbB.wb >= 6 && wbB.water === 0 && wbB.maxIdle < 25 && wbB.turns > 20, JSON.stringify(wbB));
 ok('маршруты с острова на Западный берег идут по мостам и не задевают воду', wbC.n >= 40 && wbC.wet === 0, JSON.stringify(wbC));
 ok('балюстрада набережной и парапет моста держат машину на берегу', wbD.s1 !== 'water' && wbD.s2 !== 'water' && !!wbD.hit && !!wbD.hit2, JSON.stringify(wbD));
+// 7х. Эстакада над рекой (этап 10.4): высота полотна, петли, машина наверху, поток, маршрут
+const viA = await ev(`const V = d.mapInfo.VIA, N = d.nodes, E = d.edges, BX = V.BX;
+  const over = [-38, 38, 245.4].map(z => { for (const e of V.edges) { const p = d.mapInfo.deckProj(e, V.vx, z, (s, y, dd) => dd); if (p && p.d < 1) return +p.y.toFixed(2); } return null; });
+  const self = V.loops.map(e => { const P = d.mapInfo.deckProj, J = N[e.a]; const lo = P(e, BX.x, J.z, (s, y) => y), hi = P(e, BX.x, J.z, (s, y) => -y); return lo && hi ? +(hi.y - lo.y).toFixed(2) : null; });
+  return { nodes: V.nodes.map(n => [n.name, n.out.length, n.y, !!n.sig]), bx: [BX.out.length, !!BX.sig], over, self, len: Math.round([...V.edges, ...V.loops].reduce((a, e) => a + e.len, 0)), w1: N.find(n => n.name === 'W1').out.length }`);
+// своя машина: въезд с шоссе у W1, подъём, над мостом — на высоте; в отбойник упирается и не падает
+const viB = await ev(`const c = d.car, V = d.mapInfo.VIA, W1 = d.nodes.find(n => n.name === 'W1'); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;
+  c.place(W1.x + 12, W1.z - 2, -Math.PI / 2); window.__inp = { thr: 0.75, steer: 0, hand: false, abs: null }; let maxEl = 0, wet = 0, deck = 0, path = [];
+  for (let i = 0; i < 600; i++) {
+    // руль: держимся оси эстакады (простое слежение по точке впереди)
+    const e = c.deck && c.deck.e ? c.deck.e : V.edges[0], s = c.deck && c.deck.e ? c.deck.s + 9 : 9, p = d.mapInfo.edgePoint(e, e.a, Math.min(e.len - 0.5, s), {});
+    const tx = p.x - p.dz * 5.4, tz = p.z + p.dx * 5.4, want = Math.atan2(tx - c.x, tz - c.z); let da = want - c.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    window.__inp = { thr: 0.75, steer: Math.max(-1, Math.min(1, -da * 2.5)), hand: false, abs: null };
+    d.sim(1 / 30); maxEl = Math.max(maxEl, c.el || 0); if (c.deck) deck++; if (d.surface(c.x, c.z) === 'water' && !c.deck) wet++; if (i % 30 === 0) path.push([Math.round(c.x), Math.round(c.z), +(c.el || 0).toFixed(1)]);
+    if (c.z > 30) break;
+  }
+  window.__inp = { thr: 0, steer: 0, hand: false, abs: null }; d.sim(0.3);
+  const atZ = Math.round(c.z), el1 = +(c.el || 0).toFixed(2);
+  // поперёк — в отбойник
+  c.place(V.vx, -10, Math.PI / 2, 8); c.impactTag = ''; window.__inp = { thr: 1, steer: 0, hand: false, abs: null }; let hit = '';
+  for (let i = 0; i < 60; i++) { d.sim(1 / 30); if (c.impactTag) hit = c.impactTag; } window.__inp = { thr: 0, steer: 0, hand: false, abs: null }; d.sim(0.5);
+  return { maxEl: +maxEl.toFixed(2), wet, deck, atZ, el1, path: path.slice(0, 8), hit, el2: +(c.el || 0).toFixed(2), dx: +(c.x - V.vx).toFixed(1) }`);
+// поток: машины ездят по эстакаде и петлям, на высоте полотна; не стоят
+const viC = await ev(`const T = d.traffic, via = new Set([...d.mapInfo.VIA.edges, ...d.mapInfo.VIA.loops].map(e => e.id)), seen = new Set(), loopSeen = new Set(); let badY = 0, maxIdle = 0, n = 0, idleAt = null;
+  for (let i = 0; i < 1800; i++) { d.sim(0.1); for (const c of T.cars) { if (via.has(c.e.id) && c.st === 'edge') { seen.add(c); if (c.e.type === 'st') loopSeen.add(c); n++; const p = d.mapInfo.edgePoint(c.e, c.from, c.s, {}); if (Math.abs((c.y || 0) - p.y) > 0.05 || Math.abs(c.mesh.position.y - p.y) > 0.05) badY++; if ((c.idle || 0) > maxIdle) { maxIdle = c.idle; idleAt = [c.e.name, Math.round(c.s), d.nodes[c.to].name || c.to, c.st, c.hold ? (c.hold.name || c.hold.id) : null]; } } } }
+  return { cars: seen.size, loop: loopSeen.size, n, badY, maxIdle: +maxIdle.toFixed(1), idleAt }`);
+// маршрут с пирса к галерее на Западном береге: идёт по эстакаде; автопилот довозит, не побывав в воде
+const viD = await ev(`const W1 = d.nodes.find(n => n.name === 'W1'), G2 = d.poiById('bazaar'), r = d.routeTo(W1.x + 14, W1.z - 3, -1, 0, G2);
+  const viaPts = r.pts.filter(q => (q[2] || 0) > 1).length;
+  d.tp('pier'); d.ride('pier', 'bazaar'); d.car.place(W1.x + 14, W1.z - 3, -Math.PI / 2); d.G.auto = true; let t = 0, water = 0, up = 0;
+  for (; t < 240 && d.orders.state === 'ride'; t += 1 / 30) { d.sim(1 / 30); if (!d.car.deck && d.surface(d.car.x, d.car.z) === 'water') water++; if ((d.car.el || 0) > 4) up += 1 / 30; }
+  const st = d.orders.state; d.G.auto = false; if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;
+  return { len: Math.round(r.len), viaPts, st, t: Math.round(t), water, up: Math.round(up) }`);
+// с эстакады — по петле вниз на мост и на Западный берег: автопилот проходит петлю
+const viE = await ev(`const V = d.mapInfo.VIA, P = d.poiById('cinema'); d.tp('pier'); d.ride('pier', 'cinema'); d.car.place(V.vx - 3.4, -30, 0, 8); d.G.auto = true; let t = 0, water = 0, loop = 0, minEl = 9, path = [];
+  for (; t < 200 && d.orders.state === 'ride'; t += 1 / 30) { d.sim(1 / 30); const c = d.car; if (!c.deck && d.surface(c.x, c.z) === 'water') water++; if (c.deck && c.deck.e && c.deck.e.type === 'st') loop += 1 / 30; if (Math.round(t * 30) % 150 === 0) path.push([Math.round(c.x), Math.round(c.z), +(c.el || 0).toFixed(1)]); }
+  const st = d.orders.state; d.G.auto = false; if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;
+  return { st, t: Math.round(t), water, loop: Math.round(loop), path }`);
+ok('эстакада: над реку от W1 до W2, узлы JN и JS на высоте 8 м, над всеми тремя мостами — 8 м; петли проходят сами над собой; у узла на мосту светофора нет',
+  viA.over.every(y => y === 8) && viA.self.every(h => h > 6) && viA.nodes.every(n => n[1] === 3 && n[2] === 8 && !n[3]) && viA.bx[0] === 4 && !viA.bx[1] && viA.w1 === 3 && viA.len > 900, JSON.stringify(viA));
+ok('своя машина въезжает на эстакаду с шоссе, поднимается на 8 м, идёт над мостом, в отбойник упирается и остаётся наверху', viB.maxEl > 7.9 && viB.wet === 0 && viB.atZ > 30 && viB.el1 > 7.9 && !!viB.hit && viB.el2 > 7.9 && Math.abs(viB.dx) < 9.5, JSON.stringify(viB));
+ok('поток на эстакаде и петлях: машины едут на высоте полотна и не стоят дольше 25 с', viC.cars >= 4 && viC.loop >= 1 && viC.badY === 0 && viC.maxIdle < 25, JSON.stringify(viC));
+ok('с шоссе у Центра к базару «Чорсу» маршрут идёт по эстакаде; автопилот довозит пассажира, не побывав в воде', viD.viaPts > 5 && viD.st !== 'ride' && viD.water === 0 && viD.up > 5, JSON.stringify(viD));
+ok('с эстакады к кинотеатру «Ривьера»: по петле вниз на мост, на Западный берег; автопилот довозит, не побывав в воде', viE.st !== 'ride' && viE.water === 0 && viE.loop > 8, JSON.stringify(viE));
 await ev(`delete d.input.poll; return 1`);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);

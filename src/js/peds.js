@@ -1,5 +1,5 @@
 // Пешеходы: гуляют вокруг кварталов и по набережным, переходят по «зебрам», отскакивают от машины.
-import { blocks, CURB, ISLANDS, BRIDGES, VBRIDGES, CANAL, ANHOR, PW, VX, HZ, RT, VT, HT, BW, nodes, HWY, WB, WBRIDGES, SW } from './map.js';
+import { blocks, CURB, ISLANDS, BRIDGES, VBRIDGES, CANAL, ANHOR, PW, VX, HZ, RT, VT, HT, BW, nodes, HWY, WB, WBRIDGES, SW, VIA } from './map.js';
 import { offsetLine, cumOf } from './west.js';
 import { rng } from './geom.js';
 import { randomLook } from './people.js';
@@ -64,7 +64,7 @@ export class Peds {
     for (const B of BRIDGES) for (const s of [-1, 1]) line(CANAL.x0 - 4, B.z + s * (B.hw + BW * 0.5), CANAL.x1 + 4, B.z + s * (B.hw + BW * 0.5));
     for (const B of VBRIDGES) for (const s of [-1, 1]) line(B.x + s * (B.hw + BW * 0.5), ANHOR.z0 - 4, B.x + s * (B.hw + BW * 0.5), ANHOR.z1 + 4); // мосты через Анхор
     // Западный берег: по тротуару вокруг каждого квартала (по середине тротуара), по набережной и по мостам
-    for (const B of WBRIDGES) for (const s of [-1, 1]) line1(B.x0 - 4, B.z + s * (B.hw + BW * 0.5), B.xs + 4, B.z + s * (B.hw + BW * 0.5));
+    for (const B of WBRIDGES) for (const s of [-1, 1]) { const zz = B.z + s * (B.hw + BW * 0.5); if (VIA.BX && Math.abs(B.z - VIA.bz) < 1) { line1(B.x0 - 4, zz, VIA.bx - 6.5, zz); line1(VIA.bx + 6.5, zz, B.xs + 4, zz); } else line1(B.x0 - 4, zz, B.xs + 4, zz); } // у съездов-петель эстакады тротуар прерывается
     const poly = (pts, closed) => { const C = cumOf(closed ? pts.concat([pts[0]]) : pts), p = { closed, pts, cum: C, len: C[C.length - 1], links: [], few: true }; if (p.len > 8) P.push(p); return p; };
     for (const b of WB.blocks) if (b.curb) poly(b.lot ? offsetLine(b.curb, SW * 0.5, true) : b.curb.map(q => q.slice()), true);
     { // набережная вдоль кольца — посередине между бордюром и краем суши; мосты рвут её на куски

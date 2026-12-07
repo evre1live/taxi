@@ -1,7 +1,7 @@
 // Западный берег (этап 10.3): земля, тротуары кварталов любой формы, набережная с балюстрадой, мосты, разметка,
 // пальмы и фонари вдоль улиц под любыми углами. План (улицы, кварталы, суша) — в west.js, граф — в map.js.
 import * as THREE from 'three';
-import { WB, WBRIDGES, nodes, edges, armOffsets, edgePoint, CURB, WATER_Y, SW, BW, addSeg, addCircle, pois, XF, WPOI } from './map.js';
+import { WB, WBRIDGES, VIA, RT, nodes, edges, armOffsets, edgePoint, CURB, WATER_Y, SW, BW, addSeg, addCircle, pois, XF, WPOI } from './map.js';
 import { C } from './config.js';
 import { rng, shade, WXF } from './geom.js';
 import { flat } from './ground.js';
@@ -179,6 +179,10 @@ function bridge(world, B, R) {
   const xb = B.xs, zN = B.z - B.half, zS = B.z + B.half, stone = 0xf3c4a8, stoneD = 0xd59c88, trim = 0xfff0e2;
   const xa = Math.max(xe(zN), xe(zS), xe(B.z)) + 0.5, xMin = Math.min(xe(zN), xe(zS)) - 1.5, Lb = xb - xa;
   const np = Math.max(2, Math.round(Lb / 30)), piers = []; for (let k = 1; k < np; k++) piers.push(xa + Lb * k / np);
+  // у моста бульвара Заката посреди реки — съезды-петли эстакады (этап 10.4): там нет тротуара, бордюра и парапета
+  const gaps = VIA.BX && Math.abs(B.z - VIA.bz) < 1 ? [[VIA.bx - RT.st.hw - 0.9, VIA.bx + RT.st.hw + 0.9]] : [];
+  const cut = (x0, x1) => { let out = [[x0, x1]]; for (const [g0, g1] of gaps) out = out.flatMap(([a, b]) => b <= g0 || a >= g1 ? [[a, b]] : [[a, Math.min(b, g0)], [Math.max(a, g1), b]].filter(([u, v]) => v - u > 0.05)); return out; };
+  const underVia = (x) => Math.abs(x - VIA.vx) < RT.fwy.hw + 2.5; // под эстакадой фонарь на тумбе не нужен
   { // у берега настил — точно по краю суши (по его точкам между широтами z0 и z1), без щелей
     const chain = (z0, z1) => { const P = [[xe(z0), z0]]; for (const q of L) if (q[1] > z0 && q[1] < z1 && q[0] > B.x0 - 30) P.push(q); P.push([xe(z1), z1]); return P.sort((u, v) => u[1] - v[1]); };
     const ch = world.at(xa, B.z), zr0 = B.z - B.hw, zr1 = B.z + B.hw;
@@ -188,11 +192,12 @@ function bridge(world, B, R) {
   for (let x = xa; x < xb - 0.01; x += 12) { // настил: проезжая часть и тротуары кусками по чанкам
     const x1 = Math.min(xb, x + 12), ch = world.at((x + x1) / 2, B.z);
     ch.road.rect(x, B.z - B.hw, x1, B.z + B.hw, 0, RS, C.asphaltDark);
-    for (const [z0, z1] of [[zN, B.z - B.hw], [B.z + B.hw, zS]]) ch.tile.rect(x, z0, x1, z1, CURB, TS, C.prom);
+    for (const [u0, u1] of cut(x, x1)) for (const [z0, z1] of [[zN, B.z - B.hw], [B.z + B.hw, zS]]) ch.tile.rect(u0, z0, u1, z1, CURB, TS, C.prom);
   }
-  for (const [zz, s] of [[B.z - B.hw, 1], [B.z + B.hw, -1]]) for (let x = xe(zz); x < xb - 0.01; x += 12) {
-    const x1 = Math.min(xb, x + 12), ch = world.at((x + x1) / 2, zz);
-    face(ch.main, [x, zz], [x1, zz], 0, CURB, [0, s], C.curbSide); flat(ch.main, [x, zz], [x1, zz], [x1, zz - s * 0.28], [x, zz - s * 0.28], CURB + 0.004, C.curb);
+  for (const [zz, s] of [[B.z - B.hw, 1], [B.z + B.hw, -1]]) for (let x = xe(zz); x < xb - 0.01; x += 12) for (const [x0, x1] of cut(x, Math.min(xb, x + 12))) {
+    const ch = world.at((x0 + x1) / 2, zz);
+    face(ch.main, [x0, zz], [x1, zz], 0, CURB, [0, s], C.curbSide); flat(ch.main, [x0, zz], [x1, zz], [x1, zz - s * 0.28], [x0, zz - s * 0.28], CURB + 0.004, C.curb);
+    for (const g of gaps) for (const gx of g) if (gx > x0 - 0.06 && gx < x1 + 0.06 && Math.abs(gx - (gx === g[0] ? x1 : x0)) < 0.06) face(ch.main, [gx, zz], [gx, zz - s * (B.half - B.hw)], 0, CURB, [gx === g[0] ? 1 : -1, 0], C.curbSide); // торец тротуара у съезда
   }
   for (let x = xMin; x < xb - 0.01; x += 12) { // тело моста (у берега уходит под сушу)
     const x1 = Math.min(xb, x + 12), b = world.at((x + x1) / 2, B.z).main;
@@ -202,14 +207,14 @@ function bridge(world, B, R) {
   for (const px of piers) { const b = world.at(px, B.z).main; b.box2(px - 1.8, WATER_Y - 1, zN - 1.2, px + 1.8, -1.2, zS + 1.2, stone, {}); b.box2(px - 2.1, WATER_Y - 1, zN - 1.5, px + 2.1, WATER_Y + 0.5, zS + 1.5, stoneD, {}); }
   for (const [zz, s] of [[zN + 0.25, -1], [zS - 0.25, 1]]) {
     const x0 = xe(zz) + 0.3;
-    for (let x = x0; x < xb - 0.01; x += 12) { const x1 = Math.min(xb, x + 12), b = world.at((x + x1) / 2, zz).main; b.box2(x, CURB, zz - 0.25, x1, CURB + 0.95, zz + 0.25, stone, { top: shade(stone, 1.1) }); b.box2(x, CURB + 0.95, zz - 0.32, x1, CURB + 1.07, zz + 0.32, trim, {}); }
-    addSeg(x0, zz, xb, zz, 0.3, 'rail');
-    const cols = [x0 + 0.5, ...piers, xb - 0.8];
+    for (let x = x0; x < xb - 0.01; x += 12) for (const [u0, u1] of cut(x, Math.min(xb, x + 12))) { const b = world.at((u0 + u1) / 2, zz).main; b.box2(u0, CURB, zz - 0.25, u1, CURB + 0.95, zz + 0.25, stone, { top: shade(stone, 1.1) }); b.box2(u0, CURB + 0.95, zz - 0.32, u1, CURB + 1.07, zz + 0.32, trim, {}); }
+    for (const [u0, u1] of cut(x0, xb)) addSeg(u0, zz, u1, zz, 0.3, 'rail');
+    const cols = [x0 + 0.5, ...piers.filter(px => cut(px - 0.8, px + 0.8).length === 1 && cut(px - 0.8, px + 0.8)[0][1] - cut(px - 0.8, px + 0.8)[0][0] > 1.55), ...gaps.flat().map((gx, k) => gx + (k % 2 ? 0.65 : -0.65)), xb - 0.8].sort((a, b) => a - b);
     cols.forEach((px, i) => {
       const b = world.at(px, zz).main;
       b.box(px, CURB, zz, 1.3, 1.5, 1.0, shade(stone, 0.96), { top: trim }); b.box(px, CURB + 1.5, zz, 1.5, 0.14, 1.2, trim);
       if (i === 0 || i === cols.length - 1) { b.box(px, CURB + 1.64, zz, 1.0, 0.36, 0.8, 0xd9694a, { top: 0x5a3a2c }); bougainvillea(b, px, CURB + 2.0, zz, 1.1, 0.6, 0.9, 3950 + i + Math.round(B.z), { dens: 1.6, hang: 2 }); }
-      else lampAt(world, px, zz, 0, -s, { collide: false, y: CURB + 1.64 });
+      else if (!underVia(px)) lampAt(world, px, zz, 0, -s, { collide: false, y: CURB + 1.64 });
       addCircle(px, zz, 0.75, 'pier');
     });
   }

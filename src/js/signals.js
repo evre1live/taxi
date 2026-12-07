@@ -17,7 +17,7 @@ export class Signals {
     this.time = 0; this.list = []; this.heads = []; this.arms = [];
     for (const n of nodes) {
       n.sig = null;
-      if (n.out.length !== 4 || n.gen) continue; // перекрёстки Западного берега — без светофоров
+      if (n.out.length !== 4 || n.gen || n.sea) continue; // перекрёстки Западного берега и развязки над водой — без светофоров
       n.sig = { off: (n.i * 7.5 + n.j * 7.6) % SIG.T, h: 'r', v: 'r', hRed: 0, vRed: 0, arms: [] };
       this.list.push(n);
     }
