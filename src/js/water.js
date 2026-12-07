@@ -1,11 +1,11 @@
 // Вода: бирюзовая, с сеткой бликов, пеной у берега и искрами заката.
 import * as THREE from 'three';
-import { MAIN, EAST, BOUNDS, WATER_Y, BEACH } from './map.js';
+import { ISLANDS, BOUNDS, WATER_Y, BEACH } from './map.js';
 import { U } from './gfx.js';
 import { C } from './config.js';
 
 function landMask() {
-  const W = 1024, H = 640;
+  const W = 1024, H = Math.round(W * (BOUNDS.z1 - BOUNDS.z0) / (BOUNDS.x1 - BOUNDS.x0) / 8) * 8; // метр на точку — по обеим осям одинаково
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   const sx = W / (BOUNDS.x1 - BOUNDS.x0), sz = H / (BOUNDS.z1 - BOUNDS.z0);
@@ -13,7 +13,7 @@ function landMask() {
   const b = base.getContext('2d');
   b.fillStyle = '#000'; b.fillRect(0, 0, W, H); b.fillStyle = '#fff';
   const rect = (r) => b.fillRect((r.x0 - BOUNDS.x0) * sx, (r.z0 - BOUNDS.z0) * sz, (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sz);
-  rect(MAIN); rect(EAST); rect({ x0: BEACH.x0 - 1, x1: BEACH.x1 - 5, z0: BEACH.z0, z1: BEACH.z1 });
+  for (const I of ISLANDS) rect(I); rect({ x0: BEACH.x0 - 1, x1: BEACH.x1 - 5, z0: BEACH.z0, z1: BEACH.z1 });
   // размытие через уменьшение и обратное растяжение (работает во всех браузерах)
   const blur = (k) => {
     const s = document.createElement('canvas'); s.width = Math.max(2, W / k | 0); s.height = Math.max(2, H / k | 0);

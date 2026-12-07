@@ -529,6 +529,36 @@
       ],
       "concept": "a904f7f5-f2f6-4840-8518-b5142c362113",
       "model": "81f7b555-d08f-4b14-8e28-845641fcafa0"
+    },
+    "lm-chimes": {
+      "concepts": [
+        {
+          "task": "bcef3934-049f-4025-8bd5-3a5a686017e3",
+          "file": "art/tripo/raw/lm-chimes-concept1.png"
+        }
+      ],
+      "concept": "bcef3934-049f-4025-8bd5-3a5a686017e3",
+      "model": "f9fb193f-d59f-4a6b-a4bf-03477ac840c0"
+    },
+    "lm-stadium": {
+      "concepts": [
+        {
+          "task": "966ac307-52a1-4f64-8fcd-459e811ea803",
+          "file": "art/tripo/raw/lm-stadium-concept1.png"
+        }
+      ],
+      "concept": "966ac307-52a1-4f64-8fcd-459e811ea803",
+      "model": "2b591c51-73a9-4707-a87a-400ae38bb117"
+    },
+    "lm-bazaar": {
+      "concepts": [
+        {
+          "task": "75d1b1ae-8844-4124-8f4d-ad525a82f540",
+          "file": "art/tripo/raw/lm-bazaar-concept1.png"
+        }
+      ],
+      "concept": "75d1b1ae-8844-4124-8f4d-ad525a82f540",
+      "model": "6caa3bef-e467-4684-8632-9ff267d9c995"
     }
   },
   "ledger": [
@@ -1377,6 +1407,48 @@
       "label": "lm-detail модель",
       "type": "image_to_model",
       "task": "81f7b555-d08f-4b14-8e28-845641fcafa0",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T12:00:07.939Z",
+      "label": "lm-chimes образец",
+      "type": "generate_image",
+      "task": "bcef3934-049f-4025-8bd5-3a5a686017e3",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T12:00:59.447Z",
+      "label": "lm-stadium образец",
+      "type": "generate_image",
+      "task": "966ac307-52a1-4f64-8fcd-459e811ea803",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T12:01:59.090Z",
+      "label": "lm-bazaar образец",
+      "type": "generate_image",
+      "task": "75d1b1ae-8844-4124-8f4d-ad525a82f540",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-07T12:04:29.887Z",
+      "label": "lm-chimes модель",
+      "type": "image_to_model",
+      "task": "f9fb193f-d59f-4a6b-a4bf-03477ac840c0",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T12:04:54.444Z",
+      "label": "lm-stadium модель",
+      "type": "image_to_model",
+      "task": "2b591c51-73a9-4707-a87a-400ae38bb117",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-07T12:05:22.007Z",
+      "label": "lm-bazaar модель",
+      "type": "image_to_model",
+      "task": "6caa3bef-e467-4684-8632-9ff267d9c995",
       "credits": 40
     }
   ]

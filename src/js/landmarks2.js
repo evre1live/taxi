@@ -13,6 +13,7 @@ import { neonBB, neonOn, letters, stanchion, rope, scooter, annex, stringLights,
 import { placeModel } from './sites.js';
 import { MODELS } from './models.js';
 import { carSolid } from './vehicles.js';
+import { districtPlan } from './district.js';
 
 export function makeArt2(atlas, A) {
   A.hall = letters(atlas, 'МЭРИЯ', { px: 84, fg: '#fff6ea', stroke: '#7a3a2a' });
@@ -26,6 +27,10 @@ export function makeArt2(atlas, A) {
   A.detail2 = board2(atlas, 'ДЕТЕЙЛИНГ', 'ГЛЯНЕЦ', BD.w / BD.h, dst);
   A.service = board2(atlas, 'АВТОСЕРВИС', 'ТУРБО', BS.w / BS.h, { bg: '#2a2230', border: '#ff7a2f', fg: '#ffc93a', fg2: '#fff6ea' });
   A.dealer2 = letters(atlas, 'МОДЕРН', { px: 90, fg: '#fff6ea', stroke: '#2f8f86' });
+  // и в Новом городе (этап 9.2)
+  A.detail3 = board2(atlas, 'ДЕТЕЙЛИНГ', 'ЮНУСАБАД', BD.w / BD.h, dst);
+  A.service2 = board2(atlas, 'АВТОСЕРВИС', 'ЧИЛАНЗАР', BS.w / BS.h, { bg: '#2a2230', border: '#ff7a2f', fg: '#ffc93a', fg2: '#fff6ea' });
+  A.dealer3 = letters(atlas, 'СИТИ', { px: 90, fg: '#fff6ea', stroke: '#3f86d8' });
   A.casino = letters(atlas, 'КАЗИНО', { px: 84, fg: '#ffe08a', stroke: '#7a1a4a' });
   A.fortuna = atlas.neon('Фортуна', { px: 110, color: '#ffd84a', pad: 0.35 });
   A.neon = atlas.neon('Неон', { px: 120, color: '#5fe0ff', pad: 0.35 });
@@ -382,7 +387,7 @@ function dealer2Lot(world, A, id) {
     paveRect(world, x0, hz1 + 0.02, Math.min(x1, hx1 + 3.4), z1, 0xf0e4d6);
     // буквы на краю крыши
     const ry = M.H - CURB - 0.08;
-    tb.setM(frameS(cx, hz1 + 0.06)); signQuad(tb, A.dealer2, (M.wall[0] + M.wall[2]) / 2, ry, 1.25, 0); tb.setM(null);
+    tb.setM(frameS(cx, hz1 + 0.06)); signQuad(tb, A[id], (M.wall[0] + M.wall[2]) / 2, ry, 1.25, 0); tb.setM(null);
     halo(ch.halo, cx, M.H + 0.6, hz1 + 1.0, 7.5, 0x173a36);
     // площадка с машинами на продажу
     const fb = world.at((x0 + cx + V.x0) / 2, z1 - 4).main, cols = [0xff8fa8, 0x5fb8ff, 0xffd98a, 0x8fd9bb, 0xfff6ea], kinds = ['conv', 'sedan', 'wagon'];
@@ -802,6 +807,7 @@ export function buildPlan(world, A) {
     M00: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge'), S3: detailShop(world, A, 'detail2') } }, M31: { tpl: 'rows', ov: { S2: gasStation(world, A, 'gas') } }, M22: { tpl: 'rows' },
     E12: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge2'), S3: serviceShop(world, A, 'service') } },
     M20: { ov: { SE: detailShop(world, A, 'detail') } }, // прачечная в SW этого квартала — в main.js
+    ...districtPlan(world, A, { gasStation, serviceShop, detailShop, dealer2Lot }), // Новый город (district.js)
   };
   return { plan, shore };
 }

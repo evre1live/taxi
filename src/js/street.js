@@ -1,5 +1,5 @@
 // Улицы: пальмы в лунках, фонари, скамейки, ограждения набережных.
-import { nodes, edges, armOffsets, surface, SW, PW, CURB, pois, MAIN, EAST, BRIDGES, addCircle, addRect, VX, HZ, corners, WATER_Y } from './map.js';
+import { nodes, edges, armOffsets, surface, SW, PW, CURB, pois, ISLANDS, BRIDGES, addCircle, addRect, VX, HZ, corners, WATER_Y } from './map.js';
 import { C, CAM, CF, CR } from './config.js';
 import { rng, shade, WET } from './geom.js';
 import { PROTO, halo, pool, GL } from './props.js';
@@ -117,7 +117,7 @@ export function buildShores(world, gaps) {
     for (const [g0, g1] of g) { seg(cur, g0); cur = Math.max(cur, g1); }
     seg(cur, a1);
   };
-  for (const [isl, name] of [[MAIN, 'M'], [EAST, 'E']]) {
+  for (const isl of ISLANDS) { const name = isl.id;
     run(isl.z0 + inset, isl.x0 + inset, isl.x1 - inset, true, name + 'N');
     run(isl.z1 - inset, isl.x0 + inset, isl.x1 - inset, true, name + 'S');
     run(isl.x0 + inset, isl.z0 + inset, isl.z1 - inset, false, name + 'W');

@@ -53,4 +53,5 @@ export function attachModel(world, S, m) {
 // вращающиеся модели (карусель): крутим только рядом с камерой
 export function spinSites(world, dt, cx, cz) {
   for (const S of world.sites) if (S.spin && S.mesh && Math.abs(S.x - cx) < 90 && Math.abs(S.z - cz) < 90) { S.mesh.rotation.y += S.spin * dt; S.mesh.updateMatrix(); }
+  for (const f of world.anims || []) f(dt, cx, cz); // колесо обозрения и прочее, что движется само (district.js)
 }

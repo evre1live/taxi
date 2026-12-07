@@ -1,4 +1,4 @@
-// Карта Пальма-Бэй: два острова, сетка дорог, кварталы, точки посадки и высадки, граф дорог.
+// Карта Пальма-Бэй: три острова, сетка дорог, кварталы, точки посадки и высадки, граф дорог.
 export const SW = 4.6;      // тротуар
 export const PW = 6.0;      // набережная
 export const BW = 3.4;      // тротуар на мосту
@@ -8,35 +8,46 @@ export const RT = { ave: { hw: 6.4, lanes: 2, lw: 3.2 }, st: { hw: 3.7, lanes: 1
 
 export const VX = [-150, -75, 0, 75, 150, 214, 288, 362];
 export const VT = ['st', 'st', 'ave', 'st', 'st', 'st', 'st', 'st'];
-export const HZ = [-114, -38, 38, 114];
-export const HT = ['st', 'st', 'ave', 'st'];
+// ряды 4…6 — Новый город (этап 9.2): к югу от центра, за каналом Анхор
+export const HZ = [-114, -38, 38, 114, 169.4, 245.4, 321.4];
+export const HT = ['st', 'st', 'ave', 'st', 'st', 'ave', 'st'];
 export const VNAME = ['Западная набережная', 'ул. Коралловая', 'Океан-драйв', 'ул. Мятная', 'Канальная наб.', 'Портовая наб.', 'ул. Рио', 'Пляжный променад'];
-export const HNAME = ['Северная набережная', 'ул. Лимонная', 'бульвар Заката', 'Южная набережная'];
+export const HNAME = ['Северная набережная', 'ул. Лимонная', 'бульвар Заката', 'Южная набережная', 'наб. Анхора', 'проспект Навои', 'наб. Бозсу'];
 
 const vhw = i => RT[VT[i]].hw, hhw = j => RT[HT[j]].hw;
 export const vWest = i => (i === 0 || i === 5) ? PW : SW;
 export const vEast = i => (i === 4 || i === 7) ? PW : SW;
-export const hNorth = j => j === 0 ? PW : SW;
-export const hSouth = j => j === 3 ? PW : SW;
+export const hNorth = j => (j === 0 || j === 4) ? PW : SW;
+export const hSouth = j => (j === 3 || j === 6) ? PW : SW;
 
-export const Z0 = HZ[0] - hhw(0) - PW, Z1 = HZ[3] + hhw(3) + PW;           // берега по z
-export const MAIN = { x0: VX[0] - vhw(0) - PW, x1: VX[4] + vhw(4) + PW, z0: Z0, z1: Z1 };
-export const EAST = { x0: VX[5] - vhw(5) - PW, x1: VX[7] + vhw(7) + PW, z0: Z0, z1: Z1 };
+// острова: столбцы улиц i0…i1 и ряды j0…j1; суша — до края набережных
+export const ISLANDS = [{ id: 'M', i0: 0, i1: 4, j0: 0, j1: 3 }, { id: 'E', i0: 5, i1: 7, j0: 0, j1: 3 }, { id: 'S', i0: 0, i1: 4, j0: 4, j1: 6 }];
+for (const I of ISLANDS) Object.assign(I, { x0: VX[I.i0] - vhw(I.i0) - PW, x1: VX[I.i1] + vhw(I.i1) + PW, z0: HZ[I.j0] - hhw(I.j0) - PW, z1: HZ[I.j1] + hhw(I.j1) + PW });
+export const islandOf = (i, j) => ISLANDS.find(I => i >= I.i0 && i <= I.i1 && j >= I.j0 && j <= I.j1) || null;
+export const Z0 = HZ[0] - hhw(0) - PW, Z1 = HZ[3] + hhw(3) + PW;           // берега центра и восточного острова по z
+export const MAIN = ISLANDS[0], EAST = ISLANDS[1], SOUTH = ISLANDS[2];
 export const CANAL = { x0: MAIN.x1, x1: EAST.x0 };
 export const BRIDGES = [
   { j: 1, z: HZ[1], hw: hhw(1), half: hhw(1) + BW, kind: 'stone' },
   { j: 2, z: HZ[2], hw: hhw(2), half: hhw(2) + BW, kind: 'truss' },
 ];
+// канал Анхор между центром и Новым городом и три моста через него — по улицам 1…3 (Океан-драйв — посередине)
+export const ANHOR = { x0: SOUTH.x0, x1: SOUTH.x1, z0: MAIN.z1, z1: SOUTH.z0 };
+export const VBRIDGES = [1, 2, 3].map(i => ({ i, x: VX[i], hw: vhw(i), half: vhw(i) + BW, kind: i === 2 ? 'arch' : 'stone' }));
 export const BEACH = { x0: EAST.x1, x1: EAST.x1 + 26, z0: Z0 + 6, z1: Z1 - 6 };
-export const BOUNDS = { x0: -260, x1: 470, z0: -230, z1: 230 };
+export const BOUNDS = { x0: -260, x1: 470, z0: -230, z1: 440 };
 
 const sameIsland = (a, b) => (a <= 4) === (b <= 4);
 
 // ---------- узлы и рёбра ----------
+// узлы центра и восточного острова — с прежними номерами (i * 4 + j), узлы Нового города — после них
 export const nodes = [];
 export const edges = [];
-for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) nodes.push({ id: i * 4 + j, i, j, x: VX[i], z: HZ[j], bx: vhw(i), bz: hhw(j), out: [] });
-export const nodeAt = (i, j) => nodes[i * 4 + j];
+const NODE = new Map();
+const addNode = (i, j) => { const n = { id: nodes.length, i, j, x: VX[i], z: HZ[j], bx: vhw(i), bz: hhw(j), out: [] }; nodes.push(n); NODE.set(i * 16 + j, n); };
+for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) addNode(i, j);
+for (let i = SOUTH.i0; i <= SOUTH.i1; i++) for (let j = SOUTH.j0; j <= SOUTH.j1; j++) addNode(i, j);
+export const nodeAt = (i, j) => NODE.get(i * 16 + j);
 function addEdge(a, b, type, kind, o = {}) {
   const dx = Math.sign(b.x - a.x), dz = Math.sign(b.z - a.z);
   const e = { id: edges.length, a: a.id, b: b.id, type, kind, hw: RT[type].hw, lanes: RT[type].lanes, lw: RT[type].lw, dx, dz, len: Math.hypot(b.x - a.x, b.z - a.z), ...o };
@@ -48,6 +59,10 @@ for (let j = 0; j < 4; j++) for (let i = 0; i < 7; i++) {
   if (!sameIsland(i, i + 1) && (j === 0 || j === 3)) continue;
   addEdge(nodeAt(i, j), nodeAt(i + 1, j), HT[j], 'h', { hj: j, bridge: !sameIsland(i, i + 1) });
 }
+// Новый город: мосты через Анхор, улицы вдоль и поперёк
+for (const B of VBRIDGES) B.edge = addEdge(nodeAt(B.i, 3), nodeAt(B.i, 4), VT[B.i], 'v', { vi: B.i, bridge: true }).id;
+for (let i = SOUTH.i0; i <= SOUTH.i1; i++) for (let j = SOUTH.j0; j < SOUTH.j1; j++) addEdge(nodeAt(i, j), nodeAt(i, j + 1), VT[i], 'v', { vi: i });
+for (let j = SOUTH.j0; j <= SOUTH.j1; j++) for (let i = SOUTH.i0; i < SOUTH.i1; i++) addEdge(nodeAt(i, j), nodeAt(i + 1, j), HT[j], 'h', { hj: j });
 // полуразмер перекрёстка вдоль направления движения
 export function boxHalf(node, dx, dz) { return dx !== 0 ? node.bx : node.bz; }
 // расстояние от центра узла до стоп-линии и до середины перехода вдоль плеча
@@ -59,38 +74,33 @@ export function armOffsets(node, e) {
 
 // ---------- кварталы ----------
 export const blocks = [];
-for (let i = 0; i < 7; i++) {
-  if (!sameIsland(i, i + 1)) continue;
-  for (let j = 0; j < 3; j++) {
-    const x0 = VX[i] + vhw(i) + vEast(i), x1 = VX[i + 1] - vhw(i + 1) - vWest(i + 1);
-    const z0 = HZ[j] + hhw(j) + hSouth(j), z1 = HZ[j + 1] - hhw(j + 1) - hNorth(j + 1);
-    const main = i <= 3;
-    blocks.push({ id: (main ? 'M' : 'E') + (main ? i : i - 5) + j, i, j, x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 });
-  }
+// id: буква острова, номер столбца и ряда кварталов на острове (M00…M32, E00…E12, S00…S31)
+for (const I of ISLANDS) for (let i = I.i0; i < I.i1; i++) for (let j = I.j0; j < I.j1; j++) {
+  const x0 = VX[i] + vhw(i) + vEast(i), x1 = VX[i + 1] - vhw(i + 1) - vWest(i + 1);
+  const z0 = HZ[j] + hhw(j) + hSouth(j), z1 = HZ[j + 1] - hhw(j + 1) - hNorth(j + 1);
+  blocks.push({ id: I.id + (i - I.i0) + (j - I.j0), i, j, isl: I.id, x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 });
 }
 export const blockById = id => blocks.find(b => b.id === id);
 
 // ---------- классификация точки ----------
 export function onBridge(x, z) {
-  if (x <= CANAL.x0 || x >= CANAL.x1) return null;
-  for (const b of BRIDGES) if (Math.abs(z - b.z) < b.half) return b;
+  if (x > CANAL.x0 && x < CANAL.x1 && z > Z0 && z < Z1) { for (const b of BRIDGES) if (Math.abs(z - b.z) < b.half) return b; return null; }
+  if (z > ANHOR.z0 && z < ANHOR.z1 && x > ANHOR.x0 && x < ANHOR.x1) for (const b of VBRIDGES) if (Math.abs(x - b.x) < b.half) return b;
   return null;
 }
-export function isLand(x, z) {
-  if (z < Z0 || z > Z1) return false;
-  if (x >= MAIN.x0 && x <= MAIN.x1) return true;
-  if (x >= EAST.x0 && x <= EAST.x1) return true;
-  return !!onBridge(x, z);
-}
+export function islandAt(x, z) { for (const I of ISLANDS) if (x >= I.x0 && x <= I.x1 && z >= I.z0 && z <= I.z1) return I; return null; }
+export function isLand(x, z) { return !!islandAt(x, z) || !!onBridge(x, z); }
 function hSpanHas(j, x, pad) {
   if (j === 1 || j === 2) return x > VX[0] - pad && x < VX[7] + pad;
-  return (x > VX[0] - pad && x < VX[4] + pad) || (x > VX[5] - pad && x < VX[7] + pad);
+  for (const I of ISLANDS) if (j >= I.j0 && j <= I.j1 && x > VX[I.i0] - pad && x < VX[I.i1] + pad) return true;
+  return false;
 }
 // 'road' | 'walk' | 'block' | 'water'
 export function surface(x, z) {
   if (!isLand(x, z)) return 'water';
-  for (let i = 0; i < 8; i++) if (Math.abs(x - VX[i]) < vhw(i) && z > HZ[0] - hhw(0) && z < HZ[3] + hhw(3)) return 'road';
-  for (let j = 0; j < 4; j++) if (Math.abs(z - HZ[j]) < hhw(j) && hSpanHas(j, x, j === 1 || j === 2 ? vhw(0) : 3.7)) return 'road';
+  for (const I of ISLANDS) if (z > HZ[I.j0] - hhw(I.j0) && z < HZ[I.j1] + hhw(I.j1)) for (let i = I.i0; i <= I.i1; i++) if (Math.abs(x - VX[i]) < vhw(i)) return 'road';
+  for (const B of VBRIDGES) if (Math.abs(x - B.x) < B.hw && z > HZ[3] && z < HZ[4]) return 'road'; // мост и съезды поперёк набережных
+  for (let j = 0; j < HZ.length; j++) if (Math.abs(z - HZ[j]) < hhw(j) && hSpanHas(j, x, j === 1 || j === 2 ? vhw(0) : 3.7)) return 'road';
   for (const b of blocks) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return 'block';
   return 'walk';
 }
@@ -121,9 +131,10 @@ export function cornerAt(x, z) {
 export function groundCells() {
   const xs = new Set(), zs = new Set();
   for (let i = 0; i < 8; i++) { const h = vhw(i); [VX[i] - h - vWest(i), VX[i] - h, VX[i] + h, VX[i] + h + vEast(i)].forEach(v => xs.add(+v.toFixed(3))); }
-  for (let j = 0; j < 4; j++) { const h = hhw(j); [HZ[j] - h - hNorth(j), HZ[j] - h, HZ[j] + h, HZ[j] + h + hSouth(j)].forEach(v => zs.add(+v.toFixed(3))); }
+  for (let j = 0; j < HZ.length; j++) { const h = hhw(j); [HZ[j] - h - hNorth(j), HZ[j] - h, HZ[j] + h, HZ[j] + h + hSouth(j)].forEach(v => zs.add(+v.toFixed(3))); }
   for (const b of BRIDGES) { zs.add(+(b.z - b.half).toFixed(3)); zs.add(+(b.z + b.half).toFixed(3)); }
-  [MAIN.x0, MAIN.x1, EAST.x0, EAST.x1].forEach(v => xs.add(+v.toFixed(3)));
+  for (const b of VBRIDGES) { xs.add(+(b.x - b.half).toFixed(3)); xs.add(+(b.x + b.half).toFixed(3)); }
+  for (const I of ISLANDS) { xs.add(+I.x0.toFixed(3)); xs.add(+I.x1.toFixed(3)); zs.add(+I.z0.toFixed(3)); zs.add(+I.z1.toFixed(3)); }
   const X = [...xs].sort((a, b) => a - b), Z = [...zs].sort((a, b) => a - b);
   const cells = [];
   for (let a = 0; a < X.length - 1; a++) for (let b = 0; b < Z.length - 1; b++) {
@@ -218,6 +229,16 @@ addPoi('dealer2', 'Автосалон «Модерн»', stopH(1, 343, 'N'), { f
 addPoi('service', 'Автосервис «Турбо»', stopH(3, 345, 'N'), { func: 'service', short: 'Автосервис', svc: true, model: 'service' });
 addPoi('detail', 'Детейлинг «Блеск»', stopH(1, 54, 'N'), { func: 'detail', short: 'Детейлинг', svc: true, model: 'detail' });
 addPoi('detail2', 'Детейлинг «Глянец»', stopH(1, -92.5, 'N'), { func: 'detail', short: 'Детейлинг', svc: true, model: 'detail' });
+// Новый город (этап 9.2): сквер, парк, базар и стадион — адреса для пассажиров (собраны из кода, своей модели нет);
+// заправка и места для машины — те же модели, что в центре
+addPoi('square', 'Сквер «Куранты»', stopH(5, -39, 'N'), { short: 'Сквер «Куранты»' });
+addPoi('lake', 'Парк «Анхор»', stopH(5, 39, 'N'));
+addPoi('bazaar', 'Базар «Чорсу»', stopH(6, -112, 'N'), { short: 'Базар' });
+addPoi('stadium', 'Стадион «Хумо»', stopH(6, 39, 'N'), { short: 'Стадион' });
+addPoi('gas3', 'Заправка «Анхор»', stopH(5, 97, 'N'), { func: 'fuel', short: 'Заправка', svc: true, model: 'gas' });
+addPoi('service2', 'Автосервис «Чиланзар»', stopH(5, 127, 'N'), { func: 'service', short: 'Автосервис', svc: true, model: 'service' });
+addPoi('detail3', 'Детейлинг «Юнусабад»', stopH(6, -36.6, 'N'), { func: 'detail', short: 'Детейлинг', svc: true, model: 'detail' });
+addPoi('dealer3', 'Автосалон «Сити»', stopH(6, 130, 'N'), { func: 'shop', short: 'Автосалон', svc: true, model: 'dealer2' });
 // что делают в месте для машины — в подсказке у входа и на экранах
 export const PLACE_DO = { shop: 'продажа машин', service: 'улучшения', detail: 'ремонт и покраска' };
 export const rides = pois.filter(p => !p.svc); // адреса, между которыми ездят пассажиры

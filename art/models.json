@@ -1863,6 +1863,101 @@
    "name": "Полицейский",
    "h": 1.8,
    "prompt": "a police officer, a man with short dark brown hair and light tan skin, wearing a plain bright green short-sleeve uniform shirt with a small gold badge on the chest, plain royal blue uniform trousers, a black belt, black boots and a dark navy peaked police cap"
+  },
+  {
+   "id": "lm-chimes",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Куранты",
+   "poi": "square",
+   "from": "lm-rio#1",
+   "prompt": "a cute cartoon clock tower for a round city square: a slender square cream stucco tower on a low stone plinth, teal pilasters at the corners, a tall arched doorway at the bottom, four round white clock faces with golden rims near the top, a teal cornice and a small teal dome with a golden spire on top, flower boxes with pink flowers by the doorway. No people, no text, no logos",
+   "h": 17,
+   "yaw": -90,
+   "glow": [
+    {
+     "hue": [
+      30,
+      56
+     ],
+     "sat": 0.55,
+     "val": 0.6,
+     "k": 0.9,
+     "min": 3,
+     "y": [
+      4,
+      15.5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lm-bazaar",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Базар «Чорсу»",
+   "poi": "bazaar",
+   "from": "lm-rio#1",
+   "prompt": "a round bazaar market hall in Central Asian style: a large turquoise-blue dome with thin golden ornament lines on top of a round sandstone drum, a ring of tall arched entrances with dark wooden doors around the drum, a small lantern with a golden finial on the top of the dome, a few colorful striped market awnings and fruit crates around the base. No people, no text, no logos",
+   "w": 26,
+   "yaw": 0,
+   "glow": [
+    {
+     "hue": [
+      38,
+      64
+     ],
+     "sat": 0.45,
+     "val": 0.78,
+     "k": 1,
+     "min": 3,
+     "y": [
+      1.2,
+      5.0
+     ]
+    },
+    {
+     "hue": [
+      30,
+      56
+     ],
+     "sat": 0.55,
+     "val": 0.6,
+     "k": 0.8,
+     "min": 3,
+     "y": [
+      18.5,
+      25
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lm-stadium",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Стадион «Хумо»",
+   "poi": "stadium",
+   "from": "lm-rio#1",
+   "prompt": "a small cartoon football stadium seen from above at an angle: an oval bowl of tiered stands with seats in teal, white and pink stripes around a bright green pitch with white lines, a curved white roof canopy over one long side, four tall floodlight masts at the corners, a cream outer wall with arched entrance gates. No people, no text, no logos",
+   "w": 46,
+   "yaw": 0,
+   "glow": [
+    {
+     "hue": [
+      0,
+      360
+     ],
+     "sat": 0.0,
+     "val": 0.72,
+     "k": 1,
+     "min": 3,
+     "y": [
+      19,
+      27
+     ]
+    }
+   ]
   }
  ]
 }

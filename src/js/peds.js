@@ -1,5 +1,5 @@
 // Пешеходы: гуляют вокруг кварталов и по набережным, переходят по «зебрам», отскакивают от машины.
-import { blocks, CURB, MAIN, EAST, BRIDGES, CANAL, PW, VX, HZ, RT, VT, HT, BW, nodes } from './map.js';
+import { blocks, CURB, ISLANDS, BRIDGES, VBRIDGES, CANAL, ANHOR, PW, VX, HZ, RT, VT, HT, BW, nodes } from './map.js';
 import { rng } from './geom.js';
 import { randomLook } from './people.js';
 
@@ -43,12 +43,13 @@ export class Peds {
     // набережные
     const line = (x0, z0, x1, z1) => { const p = { closed: false, pts: [[x0, z0], [x1, z1]], len: Math.hypot(x1 - x0, z1 - z0), links: [] }; P.push(p); return p; };
     const hv = i => RT[VT[i]].hw, hh = j => RT[HT[j]].hw;
-    for (const [isl, i0, i1] of [[MAIN, 0, 4], [EAST, 5, 7]]) {
-      const m = PW * 0.55;
-      line(isl.x0 + 8, HZ[0] - hh(0) - m, isl.x1 - 8, HZ[0] - hh(0) - m); line(isl.x0 + 8, HZ[3] + hh(3) + m, isl.x1 - 8, HZ[3] + hh(3) + m);
+    for (const isl of ISLANDS) {
+      const m = PW * 0.55, { i0, i1, j0, j1 } = isl;
+      line(isl.x0 + 8, HZ[j0] - hh(j0) - m, isl.x1 - 8, HZ[j0] - hh(j0) - m); line(isl.x0 + 8, HZ[j1] + hh(j1) + m, isl.x1 - 8, HZ[j1] + hh(j1) + m);
       line(VX[i0] - hv(i0) - m, isl.z0 + 8, VX[i0] - hv(i0) - m, isl.z1 - 8); line(VX[i1] + hv(i1) + m, isl.z0 + 8, VX[i1] + hv(i1) + m, isl.z1 - 8);
     }
     for (const B of BRIDGES) for (const s of [-1, 1]) line(CANAL.x0 - 4, B.z + s * (B.hw + BW * 0.5), CANAL.x1 + 4, B.z + s * (B.hw + BW * 0.5));
+    for (const B of VBRIDGES) for (const s of [-1, 1]) line(B.x + s * (B.hw + BW * 0.5), ANHOR.z0 - 4, B.x + s * (B.hw + BW * 0.5), ANHOR.z1 + 4); // мосты через Анхор
     // расселить
     for (const p of P) {
       const n = p.closed ? 3 + (R() < 0.5 ? 1 : 0) : Math.max(1, Math.round(p.len / 75));
@@ -136,4 +137,4 @@ export class Peds {
 }
 const _o = { x: 0, z: 0, dx: 0, dz: 0 };
 export function turn(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * Math.min(1, k); }
-void randomLook; void EAST;
+void randomLook;

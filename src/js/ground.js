@@ -1,14 +1,14 @@
 // Земля: асфальт, тротуары со скруглёнными углами, бордюры, стенки набережных, разметка.
-import { groundCells, surface, CURB, WATER_Y, nodes, edges, armOffsets, onBridge, MAIN, EAST, VX, HZ, RT, VT, HT, pois, SW } from './map.js';
+import { groundCells, surface, CURB, WATER_Y, nodes, edges, armOffsets, onBridge, islandAt, MAIN, EAST, VX, HZ, RT, VT, HT, pois, SW } from './map.js';
 import { C } from './config.js';
 import { shade } from './geom.js';
 
 const RS = 1 / 12, TS = 1 / 8;
 
+// набережная: тротуар за крайними улицами острова
 function isProm(x, z) {
-  const zz = Math.abs(z) > 114 + 3.7;
-  if (x < MAIN.x1 + 1) return zz || x < VX[0] - 3.7 || x > VX[4] + 3.7;
-  return zz || x < VX[5] - 3.7 || x > VX[7] + 3.7;
+  const I = islandAt(x, z); if (!I) return true;
+  return x < VX[I.i0] - 3.7 || x > VX[I.i1] + 3.7 || z < HZ[I.j0] - RT[HT[I.j0]].hw || z > HZ[I.j1] + RT[HT[I.j1]].hw;
 }
 
 function flat(b, p0, p1, p2, p3, y, col, g = 0) {

@@ -1,8 +1,8 @@
 // Мини-карта: заранее нарисованный план города + маршрут, цель и стрелка игрока.
-import { MAIN, EAST, BEACH, CANAL, BRIDGES, VX, HZ, RT, VT, HT, blocks, pois } from './map.js';
+import { ISLANDS, BEACH, CANAL, BRIDGES, VBRIDGES, ANHOR, VX, HZ, RT, VT, HT, blocks, pois } from './map.js';
 import { CAM } from './config.js';
 
-const PX = 2, X0 = -230, Z0 = -190, W = 660, H = 380;
+const PX = 2, X0 = -230, Z0 = -190, W = 660, H = 545;
 
 export class Minimap {
   constructor(canvas) {
@@ -12,11 +12,15 @@ export class Minimap {
     const R = (x0, z0, x1, z1) => g.fillRect((x0 - X0) * PX, (z0 - Z0) * PX, (x1 - x0) * PX, (z1 - z0) * PX);
     g.fillStyle = '#3d5b63'; g.fillRect(0, 0, m.width, m.height);
     g.fillStyle = '#d9c9a0'; R(BEACH.x0, BEACH.z0, BEACH.x1 - 4, BEACH.z1);
-    g.fillStyle = '#6b3a4c'; R(MAIN.x0, MAIN.z0, MAIN.x1, MAIN.z1); R(EAST.x0, EAST.z0, EAST.x1, EAST.z1);
+    g.fillStyle = '#6b3a4c'; for (const I of ISLANDS) R(I.x0, I.z0, I.x1, I.z1);
     g.fillStyle = '#efcdb0';
     const hv = i => RT[VT[i]].hw + 1.2, hh = j => RT[HT[j]].hw + 1.2;
-    for (let i = 0; i < 8; i++) R(VX[i] - hv(i), HZ[0] - hh(0), VX[i] + hv(i), HZ[3] + hh(3));
-    for (let j = 0; j < 4; j++) { if (j === 1 || j === 2) R(VX[0] - hv(0), HZ[j] - hh(j), VX[7] + hv(7), HZ[j] + hh(j)); else { R(VX[0] - hv(0), HZ[j] - hh(j), VX[4] + hv(4), HZ[j] + hh(j)); R(VX[5] - hv(5), HZ[j] - hh(j), VX[7] + hv(7), HZ[j] + hh(j)); } }
+    for (const I of ISLANDS) {
+      for (let i = I.i0; i <= I.i1; i++) R(VX[i] - hv(i), HZ[I.j0] - hh(I.j0), VX[i] + hv(i), HZ[I.j1] + hh(I.j1));
+      for (let j = I.j0; j <= I.j1; j++) R(VX[I.i0] - hv(I.i0), HZ[j] - hh(j), VX[I.i1] + hv(I.i1), HZ[j] + hh(j));
+    }
+    for (const B of BRIDGES) R(CANAL.x0 - 2, B.z - B.hw - 1.2, CANAL.x1 + 2, B.z + B.hw + 1.2);
+    for (const B of VBRIDGES) R(B.x - B.hw - 1.2, ANHOR.z0 - 2, B.x + B.hw + 1.2, ANHOR.z1 + 2);
     for (const b of blocks) {
       g.fillStyle = b.id === 'M21' ? '#4f7257' : '#4a2236';
       const rr = 5 * PX, x = (b.x0 + 1.5 - X0) * PX, y = (b.z0 + 1.5 - Z0) * PX, w = (b.w - 3) * PX, h = (b.d - 3) * PX;
