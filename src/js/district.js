@@ -247,9 +247,10 @@ function lakePark(world, A) {
     for (const [dx, dz, a, c] of [[0.25, 0.35, 0.6, 0xff8fa8], [0.45, -0.25, 2.4, 0x5fb8ff], [-0.05, 0.55, -0.9, 0xffd98a]]) swanBoat(b, lx + dx * lrx, lz + dz * lrz, a, c);
     // дорожки: от ворот на юге, вдоль южного края, к колесу
     const wx = x1 - 12.5, wz = cz - 4;
-    paveRect(world, P.stop.x - 2.0, lz + lrz + 1, P.stop.x + 2.0, z1, path);
-    paveRect(world, x0 + 2, z1 - 6.4, x1 - 2, z1 - 3.6, path);
-    paveRect(world, wx - 2.0, wz + 5, wx + 2.0, z1 - 6.4, path);
+    const py = CURB + 0.05; // дорожки — поверх газона (он на 3 см выше тротуара) и площадки колеса
+    paveRect(world, P.stop.x - 2.0, lz + lrz + 1, P.stop.x + 2.0, z1, path, py);
+    paveRect(world, x0 + 2, z1 - 6.4, x1 - 2, z1 - 3.6, path, py);
+    paveRect(world, wx - 2.0, wz + 5, wx + 2.0, z1 - 6.4, path, py);
     b.cyl(wx, CURB + 0.02, wz, 6.2, 6.2, 0.02, 28, 0xffe9d0, {});
     ferrisWheel(world, wx, wz, { r: 9.0 });
     // ворота парка с буквами над входом

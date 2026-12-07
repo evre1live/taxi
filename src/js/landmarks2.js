@@ -7,7 +7,7 @@ import { building, frameS, frameE, glass, win, door, awning, signQuad, hipRoof, 
 import { rr } from './gfx.js';
 import { PROTO, GW, GN, GL, halo, glowQuad, pool, bougainvillea, umbrella, tableSet, crate, fruitTray, hedge } from './props.js';
 import { lampAt, palmPit } from './street.js';
-import { paveRect, grassRect, gardenStrip, yard, quadBlock, rowBlock } from './city.js';
+import { paveRect, grassRect, gardenStrip, yard, quadBlock, rowBlock, PAD_Y } from './city.js';
 import { flat } from './ground.js';
 import { neonBB, neonOn, letters, stanchion, rope, scooter, annex, stringLights, marketStall } from './landmarks.js';
 import { placeModel } from './sites.js';
@@ -313,10 +313,10 @@ function buckets(b, x, z, n = 2) {
 function backLot(world, x0, z0, x1, z1, R) {
   const w = x1 - x0, d = z1 - z0;
   if (w < 7 || d < 5.6) { if (w >= 3 && d >= 3) yard(world, x0, z0, x1, z1, R); return; }
-  paveRect(world, x0, z0, x1, z1, 0xd8cec8);
+  paveRect(world, x0, z0, x1, z1, 0xd8cec8, PAD_Y);
   const b = world.at((x0 + x1) / 2, (z0 + z1) / 2).main, n = Math.min(5, Math.floor((w - 1.2) / 3.1)), pz = z0 + Math.min(d, 6.2) / 2 + 0.1;
   const cols = [0xff8fa8, 0x5fb8ff, 0xffd98a, 0x8fd9bb, 0xfff6ea, 0xc9a0ff, 0xff7f66], kinds = ['sedan', 'wagon', 'conv', 'van'];
-  for (let i = 0; i <= n; i++) b.box(x0 + 0.6 + i * 3.1, CURB + 0.004, pz, 0.1, 0.01, 4.4, 0xfff6ea, { f: 4 });
+  for (let i = 0; i <= n; i++) b.box(x0 + 0.6 + i * 3.1, PAD_Y + 0.004, pz, 0.1, 0.01, 4.4, 0xfff6ea, { f: 4 });
   for (let i = 0; i < n; i++) {
     if (R() < 0.35) continue;
     const px = x0 + 0.6 + (i + 0.5) * 3.1, c = carSolid(R.pick(kinds), { body: R.pick(cols) });
@@ -334,7 +334,7 @@ function detailShop(world, A, id) {
     const V = vis('lm-detail'), cx = clampX(P.stop.x, x0 - V.x0 + 0.3, x1 - V.x1 - 0.3), open = V.open;
     const S = placeModel(world, 'lm-detail', 0, cx, z1 - 6.0); // перед боксами — площадка 6 м: на ней машина
     const [hx0, hz0, hx1, hz1] = S.rect, ch = world.at(cx, z1 - 3), b = ch.main, bay = (hx1 - hx0) / 4;
-    paveRect(world, Math.max(x0, hx0 - 1.6), hz1 + 0.02, Math.min(x1, hx1 + 1.6), z1, 0xe4eeee);
+    paveRect(world, Math.max(x0, hx0 - 1.6), hz1 + 0.02, Math.min(x1, hx1 + 1.6), z1, 0xe4eeee, PAD_Y);
     const bd = roofBoard(S, ch.sign, A[id]);
     halo(ch.halo, bd.x, bd.y, bd.z + 1.2, 5.6, 0x173a36);
     // машина на полировке — вдоль фасада перед левым боксом
@@ -361,8 +361,8 @@ function serviceShop(world, A, id) {
     const V = vis('lm-service'), cx = clampX(P.stop.x, x0 - V.x0 + 0.3, x1 - V.x1 - 0.3), open = V.open;
     const S = placeModel(world, 'lm-service', 0, cx, z1 - open - 0.4);
     const [hx0, hz0, hx1, hz1] = S.rect, ch = world.at(cx, z1 - 3), b = ch.main, bay = (hx1 - hx0) / 4;
-    paveRect(world, Math.max(x0, hx0 - 0.8), hz1 + 0.02, Math.min(x1, hx1 + 0.8), z1, 0xd2c4bc);
-    for (const [ox, oz, r] of [[-bay - 0.6, 1.4, 0.6], [bay + 0.4, 2.2, 0.5], [0.3, 0.9, 0.35]]) b.disc(cx + ox, CURB + 0.012, hz1 + oz, r, 9, 0x8a7068, { f: 4 });
+    paveRect(world, Math.max(x0, hx0 - 0.8), hz1 + 0.02, Math.min(x1, hx1 + 0.8), z1, 0xd2c4bc, PAD_Y);
+    for (const [ox, oz, r] of [[-bay - 0.6, 1.4, 0.6], [bay + 0.4, 2.2, 0.5], [0.3, 0.9, 0.35]]) b.disc(cx + ox, PAD_Y + 0.012, hz1 + oz, r, 9, 0x8a7068, { f: 4 });
     const bd = roofBoard(S, ch.sign, A[id]);
     halo(ch.halo, bd.x, bd.y, bd.z + 1.2, 5.2, 0x4a2a10);
     world.person(cx + 0.2, hz1 + open + 0.5, 0.3, { top: 0x2a2230, bottom: 0x2a2230, hat: 'cap', hatCol: 0xff7a2f, apron: 0xff7a2f, skin: 0xb07a55 });
@@ -384,7 +384,7 @@ function dealer2Lot(world, A, id) {
     const V = vis('lm-dealer2'), cx = clampX(P.stop.x, x0 - V.x0 + 7.5, x1 - V.x1 - 0.3), open = V.open;
     const S = placeModel(world, 'lm-dealer2', 0, cx, z1 - open - 0.4);
     const [hx0, hz0, hx1, hz1] = S.rect, ch = world.at(cx, z1 - 4), b = ch.main, tb = ch.sign;
-    paveRect(world, x0, hz1 + 0.02, Math.min(x1, hx1 + 3.4), z1, 0xf0e4d6);
+    paveRect(world, x0, hz1 + 0.02, Math.min(x1, hx1 + 3.4), z1, 0xf0e4d6, PAD_Y);
     // буквы на краю крыши
     const ry = M.H - CURB - 0.08;
     tb.setM(frameS(cx, hz1 + 0.06)); signQuad(tb, A[id], (M.wall[0] + M.wall[2]) / 2, ry, 1.25, 0); tb.setM(null);
@@ -420,7 +420,7 @@ function chargeStation(world, A, id) {
     const P = poiById(id), cx = Math.max(x0 + 6.4, Math.min(x1 - 6.4, P.stop.x)), deep = 8.6;
     building(world, x0, z0, x1, z1 - deep, { seed: R.int(1, 1e6), style: STYLES[1 % STYLES.length], floors: 2, shopS: true, roof: 'flat' });
     const ch = world.at(cx, z1 - 3), b = ch.main, tb = ch.sign, WH = 0xf6f1e8, MINT = 0x62eeae, DARK = 0x2a3340;
-    paveRect(world, Math.max(x0, cx - 8), z1 - deep, Math.min(x1, cx + 8), z1, 0xd3e6dd);
+    paveRect(world, Math.max(x0, cx - 8), z1 - deep, Math.min(x1, cx + 8), z1, 0xd3e6dd, PAD_Y);
     // навес: четыре стойки, плита с мятной кромкой, сверху солнечные панели
     const cz = z1 - 4.1, hw = 4.6, hd = 2.7, top = CURB + 3.25;
     for (const [dx, dz] of [[-hw + 0.3, -hd + 0.3], [hw - 0.3, -hd + 0.3], [-hw + 0.3, hd - 0.3], [hw - 0.3, hd - 0.3]]) { b.cyl(cx + dx, CURB, cz + dz, 0.11, 0.11, 3.25, 8, WH); addCircle(cx + dx, cz + dz, 0.18, 'post'); }
@@ -455,8 +455,8 @@ function gasStation(world, A, id) {
     if (!S) { building(world, x0, z0, x1, z1, { seed: R.int(1, 1e6), style: STYLES[0], floors: 1, shopS: true, roof: 'flat' }); return; }
     const [hx0, hz0, hx1] = S.rect, ch = world.at(cx, z1 - 3), b = ch.main, tb = ch.sign;
     // площадка под будкой и вокруг — тёмная плитка с пятнами масла
-    paveRect(world, Math.max(x0, hx0 - 4.5), hz0 - 1.2, Math.min(x1, hx1 + 4.5), z1, 0xd9b7a6);
-    for (const [ox, oz, r] of [[-3.6, -1.4, 0.7], [3.9, -2.2, 0.55], [1.2, -0.5, 0.4]]) b.disc(cx + ox, CURB + 0.012, z1 + oz, r, 9, 0x8a6a66, { f: 4 });
+    paveRect(world, Math.max(x0, hx0 - 4.5), hz0 - 1.2, Math.min(x1, hx1 + 4.5), z1, 0xd9b7a6, PAD_Y);
+    for (const [ox, oz, r] of [[-3.6, -1.4, 0.7], [3.9, -2.2, 0.55], [1.2, -0.5, 0.4]]) b.disc(cx + ox, PAD_Y + 0.012, z1 + oz, r, 9, 0x8a6a66, { f: 4 });
     // вывеска «БЕНЗИН» на двух стойках у тротуара
     const sxp = Math.min(x1 - 2.4, hx1 + 3.0), szp = z1 + 0.2, sh = 0.9, sw = sh * A.gas.asp;
     for (const dx of [-sw / 2 - 0.1, sw / 2 + 0.1]) { b.cyl(sxp + dx, CURB, szp, 0.07, 0.07, 5.2, 6, 0x3f8f86); addCircle(sxp + dx, szp, 0.14, 'post'); }

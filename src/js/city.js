@@ -17,6 +17,9 @@ let styleIdx = 0;
 function nextStyle(R) { styleIdx = (styleIdx + R.int(1, 4)) % STYLES.length; return STYLES[styleIdx]; }
 
 export function paveRect(world, x0, z0, x1, z1, tint = C.plaza, y = CURB) { world.at((x0 + x1) / 2, (z0 + z1) / 2).pave.rect(x0, z0, x1, z1, y, PS, tint); }
+// высота площадки поверх мощения квартала: на 2 см выше. Две плиты на одной высоте спорят за каждую точку экрана —
+// по ним бегут полосы и мерцают при движении камеры. Всё, что лежит на такой площадке (пятна, разметка), — ещё выше.
+export const PAD_Y = CURB + 0.02;
 export function grassRect(world, x0, z0, x1, z1, tint = C.grass, y = CURB + 0.03) {
   const ch = world.at((x0 + x1) / 2, (z0 + z1) / 2);
   ch.grass.rect(x0, z0, x1, z1, y, 1 / 5, tint);
