@@ -5,6 +5,8 @@ import { rng, shade } from './geom.js';
 import { building, STYLES, SHOPS } from './buildings.js';
 import { PROTO, hedge, bougainvillea, crate, tableSet, umbrella } from './props.js';
 import { palmPit } from './street.js';
+import { placeModel } from './sites.js';
+import { MODELS } from './models.js';
 
 const PS = 1 / 8;
 let shopIdx = 0;
@@ -89,6 +91,27 @@ export function yard(world, x0, z0, x1, z1, R) {
     }
     for (let i = 0; i < 3; i++) b.stamp(PROTO.plants[R.int(0, 6)], R.range(x0 + 0.6, x1 - 0.6), CURB, R() < 0.5 ? z0 + 0.6 : z1 - 0.6, R() * 6, 1.1);
   }
+}
+
+// Дом моделью из Tripo на участке (этап 11.12, «город без повторов»): вход в сторону q (0 — на юг, +Z; 1 — на восток; 2 — на север;
+// 3 — на запад), фасад — по краю участка у улицы, дом посередине; что осталось от участка за домом — двор (газон, бассейн или
+// столики), по бокам — садовые полосы. Нет модели в манифесте — обычный дом из кода.
+export function houseLot(id, q) {
+  return (world, x0, z0, x1, z1, R) => {
+    const m = MODELS[id];
+    if (!m) { building(world, x0, z0, x1, z1, { seed: R.int(1, 1e6), style: nextStyle(R), floors: 2, shopS: q === 0, roof: 'flat' }); return; }
+    const c = [1, 0, -1, 0][q], s = [0, 1, 0, -1][q], rot = (mx, mz) => [mx * c + mz * s, -mx * s + mz * c], set = 0.4;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, F = [[cx, z1 - set], [x1 - set, cz], [cx, z0 + set], [x0 + set, cz]][q];
+    const o = rot(0, m.wall[3]), d = rot(m.door || 0, m.wall[3]); // середина передней стены — на краю участка, дверь — где выйдет
+    const S = placeModel(world, id, q, F[0] - o[0] + d[0], F[1] - o[1] + d[1]);
+    const A = S.to(m.box[0], m.box[1]), B = S.to(m.box[2], m.box[3]), r = [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[0], B[0]), Math.max(A[1], B[1])], g = 0.7; // вся модель: с крыльцом, лестницей, оградой
+    // двор за домом и полосы по бокам (если места хватает)
+    const back = [[x0, z0, x1, r[1] - g], [x0, z0, r[0] - g, z1], [x0, r[3] + g, x1, z1], [r[2] + g, z0, x1, z1]][q];
+    if (back[2] - back[0] > 4 && back[3] - back[1] > 4) yard(world, back[0] + 0.3, back[1] + 0.3, back[2] - 0.3, back[3] - 0.3, R);
+    const sides = q % 2 === 0 ? [[x0, Math.max(z0, r[1]), r[0] - g, Math.min(z1, r[3])], [r[2] + g, Math.max(z0, r[1]), x1, Math.min(z1, r[3])]]
+      : [[Math.max(x0, r[0]), z0, Math.min(x1, r[2]), r[1] - g], [Math.max(x0, r[0]), r[3] + g, Math.min(x1, r[2]), z1]];
+    for (const L of sides) if (L[2] - L[0] > 1.6 && L[3] - L[1] > 1.6) gardenStrip(world, L[0] + 0.2, L[1] + 0.2, L[2] - 0.2, L[3] - 0.2, R, { palms: (L[2] - L[0]) > 2.4 && (L[3] - L[1]) > 2.4 });
+  };
 }
 
 // квартал 2×2

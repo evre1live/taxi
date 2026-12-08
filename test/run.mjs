@@ -25,7 +25,7 @@ await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEv
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
 ok('модели такси загружены', await ev(`return ['taxi-palma', 'taxi-marina', 'taxi-costa'].every(k => d.model(k) && d.model(k).geo.index.count > 9000)`));
 ok('машина игрока — модель из Tripo', await ev(`return d.car.model`) === 'taxi-palma');
-ok('знаковые места: модели зданий встали вместо заглушек', await ev(`const s = d.world.sites; return s.length === 43 && s.every(x => x.mesh && !x.ph && x.mesh.parent === d.world.group && x.mesh.geometry.index.count > 15000)`), await ev(`return JSON.stringify(d.world.sites.map(x => [x.id, !!x.mesh, !!x.ph]))`));
+ok('знаковые места: модели зданий встали вместо заглушек', await ev(`const s = d.world.sites; return s.length === 51 && s.every(x => x.mesh && !x.ph && x.mesh.parent === d.world.group && x.mesh.geometry.index.count > 15000)`), await ev(`return JSON.stringify(d.world.sites.map(x => [x.id, !!x.mesh, !!x.ph]))`));
 ok('стены модели — препятствие, вход — у остановки', await ev(`const s = d.world.sites.find(x => x.id === 'lm-rio'), p = d.poiById('rio'), r = s.rect; const hit = d.queryColliders((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 4, []).some(c => c.tag === 'b' && Math.abs(c.x0 - r[0]) < 0.01 && Math.abs(c.z1 - r[3]) < 0.01); return hit && Math.abs((r[0] + r[2]) / 2 - p.stop.x) < 0.5 && r[3] < p.stop.z && p.stop.z - r[3] < 8`));
 await page.waitForFunction(() => window.__dbg.G.aoN >= 2, null, { timeout: 20000 }).catch(() => {});
 ok('тени в углах пересняты с моделями зданий', await ev(`return d.G.aoN >= 2 && !!d.G.ao && d.U.uAo.value === d.G.ao.rt.texture`), 'съёмок: ' + await ev(`return d.G.aoN || 1`));
@@ -1458,6 +1458,13 @@ const scP = await ev(`const P = d.sprops, W = d.world, L = W.lod.filter(q => q.k
   return out`);
 await frames(page, 3);
 const scP2 = await ev(`const P = d.sprops, r = { drawn: P.drawn, last: P.last && Math.round(P.last[2]) }; d.G.camAt = null; return r`);
+ok('город без повторов: восемь домов моделями из Tripo — каждый внутри своего квартала, не налезает на соседние дома и места, вход — к улице',
+  await ev(`const H = d.world.sites.filter(s => /^hs-/.test(s.id)), W = d.world.sites, ov = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.3 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.3;
+    return H.length === 8 && H.every(h => { const r = h.rect, B = d.mapInfo.blocks.find(b => r[0] >= b.x0 - 0.05 && r[2] <= b.x1 + 0.05 && r[1] >= b.z0 - 0.05 && r[3] <= b.z1 + 0.05); if (!B || !h.mesh) return false;
+      const own = d.queryColliders((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, Math.hypot(r[2] - r[0], r[3] - r[1]), []).filter(c => c.tag === 'b' && c.x0 !== undefined && ov([c.x0, c.z0, c.x1, c.z1], r) && !(Math.abs(c.x0 - r[0]) < 0.01 && Math.abs(c.z1 - r[3]) < 0.01));
+      const edge = [B.z1 - r[3], B.x1 - r[2], r[1] - B.z0, r[0] - B.x0][h.q];
+      return own.length === 0 && W.every(o => o === h || !ov(o.rect, r)) && edge < 3; })`),
+  await ev(`return JSON.stringify(d.world.sites.filter(s => /^hs-/.test(s.id)).map(h => [h.id, h.q, h.rect.map(v => +v.toFixed(1)), !!h.mesh]))`));
 ok('мелочи улиц и пляжа — модели из Tripo (скамейки, урны, гидранты, будки, газетные автоматы, фонари, шезлонги, зонты), версии из кода спрятаны; рисуются только ближние — на тех же местах',
   scP.on && scP.off && scP.layers > 300 && scP.vis === 0 && scP.c && scP.sets >= 12 && scP.near && scP.far && scP.cap && scP2.drawn > 0 && scP2.drawn < 400, JSON.stringify([scP, scP2]));
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
@@ -1562,7 +1569,7 @@ page = await fctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs
 await page.goto(URL0 + '?ny=1'); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
 ok('без моделей: игра запускается на машинах из кода', await ev(`return d.car.model === null && d.car.wheels.length === 4 && d.traffic.protos.every(p => !p.model)`));
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 30000 }).catch(() => {});
-ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 43 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
+ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 51 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
 ok('без моделей: в порту и аэропорту — запасные версии из кода (судно, тягачи, склад, контора, зал, самолёты, вышка), самолёт над полосой — из кода', await ev(`const S = d.world.sites.filter(s => /^(pt|ap)-/.test(s.id)); return S.length === 13 && S.every(s => s.ph && s.ph.isGroup && s.ph.children.length > 0 && !s.mesh) && d.planes.model === null && d.world.contN > 90`), await ev(`return JSON.stringify(d.world.sites.filter(s => /^(pt|ap)-/.test(s.id)).map(s => [s.id, !!s.mesh, s.ph && s.ph.isGroup, s.ph && s.ph.children.length]))`));
 ok('без моделей: люди — фигурки из частей', await ev(`const P = d.people; return !P.folk && P.types.length === 0 && P.m.torso.visible`));
 ok('без моделей: скамейки, фонари, урны, зонты… — из кода, на своих местах', await ev(`const W = d.world, L = W.lod.filter(q => q.k === 'prop'); return !d.sprops.on && !W.propsOff && L.length > 300 && L.every(q => q.m.visible) && d.sprops.counts().lamp > 500 && d.sprops.group.children.length === 0`));

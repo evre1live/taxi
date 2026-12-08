@@ -8,7 +8,7 @@ import { building, frameS, frameE, glass, win, door, awning, signQuad, hipRoof, 
 import { rr } from './gfx.js';
 import { PROTO, GW, GN, GL, halo, glowQuad, pool, bougainvillea, umbrella, tableSet, crate, fruitTray, hedge } from './props.js';
 import { lampAt, palmPit } from './street.js';
-import { paveRect, grassRect, gardenStrip, yard, quadBlock, rowBlock, PAD_Y } from './city.js';
+import { paveRect, grassRect, gardenStrip, yard, quadBlock, rowBlock, PAD_Y, houseLot } from './city.js';
 import { flat } from './ground.js';
 import { neonBB, neonOn, letters, stanchion, rope, scooter, annex, stringLights, marketStall } from './landmarks.js';
 import { placeModel } from './sites.js';
@@ -808,11 +808,13 @@ export function buildPlan(world, A) {
   fruitStand(world, A, -9.7, 15.5, Math.PI / 2, 9);
   const plan = {
     M10: hallBlock(world, A), M21: parkBlock(world, A), M12: hotelBlock(world, A), M01: dealerBlock(world, A),
-    M32: { tpl: 'rows', ov: { S2: garage(world, A) } }, E10: { ov: { SW: gasStation(world, A, 'gas2'), SE: dealer2Lot(world, A, 'dealer2') } }, E11: casinoBlock(world, A), E02: clubBlock(world, A), M11: cafeBlock(world, A),
+    M32: { tpl: 'rows', ov: { S2: garage(world, A), S3: houseLot('hs-mint', 0) } }, E10: { ov: { SW: gasStation(world, A, 'gas2'), SE: dealer2Lot(world, A, 'dealer2'), NE: houseLot('hs-white', 1) } }, E11: casinoBlock(world, A), E02: clubBlock(world, A), M11: cafeBlock(world, A),
     M02: villaBlock(world, A, true), E00: villaBlock(world, A, false),
-    M00: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge'), S3: detailShop(world, A, 'detail2') } }, M31: { tpl: 'rows', ov: { S2: gasStation(world, A, 'gas') } }, M22: { tpl: 'rows' },
-    E12: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge2'), S3: serviceShop(world, A, 'service') } },
+    M00: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge'), S3: detailShop(world, A, 'detail2') } }, M31: { tpl: 'rows', ov: { S1: houseLot('hs-yellow', 0), S2: gasStation(world, A, 'gas') } }, M22: { tpl: 'rows', ov: { S1: houseLot('hs-pink', 0), S3: houseLot('hs-diner', 0) } },
+    E12: { tpl: 'rows', ov: { S2: chargeStation(world, A, 'charge2'), S3: serviceShop(world, A, 'service'), N2: houseLot('hs-motel', 1) } },
     M20: { ov: { SE: detailShop(world, A, 'detail') } }, // прачечная в SW этого квартала — в main.js
+    // дома моделями из Tripo (этап 11.12) — входом на юг или восток, к классической камере: у Южной набережной, на Мятной,
+    // у канала, у пляжа; ещё два — в main.js (M30, E01)
     ...districtPlan(world, A, { gasStation, serviceShop, detailShop, dealer2Lot }), // Новый город (district.js)
   };
   return { plan, shore };

@@ -2292,10 +2292,11 @@
    "lead": "building",
    "name": "Розовый дом на углу",
    "from": "lm-rio#1",
-   "w": 18,
+   "w": 16.5,
    "yaw": -90,
    "faces": 12000,
    "hue": [{"from": [350, 25], "to": 344, "sat": 0.62, "val": 1.1}],
+   "glow": [{"hue": [22, 40], "sat": 0.6, "val": 0.4, "valMax": 0.72, "k": 0.6, "min": 2, "face": "side", "tint": "ffcf86", "tintK": 0.55}],
    "prompt": "a three-storey 1930s Miami art deco apartment building on a street corner, about as wide as deep: light pastel bubblegum pink stucco walls (soft pink, not coral, not orange) with a rounded corner, cream horizontal eyebrow ledges over rows of windows, a central stepped parapet with a mint green sunburst relief, a small glass entrance door under a curved cream canopy with two potted palms, flat roof with an air conditioner unit. No text, no letters, no logos"
   },
   {
@@ -2304,9 +2305,10 @@
    "lead": "building",
    "name": "Мятный дом с балконами",
    "from": "lm-rio#1",
-   "w": 18,
+   "w": 17,
    "yaw": -90,
    "faces": 12000,
+   "glow": [{"hue": [30, 55], "sat": 0.66, "val": 0.72, "k": 0.6, "min": 2, "face": "side"}],
    "prompt": "a three-storey seaside apartment building, about as wide as deep: mint green stucco walls with white trim, rows of balconies with white railings and small striped awnings, pink bougainvillea flowers spilling over the balconies, a teal front door under a small canopy, a flat roof with a water tank and a small rooftop terrace with a parasol. No text, no letters, no logos"
   },
   {
@@ -2315,9 +2317,10 @@
    "lead": "building",
    "name": "Жёлтый дом с лавками",
    "from": "lm-rio#1",
-   "w": 18,
+   "w": 16,
    "yaw": -90,
    "faces": 12000,
+   "glow": [{"hue": [30, 52], "sat": 0.6, "val": 0.7, "y": [0.8, 4.6], "k": 0.6, "min": 2, "face": "side"}],
    "prompt": "a two-storey corner shop building, about as wide as deep: sunny yellow stucco walls with cream trim, a row of small shop fronts on the ground floor with big glass windows and red and white striped awnings, flats above with arched windows and teal wooden shutters, flower boxes under the windows, a flat roof with a low parapet. No text, no letters, no logos, blank shop signs"
   },
   {
@@ -2326,10 +2329,11 @@
    "lead": "building",
    "name": "Голубая башня",
    "from": "lm-rio#1",
-   "w": 18,
+   "w": 19,
    "yaw": -90,
    "faces": 12000,
    "hue": [{"from": [165, 200], "to": 204, "sat": 0.6, "val": 1.12}],
+   "glow": [{"hue": [30, 58], "sat": 0.66, "val": 0.7, "k": 0.6, "min": 2, "face": "side"}],
    "prompt": "a four-storey 1930s art deco apartment block, about as wide as deep: pale powder blue stucco walls, the light blue of a summer sky (not teal, not green), with crisp white vertical fins, a stepped tower top in the middle of the facade, round porthole windows, ribbon windows wrapping around the rounded corners, a cream entrance portal with a glass door and two wall lamps, a flat roof. No text, no letters, no logos"
   },
   {
@@ -2338,9 +2342,10 @@
    "lead": "building",
    "name": "Коралловая вилла",
    "from": "lm-rio#1",
-   "w": 18,
+   "w": 17,
    "yaw": -90,
    "faces": 12000,
+   "glow": [{"hue": [34, 62], "sat": 0.5, "val": 0.75, "k": 0.6, "min": 2, "face": "side"}],
    "prompt": "a two-storey Spanish revival house on a street corner, about as wide as deep: coral orange stucco walls, terracotta tile roofs at different heights, arched windows with black wrought iron grilles, a small square corner tower with a tiled cap, a heavy wooden front door under an arch, a low garden wall with pink bougainvillea. No text, no letters, no logos"
   },
   {
@@ -2352,6 +2357,7 @@
    "w": 18,
    "yaw": -90,
    "faces": 12000,
+   "glow": [{"hue": [34, 62], "sat": 0.45, "val": 0.75, "k": 0.42, "min": 4, "face": "side", "open": 2}],
    "prompt": "a three-storey 1940s streamline moderne building, about as wide as deep: smooth white walls with three thin navy blue horizontal speed lines wrapping around the rounded corners, long ribbon windows, a tall glass block window on the stair tower, a round canopy over the entrance, porthole windows, a flat roof with a railing like a ship deck. No text, no letters, no logos"
   },
   {
@@ -2360,9 +2366,10 @@
    "lead": "building",
    "name": "Сиреневая закусочная",
    "from": "lm-rio#1",
-   "w": 18,
+   "w": 17,
    "yaw": -90,
    "faces": 12000,
+   "glow": [{"hue": [34, 62], "sat": 0.45, "val": 0.75, "k": 0.6, "min": 4, "face": "side", "open": 2}, {"hue": [310, 350], "sat": 0.35, "val": 0.85, "k": 1, "core": 2}],
    "prompt": "a 1950s retro roadside diner on a street corner, one storey, about as wide as deep: lilac and polished chrome walls, long windows with red booths and a counter visible inside, a cream band with pink stripes under the roof edge, a tall rounded corner tower with blank signs and rows of small bulbs, a glass door with a chrome frame, a flat roof. No text, no letters, no logos"
   },
   {
@@ -2371,10 +2378,11 @@
    "lead": "building",
    "name": "Персиковый мотель",
    "from": "lm-rio#1",
-   "w": 18,
+   "w": 19,
    "yaw": -90,
    "faces": 12000,
    "hue": [{"from": [0, 30], "to": 24, "sat": 0.72, "val": 1.06}],
+   "glow": [{"hue": [36, 60], "sat": 0.66, "val": 0.72, "k": 0.6, "min": 2, "face": "side"}],
    "prompt": "a two-storey 1950s motel building, about as wide as deep: peach stucco walls, an open outdoor walkway with a white railing along the upper floor and an outdoor staircase at one end, a row of turquoise room doors with small windows and wall lamps, a slanted overhanging flat roof, a small ice machine and a vending machine by the stairs. No text, no letters, no logos"
   }
  ]
