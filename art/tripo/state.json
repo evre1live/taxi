@@ -793,6 +793,110 @@
       "concept": "b9050fe2-68db-4bb1-9669-10dbf532eef8",
       "pick": 0,
       "model": "851d5b86-e355-4ef5-8538-938a43375e59"
+    },
+    "hs-yellow": {
+      "concepts": [
+        {
+          "task": "beafd4bf-c15c-40a8-ab3f-40079011dc51",
+          "file": "art/tripo/raw/hs-yellow-concept1.png"
+        }
+      ],
+      "concept": "beafd4bf-c15c-40a8-ab3f-40079011dc51",
+      "pick": 0,
+      "model": "d11ec2fb-4ecc-4606-9e3f-feef983dbfa4"
+    },
+    "hs-mint": {
+      "concepts": [
+        {
+          "task": "6f82f0a6-fe11-481a-a9f3-19ed4fd384fe",
+          "file": "art/tripo/raw/hs-mint-concept1.png"
+        }
+      ],
+      "concept": "6f82f0a6-fe11-481a-a9f3-19ed4fd384fe",
+      "pick": 0,
+      "model": "bccb794a-dd6b-422f-bd7a-2e49353623b8"
+    },
+    "hs-blue": {
+      "concepts": [
+        {
+          "task": "56f908f9-9a55-41e9-92a6-e967a212a12b",
+          "file": "art/tripo/raw/hs-blue-concept1.png"
+        },
+        {
+          "task": "2dbecfb6-c1c5-4cba-9574-76092aafb681",
+          "file": "art/tripo/raw/hs-blue-concept2.png"
+        }
+      ],
+      "concept": "2dbecfb6-c1c5-4cba-9574-76092aafb681",
+      "pick": 0,
+      "model": "56a4affc-88ce-45fc-83db-5305a1a1c3b3"
+    },
+    "hs-pink": {
+      "concepts": [
+        {
+          "task": "c7466419-44e4-45f8-b993-b5214556eaf4",
+          "file": "art/tripo/raw/hs-pink-concept1.png"
+        },
+        {
+          "task": "a32f352a-19fd-4d32-ac86-4d2275c35436",
+          "file": "art/tripo/raw/hs-pink-concept2.png"
+        }
+      ],
+      "concept": "a32f352a-19fd-4d32-ac86-4d2275c35436",
+      "pick": 1,
+      "model": "49da5f6a-79ef-43eb-ac97-5294fa34f382"
+    },
+    "hs-white": {
+      "concepts": [
+        {
+          "task": "dd1c2e21-fdde-46a6-86a0-70b3e5a5876f",
+          "file": "art/tripo/raw/hs-white-concept1.png"
+        }
+      ],
+      "concept": "dd1c2e21-fdde-46a6-86a0-70b3e5a5876f",
+      "pick": 0,
+      "model": "de71a668-2e6c-4bdb-9a2b-dea994b133cf"
+    },
+    "hs-motel": {
+      "concepts": [
+        {
+          "task": "1277c30f-26e4-444f-aa6a-d5c4166b4659",
+          "file": "art/tripo/raw/hs-motel-concept1.png"
+        }
+      ],
+      "concept": "1277c30f-26e4-444f-aa6a-d5c4166b4659",
+      "pick": 0,
+      "model": "5d090953-62dd-46e7-829d-05431f2a9b6e"
+    },
+    "hs-coral": {
+      "concepts": [
+        {
+          "task": "79415bbc-c95f-42e3-b615-3c5f3cec5465",
+          "file": "art/tripo/raw/hs-coral-concept1.png"
+        },
+        {
+          "task": "dfddeff7-09a2-45c3-9474-0e902df51efa",
+          "file": "art/tripo/raw/hs-coral-concept2.png"
+        }
+      ],
+      "concept": "dfddeff7-09a2-45c3-9474-0e902df51efa",
+      "pick": 0,
+      "model": "d48c92a7-e12b-4b22-bf7a-1b0d390fe721"
+    },
+    "hs-diner": {
+      "concepts": [
+        {
+          "task": "3a211453-0297-4dce-aaf7-d612e87b6dcf",
+          "file": "art/tripo/raw/hs-diner-concept1.png"
+        },
+        {
+          "task": "4d621d00-c514-4df8-9f76-55103dcdf78b",
+          "file": "art/tripo/raw/hs-diner-concept2.png"
+        }
+      ],
+      "concept": "4d621d00-c514-4df8-9f76-55103dcdf78b",
+      "pick": 0,
+      "model": "6dedd62b-7091-4e8b-8336-d1dc1da95d37"
     }
   },
   "ledger": [
@@ -2006,6 +2110,146 @@
       "type": "image_to_model",
       "task": "787a2ad6-120b-457b-975a-74d58a29c920",
       "credits": 30
+    },
+    {
+      "at": "2026-12-08T07:38:19.330Z",
+      "label": "hs-yellow образец",
+      "type": "generate_image",
+      "task": "beafd4bf-c15c-40a8-ab3f-40079011dc51",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:38:33.717Z",
+      "label": "hs-mint образец",
+      "type": "generate_image",
+      "task": "6f82f0a6-fe11-481a-a9f3-19ed4fd384fe",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:38:44.627Z",
+      "label": "hs-blue образец",
+      "type": "generate_image",
+      "task": "56f908f9-9a55-41e9-92a6-e967a212a12b",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:39:26.009Z",
+      "label": "hs-pink образец",
+      "type": "generate_image",
+      "task": "c7466419-44e4-45f8-b993-b5214556eaf4",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:40:31.566Z",
+      "label": "hs-white образец",
+      "type": "generate_image",
+      "task": "dd1c2e21-fdde-46a6-86a0-70b3e5a5876f",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:40:46.255Z",
+      "label": "hs-motel образец",
+      "type": "generate_image",
+      "task": "1277c30f-26e4-444f-aa6a-d5c4166b4659",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:43:06.367Z",
+      "label": "hs-blue образец",
+      "type": "generate_image",
+      "task": "2dbecfb6-c1c5-4cba-9574-76092aafb681",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:44:01.514Z",
+      "label": "hs-pink образец",
+      "type": "generate_image",
+      "task": "a32f352a-19fd-4d32-ac86-4d2275c35436",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:45:17.587Z",
+      "label": "hs-coral образец",
+      "type": "generate_image",
+      "task": "79415bbc-c95f-42e3-b615-3c5f3cec5465",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:45:25.423Z",
+      "label": "hs-coral образец",
+      "type": "generate_image",
+      "task": "dfddeff7-09a2-45c3-9474-0e902df51efa",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:45:25.841Z",
+      "label": "hs-diner образец",
+      "type": "generate_image",
+      "task": "3a211453-0297-4dce-aaf7-d612e87b6dcf",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:46:33.384Z",
+      "label": "hs-diner образец",
+      "type": "generate_image",
+      "task": "4d621d00-c514-4df8-9f76-55103dcdf78b",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T07:48:11.461Z",
+      "label": "hs-white модель",
+      "type": "image_to_model",
+      "task": "de71a668-2e6c-4bdb-9a2b-dea994b133cf",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T07:48:23.987Z",
+      "label": "hs-yellow модель",
+      "type": "image_to_model",
+      "task": "d11ec2fb-4ecc-4606-9e3f-feef983dbfa4",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T07:48:24.167Z",
+      "label": "hs-mint модель",
+      "type": "image_to_model",
+      "task": "bccb794a-dd6b-422f-bd7a-2e49353623b8",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T07:49:20.080Z",
+      "label": "hs-blue модель",
+      "type": "image_to_model",
+      "task": "56a4affc-88ce-45fc-83db-5305a1a1c3b3",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T07:49:51.585Z",
+      "label": "hs-motel модель",
+      "type": "image_to_model",
+      "task": "5d090953-62dd-46e7-829d-05431f2a9b6e",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T07:49:56.359Z",
+      "label": "hs-pink модель",
+      "type": "image_to_model",
+      "task": "49da5f6a-79ef-43eb-ac97-5294fa34f382",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T07:51:30.185Z",
+      "label": "hs-coral модель",
+      "type": "image_to_model",
+      "task": "d48c92a7-e12b-4b22-bf7a-1b0d390fe721",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T07:51:55.141Z",
+      "label": "hs-diner модель",
+      "type": "image_to_model",
+      "task": "6dedd62b-7091-4e8b-8336-d1dc1da95d37",
+      "credits": 40
     }
   ]
 }

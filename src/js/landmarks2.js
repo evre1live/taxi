@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { C } from './config.js';
 import { CURB, WATER_Y, MAIN, EAST, BEACH, Z0, addRect, addCircle, poiById, blockById } from './map.js';
 import { rng, shade, mixc } from './geom.js';
+import { BEACH_UMB } from './streetprops.js';
 import { building, frameS, frameE, glass, win, door, awning, signQuad, hipRoof, porthole, FF, STYLES } from './buildings.js';
 import { rr } from './gfx.js';
 import { PROTO, GW, GN, GL, halo, glowQuad, pool, bougainvillea, umbrella, tableSet, crate, fruitTray, hedge } from './props.js';
@@ -722,7 +723,7 @@ function buildBeach(world, A) {
     if (Math.abs(uz - P.stop.z) < 7 && ux < x0 + 8) continue;
     if (BS && Math.hypot(ux - barX, uz - barZ) < 7.5) continue;
     const ch = world.at(ux, uz), b = ch.main, y = CURB - 0.02 - (ux - x0) * 0.012, c = uc[i % 5];
-    umbrella(b, ux, y, uz, 1.55, 2.3, c[0], c[1], i);
+    umbrella(b.prop || b, ux, y, uz, 1.55, 2.3, c[0], c[1], i); if (b.prop) BEACH_UMB.push([ux, y, uz, i * 0.7, i % 5]); // зонт из кода — в слой мелочей; модель ставит streetprops.js (этап 11.9)
     b.at(0, y, 0); b.pop();
     b.stamp(PROTO.lounger[i % 3], ux + 1.2, y, uz + 0.8, Math.PI / 2 + R.range(-0.3, 0.3));
     if (i % 2) b.stamp(PROTO.lounger[(i + 1) % 3], ux + 1.3, y, uz - 0.9, Math.PI / 2 + R.range(-0.3, 0.3));

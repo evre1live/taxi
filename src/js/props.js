@@ -321,9 +321,11 @@ export function makeProtos() {
   PROTO.bench = benchProto(); PROTO.benchW = benchProto(0xd9a070);
   PROTO.bin = binProto(); PROTO.hydrant = hydrantProto(); PROTO.booth = boothProto();
   PROTO.news = [newsboxProto(0xe35d4f), newsboxProto(0x4f8fd0), newsboxProto(0xf2c230)];
+  // места скамеек, урн, гидрантов, будок, газетных автоматов, фонарей и шезлонгов записываются (geom.js, stamp): их рисует streetprops.js (этап 11.9)
+  for (const p of [PROTO.bench, PROTO.benchW, PROTO.bin, PROTO.hydrant, PROTO.booth, ...PROTO.news, PROTO.lamp.b]) p.rec = [];
   PROTO.bollard = bollardProto(); PROTO.mooring = mooringProto();
   PROTO.ac = acProto(); PROTO.vent = ventProto(); PROTO.tank = tankProto(); PROTO.dish = dishProto();
-  PROTO.lounger = [loungerProto(0xfff3dc), loungerProto(0xffb0b8), loungerProto(0x9fe0c0)];
+  PROTO.lounger = [loungerProto(0xfff3dc), loungerProto(0xffb0b8), loungerProto(0x9fe0c0)]; for (const p of PROTO.lounger) p.rec = [];
   PROTO.gull = gullProto(); PROTO.gull.rec = []; PROTO.gull.skip = true; // чайки не впекаются в квартал: их места забирает schedule.js (этап 11.9)
   return PROTO;
 }

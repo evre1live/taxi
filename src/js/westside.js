@@ -416,7 +416,8 @@ function botanic(world, blk, R) {
   const taken = [[[px - 10.5, pz - 10.5], [px + 10.5, pz - 10.5], [px + 10.5, pz + 10.5], [px - 10.5, pz + 10.5]], [[gx - 10.5, gz - 10.5], [gx + 10.5, gz - 10.5], [gx + 10.5, gz + 10.5], [gx - 10.5, gz + 10.5]],
     [[x0, c[1] - 3], [x1, c[1] - 3], [x1, c[1] + 3], [x0, c[1] + 3]], [[c[0] - 3, z0], [c[0] + 3, z0], [c[0] + 3, z1], [c[0] - 3, z1]]];
   yardPalms(world, lot, taken, R, 26);
-  for (let k = 0; k < 8; k++) { const x = x0 + (x1 - x0) * (k + 0.5) / 8; if (Math.abs(x - c[0]) < 5) continue; for (const s of [-1, 1]) { const z = c[1] + s * 3.4; if (!inPoly(lot, x, z)) continue; world.at(x, z).main.stamp(PROTO.bench, x, CURB, z, s > 0 ? 0 : Math.PI); addCircle(x, z, 0.7, 'bench'); } }
+  // скамейки вдоль дорожки; у пруда их нет — раньше пара стояла прямо на воде
+  for (let k = 0; k < 8; k++) { const x = x0 + (x1 - x0) * (k + 0.5) / 8; if (Math.abs(x - c[0]) < 5) continue; for (const s of [-1, 1]) { const z = c[1] + s * 3.4; if (!inPoly(lot, x, z) || Math.hypot(x - px, z - pz) < 10.8) continue; world.at(x, z).main.stamp(PROTO.bench, x, CURB, z, s > 0 ? 0 : Math.PI); addCircle(x, z, 0.7, 'bench'); } }
   blk.park = true;
 }
 

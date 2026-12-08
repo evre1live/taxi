@@ -44,6 +44,7 @@ import { Rivals, RIVALS, RIV } from './rivals.js';
 import { Shift, FLEET, planOf } from './shift.js';
 import { COMICS } from './season2.js';
 import { Schedule, buildBusStops, BUS, BUS_ROUTES, BUS_STOPS, AMB, BIRDS, DOLPHINS } from './schedule.js';
+import { StreetProps, STREET, STREET_IDS, SPR } from './streetprops.js';
 import { UI } from './ui.js';
 import { Minimap } from './minimap.js';
 import { CityBake, MapView, MapStyle, MAPZ, wayPoi, WAY_COL } from './citymap.js';
@@ -200,6 +201,7 @@ async function boot() {
   const rivals = new Rivals(traffic); // соперники-таксисты: две машины потока с шашками (этап 11.6)
   // люди в машинах: таксист за рулём своей машины и водители потока
   car.driver = people.addRider(car, 0, { seed: 31337, cast: 'guy', top: 0xfff6ea, bottom: 0x3a4a6a, hair: 0x2a1c1c, skin: 0xd09a74 }); traffic.addRiders(people);
+  const sprops = new StreetProps(engine.scene); // мелочи улиц и пляжа моделями из Tripo — когда придут (этап 11.9)
   const sched = new Schedule({ traffic, people, scene: engine.scene, day: DAY }); // город по расписанию: автобусы, скорая, пеликаны, дельфины (этап 11.9)
   peds.carNear = (x, z) => traffic.near(x, z, 11) || (car.speed > 1.5 && Math.hypot(car.x - x, car.z - z) < 12);
   const dfx = new DriveFx(engine.scene);
@@ -256,8 +258,9 @@ async function boot() {
   const folkLoad = new URLSearchParams(location.search).get('folk') === '0' ? Promise.resolve() :
     Promise.all([loadClips(), ...FOLK_IDS.map(id => loadFolk(id, TEXQ.small, 160))]).then(([ok, ...types]) => { if (ok) people.setFolk(types); });
   // животные, птицы и лодки — модели из «Рыбака», павильон остановки — из Tripo (этап 11.9): приходят — фигурки из кода меняются на них
-  const faunaLoad = loadModels(Object.keys(MODELS).filter(id => MODELS[id].group === 'fauna' || MODELS[id].group === 'boat' || id === 'pr-busstop')).then(() => {
+  const faunaLoad = loadModels(Object.keys(MODELS).filter(id => MODELS[id].group === 'fauna' || MODELS[id].group === 'boat' || id === 'pr-busstop' || STREET_IDS.includes(id))).then(() => {
     try { sched.useModels(model); boats.useModels(model); } catch (e) { console.warn('модели из «Рыбака»', e); }
+    try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } // скамейки, фонари, зонты… — модели вместо версий из кода
   });
   Promise.all([lateCars, siteRun(), siteRun(), folkLoad, faunaLoad]).then(() => { G.modelsDone = true; });
   const orders = new Orders(people, car, {
@@ -512,8 +515,9 @@ async function boot() {
     const far = engine.quality === 'high' ? 300 : engine.quality === 'mid' ? 230 : 170; // дальность вида «сзади»: дальше — дымка
     if (mode !== engine.mode || (mode === 'chase' && engine.persp.far !== far)) { engine.setView(mode, far); if (world.mats) world.mats.wet.visible = mode === 'iso'; signals.faceCam(mode === 'iso' ? null : engine.camera); } // отражения огней в асфальте нарисованы под изометрию
     VIEW.mode = mode;
+    sprops.group.visible = st !== 'map'; // на карте мелочи не нужны
     if (st === 'map') { engine.look(mapv.x, mapv.z, mapv.zoom); setBasis(CAM.yaw); if (world.lodOn) { world.lodPass(null); for (const c of traffic.cars) if (c.mesh) c.mesh.visible = true; } return; }
-    if (mode === 'iso') { engine.look(G.cam.x + shx, G.cam.z + shx * 0.6, G.zoom, G.cam.y || 0); setBasis(CAM.yaw); G.viewC = null; if (world.lodOn) { world.lodPass(null); for (const c of traffic.cars) if (c.mesh) c.mesh.visible = true; } return; }
+    if (mode === 'iso') { engine.look(G.cam.x + shx, G.cam.z + shx * 0.6, G.zoom, G.cam.y || 0); sprops.update(G.cam.x + shx, G.cam.z + shx * 0.6, SPR.iso / G.zoom + SPR.isoPad); setBasis(CAM.yaw); G.viewC = null; if (world.lodOn) { world.lodPass(null); for (const c of traffic.cars) if (c.mesh) c.mesh.visible = true; } return; }
     const y0 = G.cam.y || 0, zf = G.zoom;
     if (mode === 'top') { // сверху: север вверху
       const h = 50 / zf; _t.set(G.cam.x + shx, y0, G.cam.z + shx * 0.6); _e.set(_t.x, y0 + h, _t.z + 0.001);
@@ -538,6 +542,7 @@ async function boot() {
     signals.faceCam(engine.camera);
     // дальнее прячется: куски города по слоям (world.lodPass), машины потока — дальше 0,55 дальности
     world.lodPass(engine.camera, engine.persp.far, engine.night);
+    { const v = G.viewC || car; sprops.update(v.x, v.z, SPR.persp * engine.persp.far); } // мелочи улиц моделями — только ближние
     const cf = engine.persp.far * 0.55, cpx = engine.camera.position.x, cpz = engine.camera.position.z;
     for (const c of traffic.cars) if (c.mesh) c.mesh.visible = Math.hypot(c.x - cpx, c.z - cpz) < cf;
   }
@@ -734,7 +739,7 @@ async function boot() {
     orders.offer = { from: f, to: t, len, n, lug: lug || !!K.lug, kind, sig, via: v, fare: Math.round((5 + 12.5 * len * 0.0025) * (1 + 0.2 * (n - 1)) * (K.fareK || 1)), par }; orders.set('offer'); };
   const dbgTp = (id, back = 0) => { const st = poiById(id).stop; const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1; let a = st.ang; car.place(st.x - Math.sin(a) * back, st.z - Math.cos(a) * back, a); G.cam.x = car.x; G.cam.z = car.z; void ax; void az; };
   const dbgRide = (from, to, n = 1, lug = false, kind = 'normal', via = null) => { dbgOrder(from, to, n, lug, kind, via); orders.accept(); for (const p of orders.pax) { p.inCar = true; p.vis = false; p.dirty = true; } orders.set('ride'); orders.routeT = 0; orders.order.helloT = 0.6; orders.order.r0 = 0; };
-  window.__dbg = { sched, BUS, BUS_ROUTES, BUS_STOPS, AMB, BIRDS, DOLPHINS, ambFine, STORY2, COMICS, playComic, comicStep, comicEnd, shift, FLEET, planOf, fleetSync, rivals, RIVALS, RIV, regulars, REGS, REG_IDS, TASK_POOL, CHASE, style, STYLE, RAMPS, slowMo, VIEW, NY, NYE, nyEve, nyShow, nySky, garlands, fireworks, STAMPS, mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS, AIRPLAN }, boats, planes, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
+  window.__dbg = { sprops, STREET, SPR, sched, BUS, BUS_ROUTES, BUS_STOPS, AMB, BIRDS, DOLPHINS, ambFine, STORY2, COMICS, playComic, comicStep, comicEnd, shift, FLEET, planOf, fleetSync, rivals, RIVALS, RIV, regulars, REGS, REG_IDS, TASK_POOL, CHASE, style, STYLE, RAMPS, slowMo, VIEW, NY, NYE, nyEve, nyShow, nySky, garlands, fireworks, STAMPS, mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS, AIRPLAN }, boats, planes, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
   ui.loading(1, 'Поехали!'); await frame();
   setState('menu');
   requestAnimationFrame(loop);

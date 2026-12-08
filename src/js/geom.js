@@ -249,7 +249,10 @@ export class Batch {
   // вставить другой Batch с преобразованием (для повторяющихся объектов)
   stamp(src, x = 0, y = 0, z = 0, ry = 0, sc = 1, tint) {
     if (src.trunk && STAMPS.on) STAMPS.list.push({ t: src.trunk, x, y, z, ry, sc, m: this.m ? this.m.clone() : null }); // пальма: её ствол нужен гирляндам (ny.js)
-    if (src.rec) { src.rec.push({ x, y, z, ry, sc, m: this.m ? this.m.clone() : null }); if (src.skip) return this; } // чайка: место записывается, ставит её schedule.js (модель из «Рыбака», этап 11.9)
+    if (src.rec) { // место записывается (этап 11.9): чайку ставит schedule.js; мелочи улиц — streetprops.js, а образец из кода ложится в слой «prop» квартала
+      if (src.skip) { src.rec.push({ x, y, z, ry, sc, m: this.m ? this.m.clone() : null }); return this; }
+      if (this.prop) { src.rec.push({ x, y, z, ry, sc, m: this.m ? this.m.clone() : null }); const P = this.prop, pm = P.m; P.m = this.m; P.stamp(src, x, y, z, ry, sc, tint); P.m = pm; return this; }
+    }
     const c = Math.cos(ry) * sc, sn = Math.sin(ry) * sc, cn = Math.cos(ry), snn = Math.sin(ry);
     const P = src.pos, N = src.nor, C = src.col, FX = src.fx, n = P.length / 3;
     const M = this.m;

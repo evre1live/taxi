@@ -69,7 +69,7 @@ export class MapStyle {
     if (k === 'road') return M.road; if (k === 'hwy') return M.fwy; if (k === 'tile' || k === 'pave' || k === 'wood') return M.side; if (k === 'grass') return M.park; if (k === 'grain') return M.sand;
     if (k === 'main' || k === 'roof') return o.geometry && o.geometry.attributes.color ? M.bld : M.bldTex;
     if (k === 'neon' || k === 'nglow' || k === 'halo') return night ? 'keep' : null; // ночью горят фонари и неон
-    if (k === 'sign' || k === 'decal' || k === 'wet') return null;
+    if (k === 'sign' || k === 'decal' || k === 'wet' || k === 'prop') return null;
     return M.bldTex; // знаковые места (модели) и заглушки
   }
   // включить: n — время суток (0 день … 1 ночь); выключить — вернуть всё как было

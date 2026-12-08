@@ -1042,7 +1042,7 @@ const cmMap = await ev(`return [d.engine.mode, d.engine.camera.isOrthographicCam
 await ev(`d.closeMap()`); await frames(page, 3);
 const cmMap2 = await ev(`return [d.engine.mode, d.engine.camera.isPerspectiveCamera, d.engine.persp.near].join()`);
 await ev(`d.S.set.cam = 'iso'; d.G.camSnap = true; d.car.place(4.8, 16, 0);`); await frames(page, 3);
-const cmIso = await ev(`return { mode: d.engine.mode, lod: !!d.world.lodOn, hid: d.world.lod.filter(L => !L.m.visible).length, cars: d.traffic.cars.every(c => !c.mesh || c.mesh.visible), wet: d.world.mats.wet.visible, bill: d.U.uBill.value }`);
+const cmIso = await ev(`return { mode: d.engine.mode, lod: !!d.world.lodOn, hid: d.world.lod.filter(L => !L.m.visible && !(d.world.propsOff && L.k === 'prop')).length, cars: d.traffic.cars.every(c => !c.mesh || c.mesh.visible), wet: d.world.mats.wet.visible, bill: d.U.uBill.value }`);
 const CM = JSON.stringify({ cmSeq, cmM, cmStick, cmWall, cmW2, cmBack, cmMap, cmMap2, cmIso });
 ok('камера: кнопка переключает виды по кругу — следом, сзади, сверху, классика', cmSeq === 'follow,chase,top,iso', CM);
 ok('классика — прежняя изометрия; следом, сзади и сверху — камера с перспективой; небо и дымка — только сзади', !cmM.iso.persp && !cmM.iso.sky && !cmM.iso.fog && cmM.iso.bill === 0 && cmM.iso.f[0] === -0.54 && cmM.iso.f[1] === -0.84
@@ -1445,6 +1445,21 @@ ok('пеликаны, дельфины, чайки и лодки — модел�
   scC.models[0] === true && scC.models[1] === true && scC.models[2] === true && scC.models[3] >= 4 && scC.models[4] === 'bt-yacht,bt-motor,bt-sail', SCC);
 ok('дельфины: на рассвете и закате у пляжа, прыгают с брызгами; такси рядом — «У пляжа резвятся дельфины!»; днём их нет; на паузе — строка «Город: …»',
   scC.dIdle && scC.dol && scC.jumps >= 2 && scC.splash >= 4 && scC.toast.includes('У пляжа резвятся дельфины!') && scC.told === 1 && scC.pause.startsWith('Город: автобусы №1 и №2 ходят по кругу') && scC.pause.includes('пеликаны') && scC.off, SCC);
+// 7аб. Мелочи улиц и пляжа — модели из Tripo (этап 11.9): скамейки, урны, гидранты, будки, газетные автоматы, фонари, шезлонги, зонты;
+// версии из кода (слой «prop» кварталов) спрятаны, копии моделей рисуются только рядом с серединой кадра
+const scP = await ev(`const P = d.sprops, W = d.world, L = W.lod.filter(q => q.k === 'prop'), c = P.counts(), out = { on: P.on, off: W.propsOff, layers: L.length, vis: L.filter(q => q.m.visible).length, c: Object.values(c).every(n => n > 0) && c.lamp > 500 && c.bench > 200 && c.umbrella >= 20, sets: P.sets.length };
+  const at = (S, i) => { const e = S.mesh.instanceMatrix.array; return [e[i * 16 + 12], e[i * 16 + 13], e[i * 16 + 14]]; };
+  const sp = P.spots(d.STREET.lamp), o = sp[Math.floor(sp.length / 2)]; P.last = null; P.update(o.x, o.z, 30);
+  const S = P.sets.find(q => q.k === 'lamp'); let best = 1e9; for (let i = 0; i < S.mesh.count; i++) { const p = at(S, i); best = Math.min(best, Math.hypot(p[0] - o.x, p[2] - o.z)); }
+  out.near = best < 0.01 && P.drawn > 0 && P.drawn < 200;
+  P.last = null; P.update(5000, 5000, 30); out.far = P.drawn === 0;
+  P.last = null; P.update(0, 0, 5000); out.cap = P.sets.every(q => q.mesh.count <= d.SPR.max) && P.drawn > 600;
+  P.last = null; d.S.set.cam = 'iso'; d.G.camAt = { x: o.x, z: o.z, zoom: 3 }; d.G.cam.x = o.x; d.G.cam.z = o.z; d.G.camSnap = true;
+  return out`);
+await frames(page, 3);
+const scP2 = await ev(`const P = d.sprops, r = { drawn: P.drawn, last: P.last && Math.round(P.last[2]) }; d.G.camAt = null; return r`);
+ok('мелочи улиц и пляжа — модели из Tripo (скамейки, урны, гидранты, будки, газетные автоматы, фонари, шезлонги, зонты), версии из кода спрятаны; рисуются только ближние — на тех же местах',
+  scP.on && scP.off && scP.layers > 300 && scP.vis === 0 && scP.c && scP.sets >= 12 && scP.near && scP.far && scP.cap && scP2.drawn > 0 && scP2.drawn < 400, JSON.stringify([scP, scP2]));
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);
@@ -1550,6 +1565,7 @@ await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 300
 ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 43 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
 ok('без моделей: в порту и аэропорту — запасные версии из кода (судно, тягачи, склад, контора, зал, самолёты, вышка), самолёт над полосой — из кода', await ev(`const S = d.world.sites.filter(s => /^(pt|ap)-/.test(s.id)); return S.length === 13 && S.every(s => s.ph && s.ph.isGroup && s.ph.children.length > 0 && !s.mesh) && d.planes.model === null && d.world.contN > 90`), await ev(`return JSON.stringify(d.world.sites.filter(s => /^(pt|ap)-/.test(s.id)).map(s => [s.id, !!s.mesh, s.ph && s.ph.isGroup, s.ph && s.ph.children.length]))`));
 ok('без моделей: люди — фигурки из частей', await ev(`const P = d.people; return !P.folk && P.types.length === 0 && P.m.torso.visible`));
+ok('без моделей: скамейки, фонари, урны, зонты… — из кода, на своих местах', await ev(`const W = d.world, L = W.lod.filter(q => q.k === 'prop'); return !d.sprops.on && !W.propsOff && L.length > 300 && L.every(q => q.m.visible) && d.sprops.counts().lamp > 500 && d.sprops.group.children.length === 0`));
 ok('без моделей: в машинах никого, игра идёт', await ev(`return d.car.seats === null && d.car.seat(0) === null && d.traffic.cars.every(c => !c.seats)`));
 ok('без моделей: пеликаны, дельфины, чайки и лодки — фигурки из кода (модели из «Рыбака» не пришли)', await ev(`const S = d.sched; return !S.birds.models && S.birds.mb.visible && !S.dolphins.models && !S.gulls.models && S.gulls.spots.length >= 4 && S.gulls.code.visible && d.boats.list.every(b => !b.model)`));
 await page.click('#m-play'); await frames(page, 2); await page.click('[data-a="helpok"]'); await frames(page, 2);

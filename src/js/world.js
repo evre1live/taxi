@@ -37,7 +37,7 @@ export class World {
   at(x, z) {
     const k = this.key(x, z);
     let c = this.chunks.get(k);
-    if (!c) { c = this.mkChunk(k); this.chunks.set(k, c); }
+    if (!c) { c = this.mkChunk(k); c.prop = new Batch(); c.main.prop = c.prop; this.chunks.set(k, c); } // prop — мелочи улиц из кода (этап 11.9, streetprops.js)
     return c;
   }
   makeMaterials() {
@@ -59,7 +59,7 @@ export class World {
   finalize() {
     const M = this.mats || this.makeMaterials();
     const cfg = {
-      main: { cast: true, recv: true, depth: true }, road: { recv: true }, hwy: { recv: true }, tile: { recv: true }, pave: { recv: true }, grain: { recv: true }, grass: { recv: true }, wood: { recv: true, cast: true },
+      main: { cast: true, recv: true, depth: true }, prop: { cast: true, recv: true, depth: true }, road: { recv: true }, hwy: { recv: true }, tile: { recv: true }, pave: { recv: true }, grain: { recv: true }, grass: { recv: true }, wood: { recv: true, cast: true },
       roof: { cast: true, recv: true }, sign: { recv: true }, decal: { recv: true, order: 2 }, wet: { order: 3 }, neon: { order: 5 }, nglow: { order: 6 }, halo: { order: 7 },
     };
     for (const c of [...this.chunks.values(), ...this.caps]) {
@@ -67,7 +67,7 @@ export class World {
       if (into !== this.group) { c.group.name = c.k; this.group.add(c.group); }
       for (const name of Object.keys(cfg)) {
         const b = c[name]; if (!b || !b.pos.length) continue;
-        const mesh = new THREE.Mesh(b.build(), M[name]);
+        const mesh = new THREE.Mesh(b.build(), M[name] || M.main);
         const f = cfg[name];
         mesh.castShadow = !!f.cast; mesh.receiveShadow = !!f.recv;
         if (f.depth) mesh.customDepthMaterial = M.depth;
@@ -84,13 +84,15 @@ export class World {
   // Виды с перспективой (этап 11.1) видят город далеко: куски слоёв прячутся по расстоянию от камеры — мелочи (вывески, наклейки, неон)
   // раньше, земля и дома — у дымки. Ореолы днём не видны — их и не рисуем. cam = null — классический вид: всё как было.
   lodPass(cam, far, night) {
-    if (!cam) { if (this.lodOn) { for (const L of this.lod) L.m.visible = true; this.lodOn = false; } return; }
+    if (!cam) { if (this.lodOn) { for (const L of this.lod) L.m.visible = !(this.propsOff && L.k === 'prop'); this.lodOn = false; } return; }
     this.lodOn = true;
     const cx = cam.position.x, cz = cam.position.z, D = this._lodD || (this._lodD = {});
     D.main = far * 0.9; D.roof = far * 0.85; D.road = far * 0.72; D.hwy = far * 0.85; D.tile = far * 0.6; D.pave = far * 0.6; D.grass = far * 0.7; D.grain = far * 0.6; D.wood = far * 0.55;
-    D.sign = far * 0.42; D.decal = far * 0.3; D.neon = far * 0.5; D.nglow = far * 0.5; D.halo = night > 0.12 ? far * 0.75 : -1; D.wet = -1;
+    D.prop = this.propsOff ? -1 : far * 0.45; D.sign = far * 0.42; D.decal = far * 0.3; D.neon = far * 0.5; D.nglow = far * 0.5; D.halo = night > 0.12 ? far * 0.75 : -1; D.wet = -1;
     for (const L of this.lod) { const d = D[L.k]; if (d === undefined) continue; L.m.visible = d > 0 && Math.hypot(L.x - cx, L.z - cz) - L.r < d; }
   }
+  // мелочи улиц пришли моделями (streetprops.js): их версии из кода больше не рисуем
+  hideProps() { this.propsOff = true; for (const L of this.lod) if (L.k === 'prop') L.m.visible = false; }
   // яркость неона и ореолов по времени суток
   setNight(n) {
     if (!this.mats) return;
