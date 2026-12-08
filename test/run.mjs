@@ -1516,26 +1516,16 @@ const rpA = await ev(`const R = d.replay, c = d.car, pol = d.police.on; d.police
 ok('повтор: последние секунды пишутся всегда; после яркого трюка (прыжок, долгий дрифт, цепочка) — кнопка «Повтор»; в повторе мир стоит, машина едет по записи, камера облетает; после — машина там же, где была',
   rpA.n > 40 && rpA.worthy[0] && !rpA.worthy[1] && rpA.worthy[2] && rpA.st === 'replay' && rpA.on && rpA.moved > 1 && rpA.back === 'play' && rpA.same, JSON.stringify(rpA));
 // 7ад. Телефон и скорость (этап 12.1): облегчённые сетки, счётчик кадров, автоподбор с чёткостью, проверка скорости, установка, перенос сохранения
-const ldA = await ev(`const out = {}, sites = d.world.sites.filter(S => S.mesh);
-  out.sites = [sites.length, sites.filter(S => S.mesh.userData.lod).length];
-  const L = sites[0].mesh.userData.lod; out.share = L.lo.attributes.position === L.hi.attributes.position && L.lo.attributes.uv === L.hi.attributes.uv; out.k = +(L.lo.index.count / L.hi.index.count).toFixed(2);
-  out.cars = [d.traffic.cars.filter(c => c.mesh).length, d.traffic.cars.filter(c => c.mesh && c.mesh.userData.lod).length]; out.folk = d.people.types.filter(t => t.geoLo).length + '/' + d.people.types.length;
-  // выбор сетки: близко — полная, далеко — облегчённая; порог по уровню графики
-  const was = { ...d.LOD }, m = sites[0].mesh, g0 = m.geometry; Object.assign(d.LOD, { iso: false, f: 700, cx: 0, cy: 2, cz: 0, off: false, px: 1.6 });
-  out.near = d.lodPick(m, 12, 4, 0); out.far = d.lodPick(m, 400, 4, 0); out.farGeo = m.geometry === L.lo; d.LOD.off = true; out.offFar = d.lodPick(m, 400, 4, 0); out.offGeo = m.geometry === L.hi;
-  Object.assign(d.LOD, was); m.geometry = g0;
-  const q0 = d.S.set.quality; d.S.set.quality = 'low'; d.applyQuality(); out.pxLow = d.LOD.px; d.S.set.quality = 'high'; d.applyQuality(); out.pxHigh = d.LOD.px; d.S.set.quality = q0; d.applyQuality(); return out`);
-await ev(`if (d.G.state !== 'play') d.H.resume(); d.S.set.cam = 'chase'; d.G.camSnap = true;`); await frames(page, 4);
-const ldB = await ev(`const n = d.LOD.n; d.S.set.cam = 'iso'; d.G.camSnap = true; return n`); await frames(page, 2);
-ok('облегчённые сетки: у домов-моделей, машин потока и прохожих вторая сетка (те же вершины, в 2–4 раза меньше треугольников); вдали — облегчённая, рядом и в фоторежиме — полная; на слабой графике порог больше',
-  ldA.sites[0] === 51 && ldA.sites[1] === 51 && ldA.share && ldA.k < 0.6 && ldA.cars[0] > 10 && ldA.cars[1] === ldA.cars[0] && ldA.folk === '9/9' && !ldA.near && ldA.far && ldA.farGeo && !ldA.offFar && ldA.offGeo && ldA.pxLow === 3 && ldA.pxHigh === 1 && ldB > 10, JSON.stringify([ldA, ldB]));
+const ldA = await ev(`const sites = d.world.sites.filter(S => S.mesh); return { sites: sites.length, lod: sites.filter(S => S.mesh.userData.lod).length, cars: d.traffic.cars.filter(c => c.mesh && c.mesh.userData.lod).length, folk: d.people.types.filter(t => t.geoLo).length, off: d.LOD.off, scale: d.engine.scale }`);
+ok('модели — полные, как до этапа 12.1 (владелец: «модели стали плоскими»): облегчённых сеток нет ни у домов, ни у машин, ни у прохожих; чёткость кадра — 100 %',
+  ldA.sites === 51 && ldA.lod === 0 && ldA.cars === 0 && ldA.folk === 0 && ldA.off && ldA.scale === 1, JSON.stringify(ldA));
 const fpA = await ev(`d.H.setting('fps', true); d.S.set.fps = true; return 1`); await frames(page, 2); await page.waitForTimeout(700); await frames(page, 2);
 const fpB = await ev(`const e = document.querySelector('#fps'), out = { on: !e.classList.contains('hide'), txt: e.textContent }; d.S.set.fps = false; d.H.setting('fps', false); out.off = e.classList.contains('hide');
-  // автоподбор: два окна по 20 кадров/с — чёткость ниже на шаг; потом три окна по 60 — обратно
-  const E = d.engine, s0 = E.scale; E.setScale(1); const pr0 = E.pixelRatio; d.G.aq = null; let t = 1e6; const run = (dt, ms) => { for (let x = 0; x < ms; x += dt) { t += dt; d.autoQ(t); } };
-  run(50, 4200); out.down = +E.scale.toFixed(2); out.prK = +(E.pixelRatio / pr0).toFixed(2); run(16, 10000); out.up = +E.scale.toFixed(2); out.q = E.quality; E.setScale(s0); d.G.aq = null; return out`);
-ok('счётчик кадров: включается во вкладке «Телефон» (цифра, уровень графики) и прячется; автоподбор сперва снижает чёткость кадра, а при запасе кадров возвращает её',
-  fpB.on && /^\d+ к\/с · /.test(fpB.txt) && fpB.off && fpB.down === 0.88 && fpB.prK === 0.88 && fpB.up === 1, JSON.stringify(fpB));
+  // автоподбор — как до 12.1: 110 медленных кадров (по 50 мс) — уровнем ниже; чёткость кадра не меняется
+  const E = d.engine, aq0 = d.G.autoQ, sq = d.S.set.quality; d.S.set.quality = 'auto'; d.applyQuality(); out.q0 = E.quality; d.G.aq = null; let t = 1e6; for (let i = 0; i < 175; i++) { t += 50; d.autoQ(t); }
+  out.q1 = E.quality; out.scale = E.scale; d.G.autoQ = aq0; d.S.set.quality = sq; d.applyQuality(); d.G.aq = null; out.back = E.quality === out.q0; return out`);
+ok('счётчик кадров: включается во вкладке «Телефон» (цифра, уровень графики) и прячется; автоподбор — как до 12.1: долго мало кадров — уровнем ниже, чёткость кадра не трогает',
+  fpB.on && /^\d+ к\/с · /.test(fpB.txt) && fpB.off && fpB.q1 !== fpB.q0 && fpB.scale === 1 && fpB.back, JSON.stringify(fpB));
 // проверка скорости — из настроек; в проверках короче (0,3 с разгон, 0,7 с счёт на вид)
 const bnA = await ev(`const o = d.orders; if (o.state !== 'free') o.cancel(); d.ride('market', 'park', 1, false, 'normal'); d.H.pause(); d.H.settings(); d.ui.tab = 'phone'; d.ui.renderSettings(); d.H.bench(); const out = { ride: d.G.phoneMsg && d.G.phoneMsg.bench, st: d.G.state, bench: !!d.G.bench };
   o.cancel(); d.G.phoneMsg = null; d.BENCH.warm = 300; d.BENCH.meas = 700; window.__b0 = { x: d.car.x, z: d.car.z, a: d.car.a, m: d.S.money, cam: d.S.set.cam, t: d.G.time }; d.H.bench(); out.started = d.G.state === 'play' && !!d.G.bench && d.G.auto && !document.querySelector('#bench').classList.contains('hide'); return out`);

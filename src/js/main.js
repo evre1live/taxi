@@ -70,7 +70,7 @@ const LOD_PX = { high: 1, mid: 1.6, low: 3, min: 4 };
 const BENCH = { views: ['iso', 'follow', 'chase', 'top'], warm: 1200, meas: 3800 }; // проверка скорости: виды, разгон и счёт, мс
 const VIEW_NAME = { iso: 'Классика', follow: 'Следом', chase: 'Сзади', top: 'Сверху' };
 const SITE = 'taksi-palma.onrender.com';
-const AQ = { win: 2000, low: 40, high: 57, step: 0.12, min: 0.64, ups: 3 }; // автоподбор: окно, мс; меньше low к/с — легче; больше high трижды подряд — чётче // облегчённая сетка — когда её ошибка на экране меньше стольких точек
+const AQ = { frames: 110, slow: 0.0275, skip: 50 }; // автоподбор (как до 12.1): 110 кадров, средний дольше 27,5 мс — уровнем ниже, потом 50 кадров не считаем // облегчённая сетка — когда её ошибка на экране меньше стольких точек
 // часы игры: день 7:00–18:30, закат до 21:00, ночь до 5:00, рассвет до 7:00 (этап 11.11, карточка заказа)
 function clockText(t) { const x = ((t % DAY) + DAY) % DAY, P = [[0, 7], [165, 18.5], [215, 21], [380, 29], [430, 31]]; let i = 0; while (i < P.length - 2 && x >= P[i + 1][0]) i++; const a = P[i], b = P[i + 1], h = (a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])) % 24, m = Math.floor((h % 1) * 60); return `${Math.floor(h)}:${String(m).padStart(2, '0')}`; }
 function nightAt(t) { const x = ((t % DAY) + DAY) % DAY; const sm = k => k * k * (3 - 2 * k); if (x < 165) return 0; if (x < 215) return sm((x - 165) / 50); if (x < 380) return 1; return 1 - sm((x - 380) / 50); }
@@ -671,26 +671,21 @@ async function boot() {
       return { json, money: Math.round(o.money), lvl: (levelOf(o.xp || 0) || {}).lvl || 1 };
     } catch (e) { return null; }
   }
-  // автоподбор качества (этап 12.1): кадры за 2 с; мало — сначала снижаем чёткость (дёшево, без пересборки шейдеров), потом уровень;
-  // долго с запасом — чёткость возвращается. Вкладку прятали (кадров нет) — окно не в счёт
+  // автоподбор качества — как до этапа 12.1 (владелец 8 декабря: «модели стали плоскими и дешёвыми»): средний кадр за 110 кадров
+  // дольше 27,5 мс — уровнем графики ниже; чёткость кадра не трогаем
   function autoQ(now) {
-    const A = G.aq || (G.aq = { t0: now, n: 0, skip: 1, good: 0 });
-    A.n++; const el = now - A.t0; if (el < AQ.win) return;
-    const fps = A.n * 1000 / el; A.t0 = now; A.n = 0;
-    if (el > AQ.win * 2.5 || A.skip > 0) { if (A.skip > 0) A.skip--; return; }
-    G.fpsAvg = Math.round(fps);
-    if (fps < AQ.low) {
-      A.good = 0;
-      if (engine.scale > AQ.min + 1e-3) { engine.setScale(Math.max(AQ.min, engine.scale - AQ.step)); A.skip = 1; }
-      else { const i = QL.indexOf(engine.quality); if (i < QL.length - 1) { G.autoQ = QL[i + 1]; engine.scale = 1; applyQuality(); A.skip = 2; } }
-    } else if (fps > AQ.high && engine.scale < 1) { if (++A.good >= AQ.ups) { A.good = 0; engine.setScale(Math.min(1, engine.scale + AQ.step)); A.skip = 1; } }
-    else A.good = 0;
+    const A = G.aq || (G.aq = { last: now, list: [], skip: 0 });
+    const dt = Math.min(0.05, (now - A.last) / 1000); A.last = now; if (dt <= 0) return;
+    if (A.skip > 0) { A.skip--; return; }
+    A.list.push(dt); if (A.list.length < 110) return;
+    const avg = A.list.reduce((a, b) => a + b, 0) / A.list.length; A.list.length = 0; G.fpsAvg = Math.round(1 / avg);
+    const i = QL.indexOf(engine.quality); if (avg > 0.0275 && i < QL.length - 1) { G.autoQ = QL[i + 1]; applyQuality(); A.skip = 50; }
   }
   // облегчённые сетки (этап 12.1): у каждого дома-модели, машины потока и лодки — своя по расстоянию до камеры;
   // у прохожих одна сетка на вид (все копии одного вида рисуются разом) — по расстоянию от камеры до машины
   function lodFrame(st) {
     const cam = engine.camera, Hp = (engine.viewport ? engine.viewport.h : engine.height) * engine.renderer.getPixelRatio(), persp = !cam.isOrthographicCamera;
-    LOD.off = st === 'photo' || !!G.lodForce; LOD.iso = !persp; // фото — всегда полные сетки; G.lodForce — для сравнения и проверок
+    LOD.off = !G.lodOn || st === 'photo' || !!G.lodForce; LOD.iso = !persp; // облегчённые сетки выключены (владелец: «модели стали плоскими»); G.lodOn — только для сравнения
     if (persp) { LOD.f = Hp * cam.projectionMatrix.elements[5] / 2; LOD.cx = cam.position.x; LOD.cy = cam.position.y; LOD.cz = cam.position.z; }
     else LOD.ppm = Hp / Math.max(1e-3, cam.top - cam.bottom);
     let n = 0;
@@ -802,7 +797,7 @@ async function boot() {
     { const F = G.fc || (G.fc = { t0: now, n: 0 }); F.n++; const el = now - F.t0; if (el >= 500) { G.fpsNow = el > 2000 ? 0 : Math.round(F.n * 1000 / el); F.t0 = now; F.n = 0; if (S.set.fps) ui.setFps(G.fpsNow, engine.quality, engine.scale, S.set.quality === 'auto'); } }
     if (G.bench) benchTick(now);
     // автоподбор качества
-    if (st === 'play' && S.set.quality === 'auto' && !G.fixedDt && !G.bench) autoQ(now); else if (G.aq) { G.aq.t0 = now; G.aq.n = 0; }
+    if (st === 'play' && S.set.quality === 'auto' && !G.fixedDt && !G.bench) autoQ(now); else if (G.aq) G.aq.last = now;
     acc += dt; if (acc > 0.05 && (st === 'play' || st === 'pause')) { acc = 0; const t = orders.target(); mini.draw(car, orders.route, orders.state === 'toPickup' && t ? t.stop : null, orders.state === 'ride' && t ? t.stop : null, S.set.mapRot, G.time, { fuel: fuelStopsXZ, charge: chargeStopsXZ, low: energyLow() ? (spec().energy === 'ev' ? 'charge' : 'fuel') : '', cops: copCars, chase: orders.chaseCar(), rivals: rivals.list, amb: sched.amb.c && sched.amb.st !== 'idle' ? sched.amb.c : null, buses: sched.off ? null : sched.buses.list, fleet: traffic.cars.filter(c => c.fleet), nav: G.nav && !orders.route ? G.nav.route : null, way: G.way && G.way.poi, wayRoute: G.wayRoute, night: engine.night, dist: orders.route ? fmtKm(orders.remain) : G.nav && G.nav.route ? fmtKm(G.nav.route.len) : G.way && G.wayRoute ? fmtKm(G.wayRoute.len) : '', zone: demand.zone, viewF: VIEW.mode === 'iso' || (VIEW.mode === 'top' && S.set.mapRot) ? null : VIEW.f, gig: concert.on ? { x: gigPoi.stop.x, z: gigPoi.stop.z, show: concert.phase === 'show' } : null }); }
   }
   function hud(dt = 0) {
