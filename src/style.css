@@ -68,6 +68,12 @@ svg{display:block}
 .touch #reply{bottom:calc(var(--h)*30)}
 .done .r2.mood span+span{color:var(--mint)}.done .r2.mood.neg span+span{color:#ff9a8a}
 .done .r2.reg span+span{color:#ff7aa8;letter-spacing:.06em}.done .r2.reg.up span+span{text-shadow:0 0 calc(var(--h)*8) rgba(255,122,168,.7)}
+.offer .riv{display:flex;align-items:center;gap:calc(var(--h)*8);margin-top:calc(var(--h)*6);font-size:calc(var(--h)*20);color:var(--dim)}
+.offer .riv svg{width:calc(var(--h)*22);height:calc(var(--h)*22);flex:none}.offer .riv span{color:var(--cream)}
+.sub .riv{font-weight:700;margin-left:calc(var(--h)*2)}
+.done .r2.beat span+span{color:var(--mint)}
+.cr-riv{display:flex;align-items:center;gap:calc(var(--h)*8);margin-top:calc(var(--h)*8);font-size:calc(var(--h)*20);color:var(--dim)}
+.cr-riv svg{width:calc(var(--h)*20);height:calc(var(--h)*20);color:var(--mint);flex:none}.cr-riv b{color:var(--cream);font-weight:600}.cr-riv em{font-style:normal;font-weight:600}
 .cr-regs{display:flex;align-items:center;gap:calc(var(--h)*8);margin-top:calc(var(--h)*8);font-size:calc(var(--h)*20);color:var(--dim)}
 .cr-regs svg{width:calc(var(--h)*20);height:calc(var(--h)*20);color:#ff7aa8;flex:none}.cr-regs b{color:var(--cream);font-weight:600}.cr-regs em{font-style:normal;color:#ff7aa8;letter-spacing:.04em}
 .offer .kind.k-story{color:#c9b4ff}.offer .kind.k-story b{background:#c9b4ff}

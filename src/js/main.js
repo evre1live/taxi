@@ -40,6 +40,7 @@ import { PlayerCar } from './car.js';
 import { Traffic, PASS } from './traffic.js';
 import { Orders, fmtKm, CHASE } from './orders.js';
 import { Regulars, REGS, REG_IDS } from './regulars.js';
+import { Rivals, RIVALS, RIV } from './rivals.js';
 import { UI } from './ui.js';
 import { Minimap } from './minimap.js';
 import { CityBake, MapView, MapStyle, MAPZ, wayPoi, WAY_COL } from './citymap.js';
@@ -74,7 +75,7 @@ async function boot() {
   const sound = new Sound(); sound.load(); // записи звука качаются, пока строится город
   const H = {
     click: () => sound.play('click'), deny: () => sound.play('deny'),
-    reply: (i) => { if (G.state === 'play' && orders.reply(i)) sound.play('click'); }, hearts: (id) => regulars.hearts(id), // ответ пассажиру, сердечки знакомого (этап 11.5)
+    reply: (i) => { if (G.state === 'play' && orders.reply(i)) sound.play('click'); }, hearts: (id) => regulars.hearts(id), rival: (id) => RIVALS.find(q => q.id === id), // ответ пассажиру, сердечки знакомого (этап 11.5)
     accept: () => { if (G.state !== 'play') return; if (orders.state === 'offer') orders.accept(); else if (G.fueling) refuel(); else if (G.enter) { const f = G.enter.func; if (f === 'fuel' || f === 'charge') refuel(f); else if (f === 'shop') H.shop(G.enter); else H.garage(f, G.enter); } },
     play: () => {
       setState('play'); sound.start(); sound.setVol(S.set.music, S.set.sfx); sound.play('engine_start'); // сначала состояние: музыка сразу включит радио, а не тему меню
@@ -102,7 +103,7 @@ async function boot() {
     repair: () => { const n = car.dents.length, price = repairPrice(car.damage, n, perks(career.lvl).repair); if (!n) return; if (S.money < price) { sound.play('deny'); return; } S.money -= price; car.repair(); S.dents[S.car] = []; save(); sound.play('repair'); sound.voice('fix_done', 1, 1.6); ui.setMoney(S.money); ui.renderGarage(); },
     repairInfo: () => ({ n: car.dents.length, damage: car.damage, price: repairPrice(car.damage, car.dents.length, perks(career.lvl).repair), speed: Math.round(DMG.speed * car.damage * 100), tips: Math.round(DMG.tips * car.damage * 100) }),
     // развитие для интерфейса: уровень, шкала опыта, что откроет следующий уровень, задания дня
-    career: () => { const L = career.level, D = S.daily, nx = L.lvl < LVL_MAX ? unlocksAt(L.lvl + 1, career.cars) : []; return { lvl: L.lvl, title: titleOf(L.lvl), cur: L.cur, need: L.need, k: L.k, next: nx.length ? nx.join(', ') : L.lvl < LVL_MAX ? 'премия $' + (20 + 10 * (L.lvl + 1)) : '', daily: career.off ? null : D, bonusPay: D ? dailyBonus(D) : 0, story: story.off ? null : story.info(L.lvl), regs: regulars.list() }; },
+    career: () => { const L = career.level, D = S.daily, nx = L.lvl < LVL_MAX ? unlocksAt(L.lvl + 1, career.cars) : []; return { lvl: L.lvl, title: titleOf(L.lvl), cur: L.cur, need: L.need, k: L.k, next: nx.length ? nx.join(', ') : L.lvl < LVL_MAX ? 'премия $' + (20 + 10 * (L.lvl + 1)) : '', daily: career.off ? null : D, bonusPay: D ? dailyBonus(D) : 0, story: story.off ? null : story.info(L.lvl), regs: regulars.list(), rivals: rivals.off || L.lvl < RIV.lvl ? null : rivals.table() }; },
     back: () => { if (ui.lookSel) { ui.lookSel = null; show.setLook(S.car); } setState(G.ret || 'menu'); }, // примерил краску и ушёл — машина как была
     // покраска и диски: что сейчас стоит, сколько стоит замена; примерка на машине в гараже; покупка
     lookInfo: () => ({ cur: { paint: S.paint[S.car], rim: S.rims[S.car] }, stock: stockLook(S.car), prices: LOOK, cost: (p, r) => lookCost(S.paint[S.car], S.rims[S.car], p, r) }),
@@ -188,6 +189,7 @@ async function boot() {
   const setCar = (id) => { const L = look(id); car.setLook(L.body, L.rim); car.setModel(id, S.up[id], S.dents[id]); };
   setCar(S.car);
   const traffic = new Traffic(engine.scene, 35); traffic.signals = signals; // на шоссе и Западном береге тоже нужен поток
+  const rivals = new Rivals(traffic); // соперники-таксисты: две машины потока с шашками (этап 11.6)
   // люди в машинах: таксист за рулём своей машины и водители потока
   car.driver = people.addRider(car, 0, { seed: 31337, cast: 'guy', top: 0xfff6ea, bottom: 0x3a4a6a, hair: 0x2a1c1c, skin: 0xd09a74 }); traffic.addRiders(people);
   peds.carNear = (x, z) => traffic.near(x, z, 11) || (car.speed > 1.5 && Math.hypot(car.x - x, car.z - z) < 12);
@@ -243,6 +245,7 @@ async function boot() {
   const orders = new Orders(people, car, {
     onState: (st) => { if (st === 'offer') ui.showOffer(orders.offer, fmtKm(orders.offer.len)); else ui.hideOffer(); if (st === 'free') ui.hideDone(); },
     onPay: (r) => { // опыт за поездку, задания дня, новые уровни — и только потом карточка итога
+      rivals.earned(r.total); if (r.beat) ui.toastLater(`Обогнали: ${r.beat.name} не успел${r.beat.id === 'bianca' ? 'а' : ''} · +$${r.beat.sum}`, 3, 'good'); // соперники (этап 11.6)
       const g = career.trip(r); r.xp = g.xp; r.levels = g.levels; G.lastCareer = g;
       ui.showDone(r); ui.setMoney(S.money);
       if (r.story) { // глава сюжета пройдена; певица зовёт на свой концерт — он начнётся этим же вечером
@@ -261,7 +264,7 @@ async function boot() {
     onAsk: (A) => ui.showReply(A, !(input.touch || coarse)), // ответы пассажиру: кнопки (на клавиатуре — 1, 2, 3)
   });
   const regulars = new Regulars(); // постоянные клиенты (этап 11.5)
-  orders.demand = demand; orders.concert = concert; orders.story = story; orders.nyEve = nyEve; orders.traffic = traffic; orders.regs = regulars; // traffic — для «За той машиной!»
+  orders.demand = demand; orders.concert = concert; orders.story = story; orders.nyEve = nyEve; orders.traffic = traffic; orders.regs = regulars; orders.rivals = rivals; // traffic — для «За той машиной!»
   // с какой стороны экрана источник звука: −1 слева … 1 справа
   const panOf = (x, z) => { const e = engine.camera.matrixWorld.elements; return clamp(((x - car.x) * e[0] + (z - car.z) * e[2]) / 30, -0.85, 0.85); };
   // полиция: видит нарушения, требует остановиться, штрафует, гонится
@@ -396,6 +399,10 @@ async function boot() {
       if (G.fueling) car.update(dt, HOLD, traffic.dyn); // колонка работает — стоим на ручнике
       else if (G.auto) { if (orders.state === 'offer' && fk > 0.22) orders.accept(); car.update(dt, pilot.input(dt), traffic.dyn); }
       else car.update(dt, input.poll(), traffic.dyn);
+      // соперники-таксисты: доехал до пассажира — если это наш заказ и посадки ещё не было, пассажир уходит к нему (этап 11.6)
+      for (const e of rivals.update(dt, car, career.lvl)) { const r = e.r, of = orders.offer, o = orders.order;
+        const mine = (orders.state === 'offer' && of && of.rival === r.id && of.from === r.poi) || (orders.state === 'toPickup' && o && o.rival === r.id && o.from === r.poi);
+        const fare = mine ? (orders.state === 'offer' ? of : o).fare : 12, wait = mine ? orders.snatch(r) : 0; rivals.took(r, fare, mine, wait || 0); }
       orders.copHot = police.state !== 'calm'; // беглец не выходит, пока полиция на хвосте
       orders.update(dt);
       police.wanted = orders.state === 'ride' && !!orders.order && orders.order.kind === 'fugitive'; // в такси беглец (этап 11.4)
@@ -588,7 +595,7 @@ async function boot() {
       if (G.fpsSkip > 0) G.fpsSkip--; else G.fps.push(dt);
       if (G.fps.length >= 110) { const avg = G.fps.reduce((a, b) => a + b, 0) / G.fps.length; G.fps.length = 0; const i = QL.indexOf(engine.quality); if (avg > 0.0275 && i < QL.length - 1) { G.autoQ = QL[i + 1]; G.fpsSkip = 50; applyQuality(); } }
     }
-    acc += dt; if (acc > 0.05 && (st === 'play' || st === 'pause')) { acc = 0; const t = orders.target(); mini.draw(car, orders.route, orders.state === 'toPickup' && t ? t.stop : null, orders.state === 'ride' && t ? t.stop : null, S.set.mapRot, G.time, { fuel: fuelStopsXZ, charge: chargeStopsXZ, low: energyLow() ? (spec().energy === 'ev' ? 'charge' : 'fuel') : '', cops: copCars, chase: orders.chaseCar(), nav: G.nav && !orders.route ? G.nav.route : null, way: G.way && G.way.poi, wayRoute: G.wayRoute, night: engine.night, dist: orders.route ? fmtKm(orders.remain) : G.nav && G.nav.route ? fmtKm(G.nav.route.len) : G.way && G.wayRoute ? fmtKm(G.wayRoute.len) : '', zone: demand.zone, viewF: VIEW.mode === 'iso' || (VIEW.mode === 'top' && S.set.mapRot) ? null : VIEW.f, gig: concert.on ? { x: gigPoi.stop.x, z: gigPoi.stop.z, show: concert.phase === 'show' } : null }); }
+    acc += dt; if (acc > 0.05 && (st === 'play' || st === 'pause')) { acc = 0; const t = orders.target(); mini.draw(car, orders.route, orders.state === 'toPickup' && t ? t.stop : null, orders.state === 'ride' && t ? t.stop : null, S.set.mapRot, G.time, { fuel: fuelStopsXZ, charge: chargeStopsXZ, low: energyLow() ? (spec().energy === 'ev' ? 'charge' : 'fuel') : '', cops: copCars, chase: orders.chaseCar(), rivals: rivals.list, nav: G.nav && !orders.route ? G.nav.route : null, way: G.way && G.way.poi, wayRoute: G.wayRoute, night: engine.night, dist: orders.route ? fmtKm(orders.remain) : G.nav && G.nav.route ? fmtKm(G.nav.route.len) : G.way && G.wayRoute ? fmtKm(G.wayRoute.len) : '', zone: demand.zone, viewF: VIEW.mode === 'iso' || (VIEW.mode === 'top' && S.set.mapRot) ? null : VIEW.f, gig: concert.on ? { x: gigPoi.stop.x, z: gigPoi.stop.z, show: concert.phase === 'show' } : null }); }
   }
   function hud() {
     const os = orders.state, o = orders.order;
@@ -601,7 +608,7 @@ async function boot() {
       else if (Z) { const left = Math.max(0, Math.ceil(Z.left)); sub = `<span class="dm">Спрос ×${String(Z.k).replace('.', ',')}</span> ${Z.short} · <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b>`; }
       else sub = `<span class="lv">Ур. ${career.lvl}</span>${S.stats.rated > 0 ? ` · <span class="rt">★ ${fmtRating(S.stats.rating)}</span>` : ' · ' + titleOf(career.lvl)}`;
     }
-    if (os === 'toPickup') { text = 'К пассажиру'; sub = `${o.from.short} · <b>${fmtKm(orders.remain)}</b>`; }
+    if (os === 'toPickup') { text = 'К пассажиру'; sub = `${o.from.short} · <b>${fmtKm(orders.remain)}</b>`; const rv = o.rival && rivals.by(o.rival); if (rv && rv.st === 'go') sub += ` · <span class="riv" style="color:${rv.col}">${rv.name} ${fmtKm(rivals.left(rv))}</span>`; } // соперник тоже едет (этап 11.6)
     else if (os === 'boarding') text = 'Посадка';
     else if (os === 'ride') {
       text = o.story ? o.story.title : o.reg && REGS[o.reg] ? REGS[o.reg].name : KINDS[o.kind] && KINDS[o.kind].name ? KINDS[o.kind].name : 'В пути';
@@ -647,6 +654,9 @@ async function boot() {
         ui.mark('t', chs ? 'arrowR' : 'arrow', cx + dx / f, cy + dy / f, Math.atan2(dx, -dy), false);
       } else ui.mark('t', chs ? 'target' : os === 'toPickup' ? 'person' : 'dest', prj.x, prj.y, 0, !chs);
     } else ui.mark('t', null);
+    // соперник, который едет за нашим пассажиром: значок над его машиной (этап 11.6)
+    { const cur = os === 'offer' ? orders.offer : os === 'toPickup' ? o : null, rv = cur && cur.rival ? rivals.by(cur.rival) : null;
+      if (rv && rv.st === 'go') { const k = rv.c; engine.project(k.x, (k.y || 0) + 2.7, k.z, prj); const m = 40 * ui.hs; if (prj.x < m || prj.x > engine.width - m || prj.y < m + 60 * ui.hs || prj.y > engine.height - m) ui.mark('rv', null); else ui.mark('rv', 'riv_' + rv.id, prj.x, prj.y, 0, true); } else ui.mark('rv', null); }
     // зона спроса: значок над каждым её адресом, пока он в кадре (когда везёшь пассажира — не до того)
     { const Z = demand.zone, show = Z && (os === 'free' || os === 'offer');
       for (let i = 0; i < 5; i++) { const id = show && Z.pois[i]; if (!id) { ui.mark('z' + i, null); continue; } const P = poiById(id);
@@ -678,7 +688,7 @@ async function boot() {
     orders.offer = { from: f, to: t, len, n, lug: lug || !!K.lug, kind, sig, via: v, fare: Math.round((5 + 12.5 * len * 0.0025) * (1 + 0.2 * (n - 1)) * (K.fareK || 1)), par }; orders.set('offer'); };
   const dbgTp = (id, back = 0) => { const st = poiById(id).stop; const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1; let a = st.ang; car.place(st.x - Math.sin(a) * back, st.z - Math.cos(a) * back, a); G.cam.x = car.x; G.cam.z = car.z; void ax; void az; };
   const dbgRide = (from, to, n = 1, lug = false, kind = 'normal', via = null) => { dbgOrder(from, to, n, lug, kind, via); orders.accept(); for (const p of orders.pax) { p.inCar = true; p.vis = false; p.dirty = true; } orders.set('ride'); orders.routeT = 0; orders.order.helloT = 0.6; orders.order.r0 = 0; };
-  window.__dbg = { regulars, REGS, REG_IDS, TASK_POOL, CHASE, style, STYLE, RAMPS, slowMo, VIEW, NY, NYE, nyEve, nyShow, nySky, garlands, fireworks, STAMPS, mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS, AIRPLAN }, boats, planes, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
+  window.__dbg = { rivals, RIVALS, RIV, regulars, REGS, REG_IDS, TASK_POOL, CHASE, style, STYLE, RAMPS, slowMo, VIEW, NY, NYE, nyEve, nyShow, nySky, garlands, fireworks, STAMPS, mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS, AIRPLAN }, boats, planes, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
   ui.loading(1, 'Поехали!'); await frame();
   setState('menu');
   requestAnimationFrame(loop);

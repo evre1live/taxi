@@ -19,7 +19,7 @@ ok('после справки идёт игра', await ev(`return d.G.state`) =
 ok('новая игра: первый уровень, опыта нет, на сегодня три задания', await ev(`const D = d.S.daily, t = new Date(), day = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return d.S.xp === 0 && d.career.lvl === 1 && !!D && D.day === day && D.tasks.length === 3 && !D.bonus && D.streak === 0`));
 await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 999; d.weather.left = 900;`); // первый дождь отодвинут: сколько игрового времени уйдёт до проверок погоды, зависит от светофоров
 // развитие, зоны спроса, концерт и сюжет в общих проверках выключены (у них свои разделы 7ж, 7и и 7к): уровень 4 — открыты все районы и все виды пассажиров, а надбавок уровня ещё нет
-await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.style.off = true; d.story.off = true; d.regulars.off = true; d.orders.talkOff = true; d.S.xp = 300;`); // новогодняя ночь и очки стиля — только в своих разделах (7щ, 7ъ) // новогодняя ночь — только в своём разделе (7щ)
+await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.style.off = true; d.story.off = true; d.regulars.off = true; d.orders.talkOff = true; d.rivals.off = true; d.S.xp = 300;`); // новогодняя ночь и очки стиля — только в своих разделах (7щ, 7ъ) // новогодняя ночь — только в своём разделе (7щ)
 
 // 1б. модели машин из Tripo
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
@@ -1254,6 +1254,37 @@ ok('сердечки: хорошая поездка — +1 (строка на к
   rgB.h1 === 1 && rgB.saved && rgB.row === 'Роза♥♡♡♡♡' && rgB.drop === 0 && rgB.gift.g === 60 && rgB.gift.h === 5 && rgB.gift.got && rgB.gift2 === 0, RGB);
 ok('кто звонит: на первом уровне — только Роза и Марко, тот же клиент не звонит чаще раза в две с половиной минуты; на паузе — список знакомых; задание дня «постоянные клиенты»',
   rgB.lvl1 === 'marco,rosa' && rgB.again === 0 && rgB.panel.startsWith('Постоянные: Роза') && rgB.task === 1, RGB);
+// 7э. Соперники-таксисты (этап 11.6)
+const rvA = await ev(`const o = d.orders, Rv = d.rivals, T = d.traffic, out = {}; Rv.off = false; Rv.reset(); if (o.state !== 'free') o.cancel(); d.rain(0); d.night(0); d.sim(0.1); d.ui.toastQ = []; d.ui.toastT = 0;
+  out.cars = Rv.list.map(r => r.id + ':' + (!!r.c.sign && !r.c.cop && r.c.k === d.RIV.k && r.c.rival === r.id)).join();
+  const r = Rv.list[0], P = d.poiById('hall'), D0 = Rv.day(), m0 = D0[r.id] || 0; Rv.go(r, P); const L0 = Rv.left(r); let t = 0, at = false;
+  for (; t < 200 && r.st === 'go'; t += 0.5) d.sim(0.5); // доехал — main.js отдаёт ему пассажира (не наш заказ)
+  out.go = { L0: Math.round(L0), t, st: r.st, d: Math.round(Math.hypot(r.c.x - P.stop.x, r.c.z - P.stop.z)), earned: (Rv.day()[r.id] || 0) - m0 >= 12, halt: r.c.halt };
+  d.sim(5); out.after = r.st === 'roam' && !r.c.halt && !r.c.goal; o.next = 1e9; return out`);
+ok('соперники: лиловое такси Бьянки и мятное Хорхе — машины потока с шашкой; едут к адресу по дорогам и светофорам, забирают пассажира и едут дальше',
+  rvA.cars === 'bianca:true,jorge:true' && rvA.go.L0 > 100 && rvA.go.st !== 'go' && rvA.go.d < 25 && rvA.go.earned && rvA.after, JSON.stringify(rvA));
+const rvB = await ev(`const o = d.orders, Rv = d.rivals, T = d.traffic, out = {}; Rv.reset(); d.ui.toastQ = []; d.ui.toastT = 0;
+  const near = (r, P, back) => { const e = d.edges[P.edge], sA = P.t * e.len; if (sA > back + 6) T.put(r.c, e, e.a, sA - back); else T.put(r.c, e, e.b, (e.len - sA) - back); };
+  d.RIV.chance = 1; d.tp('cafe'); let tries = 0; do { if (o.state === 'offer') o.decline(); o.makeOffer(); tries++; } while (!o.offer.rival && tries < 30); d.RIV.chance = 0.5;
+  out.contest = !!o.offer.rival; out.card = document.querySelector('#of-riv').textContent; if (o.state === 'offer') o.decline(); Rv.reset();
+  d.tp('light'); d.order('hall', 'park', 1, false, 'normal'); const r = Rv.list[0]; o.offer.rival = r.id; Rv.go(r, o.offer.from); o.accept(); near(r, o.order.from, 35);
+  const l0 = Rv.day().lost || 0; let t = 0; for (; t < 30 && o.state === 'toPickup'; t += 0.5) d.sim(0.5);
+  out.snatch = { t, state: o.state, toast: document.querySelector('#toast').textContent, leaving: (o.leaving || []).length, lost: (Rv.day().lost || 0) - l0, wait: r.t > 3 };
+  for (let i = 0; i < 30 && (o.leaving || []).length; i++) d.sim(0.5); out.gone = (o.leaving || []).length === 0; Rv.reset(); d.sim(0.3);
+  d.tp('market'); d.order('market', 'park', 1, false, 'normal'); const r2 = Rv.list[1]; o.offer.rival = r2.id; Rv.go(r2, o.offer.from); o.accept(); d.sim(1.6); out.r2 = r2.st;
+  for (let i = 0; i < 20 && o.state === 'boarding'; i++) d.sim(0.5); o.order.time = 10; const fare = o.order.fare, w0 = Rv.day().wins || 0; o.pay();
+  out.beat = o.result.beat && o.result.beat.name === 'Хорхе' && o.result.beat.sum === Math.max(3, Math.round(fare * 0.3)) && o.result.total === o.result.fare + o.result.tip + o.result.beat.sum; out.wins = (Rv.day().wins || 0) - w0;
+  d.ui.showDone(o.result); out.row = document.querySelector('#dn-beat').textContent.startsWith('Обогнали: Хорхе'); o.finish();
+  const tb = Rv.table(); d.ui.renderCareer('p-career'); out.panel = (document.querySelector('#p-career .cr-riv') || {}).textContent || ''; out.table = tb.length === 3 && tb.some(q => q.id === 'me');
+  const D = { tasks: [{ id: 'beat', need: 2, have: 0 }] }; d.dailyEvent(D, { t: 'trip', r: { kind: 'normal', beat: { id: 'jorge', sum: 3 }, total: 9 } }); d.dailyEvent(D, { t: 'trip', r: { kind: 'normal', total: 9 } }); out.task = D.tasks[0].have;
+  // до 2-го уровня соперники за заказы не спорят; сюжетные главы — тоже
+  d.S.xp = 0; d.RIV.chance = 1; let low = 0; for (let i = 0; i < 20; i++) { o.makeOffer(); if (o.offer.rival) low++; o.decline(); } d.RIV.chance = 0.5; d.S.xp = 300; out.low = low;
+  Rv.reset(); Rv.off = true; o.next = 1e9; return out`);
+const RVB = JSON.stringify(rvB);
+ok('соперник едет за тем же пассажиром: на карточке «Бьянка тоже едет…»; успел раньше — «перехватила пассажира», пассажиры уходят к нему, заказ пропал',
+  rvB.contest && rvB.card.endsWith('тоже едет за этим пассажиром') && rvB.snatch.state === 'free' && rvB.snatch.toast === 'Бьянка перехватила пассажира' && rvB.snatch.leaving >= 1 && rvB.snatch.lost === 1 && rvB.snatch.wait && rvB.gone, RVB);
+ok('обогнал соперника: он бросает пассажира, премия «Обогнали» +30 % тарифа; таблица дня на паузе; задание дня; до 2-го уровня соперников нет',
+  rvB.r2 === 'roam' && rvB.beat && rvB.wins === 1 && rvB.row && rvB.table && rvB.panel.startsWith('Таблица дня:') && rvB.task === 1 && rvB.low === 0, RVB);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);

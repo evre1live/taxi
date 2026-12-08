@@ -52,6 +52,8 @@ export function load() {
       ? { day: D.day, tasks: D.tasks.map(t => ({ ...t, have: Math.max(0, Math.min(t.need, t.have)), done: !!t.done })), bonus: !!D.bonus, streak: Math.max(0, D.streak | 0), told: !!D.told } : null;
     S.stats.rating = Number.isFinite(S.stats.rating) ? Math.max(1, Math.min(5, S.stats.rating)) : f.stats.rating;
     S.story = { done: d.story && Number.isFinite(d.story.done) ? Math.max(0, Math.min(STORY.length, d.story.done | 0)) : 0 }; // сюжет: сколько глав пройдено
+    // таблица дня с соперниками-таксистами (этап 11.6): день и суммы; старый день rivals.js обнулит сам
+    S.rivals = null; { const RV = d.rivals; if (RV && typeof RV.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(RV.day)) { S.rivals = { day: RV.day }; for (const k in RV) if (k !== 'day' && /^[a-z]{2,10}$/.test(k) && Number.isFinite(RV[k])) S.rivals[k] = Math.max(0, RV[k]); } }
     // постоянные клиенты (этап 11.5): поездки, сердечки (0–5), подарок уже вручён
     S.regs = {}; if (d.regs && typeof d.regs === 'object') for (const id in d.regs) { const r = d.regs[id]; if (/^[a-z]{2,12}$/.test(id) && r && Number.isFinite(r.trips) && Number.isFinite(r.hearts)) S.regs[id] = { trips: Math.max(0, r.trips | 0), hearts: Math.max(0, Math.min(5, Math.round(r.hearts))), gift: !!r.gift }; }
     return true;

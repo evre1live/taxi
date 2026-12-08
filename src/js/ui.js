@@ -39,6 +39,9 @@ export const ICON = {
   gfx: sv('0 0 58 52', '<path d="M22 6l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM44 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f8e8d2"/>'),
   note: sv('0 0 58 52', '<path d="M20 40V10l28-6v30" fill="none" stroke="#f8e8d2" stroke-width="5" stroke-linejoin="round"/><ellipse cx="13" cy="41" rx="9" ry="7" fill="#f8e8d2"/><ellipse cx="41" cy="35" rx="9" ry="7" fill="#f8e8d2"/>'),
   gift: sv('0 0 48 48', '<path d="M6 19h36v8H6zM9 27h30v16H9z" fill="currentColor"/><path d="M24 19v24" stroke="#441c2c" stroke-width="4"/><path d="M24 18c-3-8-12-9-12-3 0 4 7 4 12 3zm0 0c3-8 12-9 12-3 0 4-7 4-12 3z" fill="none" stroke="currentColor" stroke-width="3.5"/>'),
+  flag: sv('0 0 48 48', '<path d="M10 45V5h4v3h24l-6 9 6 9H14v19z" fill="currentColor"/>'),
+  riv_bianca: sv('0 0 46 46', '<circle cx="23" cy="23" r="21" fill="#441c2c" stroke="#c29bff" stroke-width="3"/><path d="M15 35V11h3v2h14l-4 6 4 6H18v10z" fill="#c29bff"/>'),
+  riv_jorge: sv('0 0 46 46', '<circle cx="23" cy="23" r="21" fill="#441c2c" stroke="#62f0b4" stroke-width="3"/><path d="M15 35V11h3v2h14l-4 6 4 6H18v10z" fill="#62f0b4"/>'),
   heart: sv('0 0 48 48', '<path d="M24 43S5 31 5 17.5C5 10.6 10.4 6 16.3 6c3.6 0 6.2 1.9 7.7 4.4C25.5 7.9 28.1 6 31.7 6 37.6 6 43 10.6 43 17.5 43 31 24 43 24 43z" fill="currentColor"/>'),
   plane: sv('0 0 48 48', '<path d="M45 22c0-2-2-3.5-4.5-3.5H30L19.5 4h-5l5.5 14.5H10L6 13.5H2.5L5.5 24 2.5 34.5H6l4-5h10L14.5 44h5L30 29.5h10.5c2.5 0 4.5-1.5 4.5-3.5z" fill="currentColor"/>'),
   crate: sv('0 0 48 48', '<rect x="5" y="9" width="38" height="31" rx="3" fill="currentColor"/><path d="M5 19.5h38M5 29.5h38M11 19.5l26 10" fill="none" stroke="#441c2c" stroke-width="3.4"/>'),
@@ -93,6 +96,7 @@ export class UI {
       <div class="row route">${ICON.pin}<span id="of-route"></span></div>
       <div class="meta" id="of-meta"></div>
       <div class="kind hide" id="of-kind"></div>
+      <div class="riv hide" id="of-riv"></div>
       <button class="btn-accept" id="of-btn">Принять<span id="of-key">E</span><i id="of-bar"></i></button>
     </div>
     <div class="card done hide" id="done">
@@ -105,6 +109,7 @@ export class UI {
       <div class="r2 hide" id="dn-style"><span>За стиль</span><span id="dn-style-v"></span></div>
       <div class="r2 mood hide" id="dn-mood"><span>Разговор</span><span id="dn-mood-v"></span></div>
       <div class="r2 reg hide" id="dn-reg"><span id="dn-reg-t"></span><span id="dn-reg-v"></span></div>
+      <div class="r2 beat hide" id="dn-beat"><span id="dn-beat-t"></span><span id="dn-beat-v"></span></div>
       <div class="r2 sty hide" id="dn-story"><span id="dn-story-t"></span><span id="dn-story-v"></span></div>
       <div class="line"></div>
       <div class="total" id="dn-total"></div>
@@ -230,6 +235,9 @@ export class UI {
     if (ch) { kd.className = 'kind k-story'; kd.innerHTML = `${ICON.book}<b>${ch.title}</b><span>${ch.tag}</span>`; }
     else if (o.reg && REGS[o.reg]) { const G = REGS[o.reg], h = this.H.hearts ? this.H.hearts(o.reg) : 0; kd.className = 'kind k-reg'; kd.innerHTML = `${ICON.heart}<b>${G.name}</b><span class="hearts">${heartsText(h)}</span>`; }
     else if (K && K.name) { kd.className = 'kind k-' + o.kind; kd.innerHTML = `${ICON[KIND_ICON[o.kind]]}<b>${K.name}</b><span>${KIND_HINT[o.kind]}</span>`; } else kd.className = 'kind hide';
+    // соперник тоже едет за этим пассажиром (этап 11.6)
+    const rv = this.el('of-riv'), R = o.rival && this.H.rival ? this.H.rival(o.rival) : null;
+    if (R) { rv.innerHTML = `${ICON.flag}<span><b style="color:${R.col}">${R.name}</b> тоже едет за этим пассажиром</span>`; rv.style.color = R.col; rv.classList.remove('hide'); } else rv.classList.add('hide');
     const c = this.el('offer'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL();
   }
   offerTime(k) { this.el('of-bar').style.transform = `scaleX(${Math.max(0, k)})`; }
@@ -244,6 +252,7 @@ export class UI {
     const q = this.el('dn-quote'); if (r.line) { q.textContent = '«' + r.line + '»'; q.classList.remove('hide'); } else q.classList.add('hide');
     const md = this.el('dn-mood'); if (r.mood) { md.classList.remove('hide'); this.el('dn-mood-v').textContent = r.mood > 0 ? `+${Math.round(12 * r.mood)}% чаевых` : `−${Math.round(-12 * r.mood)}% чаевых`; md.classList.toggle('neg', r.mood < 0); } else md.classList.add('hide'); // разговор (этап 11.5)
     const rg = this.el('dn-reg'); if (r.reg) { rg.classList.remove('hide'); this.el('dn-reg-t').textContent = r.reg.short; this.el('dn-reg-v').textContent = heartsText(r.reg.hearts) + (r.reg.gift ? ` · подарок +$${r.reg.gift}` : ''); rg.classList.toggle('up', r.reg.d > 0); } else rg.classList.add('hide');
+    const bt = this.el('dn-beat'); if (r.beat) { bt.classList.remove('hide'); this.el('dn-beat-t').textContent = `Обогнали: ${r.beat.name}`; this.el('dn-beat-v').textContent = '+$' + r.beat.sum; } else bt.classList.add('hide'); // соперник (этап 11.6)
     const sy = this.el('dn-style'); if (r.style > 0) { sy.classList.remove('hide'); this.el('dn-style-v').textContent = '+$' + r.style; } else sy.classList.add('hide'); // надбавка за езду со стилем (этап 11.3)
     const ex = this.el('dn-extra-r');
     if (r.bonus) { ex.classList.remove('hide'); this.el('dn-extra-t').textContent = BONUS_T[r.kind] || 'За скорость'; this.el('dn-extra').textContent = '+$' + r.bonus; }
@@ -336,6 +345,7 @@ export class UI {
       <div class="cr-bar"><i style="width:${Math.round(c.k * 100)}%"></i></div>
       ${c.next ? `<div class="cr-next">Уровень ${c.lvl + 1}: ${c.next}</div>` : ''}
       ${c.story ? `<div class="cr-story">${ICON.book}<span>Сюжет: <b>${c.story.done} из ${c.story.total}</b>${c.story.next ? (c.story.next.open ? ` · дальше — «${c.story.next.title}»` : ` · дальше — с уровня ${c.story.next.lvl}`) : ' · пройден'}</span></div>` : ''}
+      ${c.rivals ? `<div class="cr-riv">${ICON.flag}<span>Таблица дня: ${c.rivals.map(q => q.id === 'me' ? `<b>Вы $${q.sum}</b>` : `<em style="color:${q.col}">${q.name}</em> $${q.sum}`).join(' · ')}</span></div>` : ''}
       ${c.regs && c.regs.length ? `<div class="cr-regs">${ICON.heart}<span>Постоянные: ${c.regs.map(q => `<b>${q.short}</b> <em>${heartsText(q.hearts)}</em>`).join(' · ')}</span></div>` : ''}
       ${D ? `<div class="cr-h">Задания на сегодня${D.streak ? `<span>дней подряд: ${D.streak}</span>` : ''}</div>
       ${D.tasks.map(t => `<div class="cr-task${t.done ? ' done' : ''}"><span class="t">${t.text}</span><span class="r">${t.done ? '✓' : '+$' + t.pay}</span><div class="tb"><i style="width:${Math.round(Math.min(1, t.have / t.need) * 100)}%"></i></div><span class="p">${t.done ? 'выполнено' : taskProgress(t)}</span></div>`).join('')}

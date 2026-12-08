@@ -99,6 +99,36 @@ export class Traffic {
     c.hot = !!on; c.flip = false; c.hitBy = 0;
     if (!on) { const T = nodes[c.to]; if (c.st === 'edge') { if (c.hold === T && T.lock !== c) c.hold = null; c.next = null; } if (c.bar) c.bar.visible = false; } // на повороте следующее ребро не сбрасываем — иначе поворот не закончить
   }
+  // Цель машины потока (соперник-таксист, этап 11.6): ехать к точке ребра e (доля t от узла a) по кратчайшему пути, по светофорам.
+  // D — расстояния по дорогам от каждого узла до цели
+  setGoal(c, ei, t) { const e = typeof ei === 'number' ? edges[ei] : ei; c.goal = { e, t, D: this.goalDist(e, t) }; if (c.st === 'edge') c.next = null; }
+  clearGoal(c) { c.goal = null; }
+  goalDist(e, t) {
+    const D = new Float64Array(nodes.length).fill(Infinity), done = new Uint8Array(nodes.length);
+    D[e.a] = t * e.len; D[e.b] = (1 - t) * e.len;
+    for (let k = 0; k < nodes.length; k++) {
+      let u = -1, bd = Infinity; for (let i = 0; i < nodes.length; i++) if (!done[i] && D[i] < bd) { bd = D[i]; u = i; }
+      if (u < 0) break; done[u] = 1;
+      for (const ei of nodes[u].out) { const ed = edges[ei], v = other(ed, u), nd = D[u] + ed.len; if (nd < D[v]) D[v] = nd; }
+    }
+    return D;
+  }
+  // куда свернуть на узле T к цели (назад — только из тупика)
+  goalNext(c, T, e) {
+    const g = c.goal; let best = null, bc = Infinity;
+    for (const ei of T.out) { const e2 = edges[ei]; if (e2 === e && T.out.length > 1) continue; const cost = e2 === g.e ? (T.id === e2.a ? g.t : 1 - g.t) * e2.len : e2.len + g.D[other(e2, T.id)]; if (cost < bc) { bc = cost; best = e2; } }
+    return best || e;
+  }
+  // сколько метров по дорогам машине осталось до цели (для строки состояния)
+  goalLeft(c) {
+    const g = c.goal; if (!g) return Infinity;
+    if (c.st === 'edge' && c.e === g.e) { const sG = (c.from === g.e.a ? g.t : 1 - g.t) * g.e.len; if (sG >= c.s - 1) return Math.max(0, sG - c.s); }
+    const rest = c.st === 'edge' ? c.e.len - c.s : c.turn ? Math.max(0, c.turn.L[c.turn.L.length - 1] - c.turn.d) : 0, T = nodes[c.to];
+    const nx = c.next && c.next !== c.e ? c.next : null;
+    return rest + (nx ? (nx === g.e ? (T.id === nx.a ? g.t : 1 - g.t) * nx.len : nx.len + g.D[other(nx, T.id)]) : g.D[c.to]);
+  }
+  // поставить машину на ребро (для проверок и перестановок): from — узел, откуда едет; s — метров от него
+  put(c, e, from, s) { if (c.hold) { if (c.hold.lock === c) c.hold.lock = null; c.hold = null; } c.e = e; c.from = from; c.to = other(e, from); c.s = s; c.st = 'edge'; c.turn = null; c.next = null; c.v = 0; c.pass = null; c.shift = 0; this.place(c); c.a = Math.atan2(c.fx, c.fz); c.mesh.rotation.y = c.a; }
   // кратчайшие расстояния по дорогам от каждого узла до игрока
   aimDist() {
     const A = this.aim, D = this.aimD || (this.aimD = new Float64Array(nodes.length)), done = new Uint8Array(nodes.length); D.fill(Infinity);
@@ -216,6 +246,7 @@ export class Traffic {
           if (player) { const d = Math.hypot(player.x - c.x, player.z - c.z); if (d < 9) vT = Math.min(vT, Math.max(0, player.speed - 0.5)); else if (d < 22) vT = Math.min(vT, player.speed + 5); }
         }
         // выбрать следующее ребро заранее
+        if (!c.next && c.goal && !hot) { c.next = this.goalNext(c, T, e); c.nextLane = c.next.lanes === 2 ? 1 : 0; } // к цели (соперник-таксист) — по правой полосе
         if (!c.next) { const opts = T.out.filter(i => i !== e.id); c.next = opts.length ? edges[opts[R.int(0, opts.length - 1)]] : e; const nl = c.next.lanes === 2 ? (R() < 0.5 ? 0 : 1) : 0; c.nextLane = nl; }
         // куда уходит следующее ребро от узла и откуда въезжаем (у узла рёбра идут вдоль осей)
         const nx = dirAt(c.next, c.to), ni = dirAt(e, c.to), ix = -ni[0], iz = -ni[1];
