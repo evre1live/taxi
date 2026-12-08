@@ -143,6 +143,7 @@ svg{display:block}
 #tb-brake{right:calc(var(--h)*40);bottom:calc(var(--h)*44)}
 #tb-gas{right:calc(var(--h)*40);bottom:calc(var(--h)*200)}
 #tb-horn{right:calc(var(--h)*196);bottom:calc(var(--h)*44);width:calc(var(--h)*100);height:calc(var(--h)*100)}
+#tb-hand{right:calc(var(--h)*196);bottom:calc(var(--h)*160);width:calc(var(--h)*100);height:calc(var(--h)*100);font-size:calc(var(--h)*16)!important;letter-spacing:.02em} /* ручник: рвануть на скорости — занос, его можно тянуть газом (езда со стилем) */
 #tb-left{left:calc(var(--h)*40);bottom:calc(var(--h)*44)}
 #tb-right{left:calc(var(--h)*196);bottom:calc(var(--h)*44)}
 .touch.mode-stick #tb-gas,.touch.mode-stick #tb-left,.touch.mode-stick #tb-right{display:none}

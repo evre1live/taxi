@@ -130,7 +130,7 @@ async function boot() {
   const coarse = matchMedia('(pointer: coarse)').matches;
   const input = new Input(); input.mode = S.set.touch;
   input.on = { map: () => H.map(), accept: H.accept, pause: H.pause, cam: () => H.cam(), horn: () => { if (G.state === 'play') sound.play('horn'); }, mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); } };
-  input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-gas'), 'gas'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-left'), 'left'], [ui.el('tb-right'), 'right'], [ui.el('tb-horn'), 'horn']]);
+  input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-gas'), 'gas'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-left'), 'left'], [ui.el('tb-right'), 'right'], [ui.el('tb-horn'), 'horn'], [ui.el('tb-hand'), 'hand']]);
   if (coarse) ui.setTouch(true, S.set.touch);
   ui.el('hint').addEventListener('click', () => { if (G.enter || G.fueling) H.accept(); }); // на телефоне подсказка «Войти» — это кнопка
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !input.touch) { input.touch = true; ui.setTouch(true, S.set.touch); } }, true);

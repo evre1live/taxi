@@ -1156,6 +1156,7 @@ const errs2 = page.logs.slice(); await page.close();
 const tctx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 page = await tctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs.push('pageerror: ' + e.message));
 await page.goto(URL0 + '?ny=0'); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 }); // телефон — без Нового года
+ok('телефон: кнопка «Ручник» видна и включает ручной тормоз (для заносов)', await ev(`const e = document.querySelector('#tb-hand'), I = d.input; I.btn.hand = true; Object.getPrototypeOf(I).poll.call(I); const h = I.hand; I.btn.hand = false; return !!e && getComputedStyle(e).display !== 'none' && h === true`));
 ok('вне праздника (?ny=0): у мэрии фонтан, нет ни ёлки, ни гирлянд, ни салюта, ни Деда Мороза', await ev(`const h = d.poiById('hall'), near = d.queryColliders(h.stop.x, h.stop.z - 16, 14, []); let s = 0; for (let i = 0; i < 2000; i++) if (d.pickKind(d.orders.R, 4.7, d.pois[i % d.pois.length], 9) === 'santa') s++;
   return !d.NY.on && !d.NY.tree && !d.garlands && !d.fireworks && !d.nyShow && d.nyEve.off && near.some(c => c.tag === 'fountain') && !near.some(c => c.tag === 'tree') && !d.people.m.santa.visible && s === 0`));
 await page.tap('#m-play'); await frames(page, 2); await page.tap('[data-a="helpok"]'); await frames(page, 2);
