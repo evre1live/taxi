@@ -1328,7 +1328,7 @@ const s2A = await ev(`const o = d.orders, Y = d.story, S = d.S, out = {}; if (o.
   out.comic = d.G.state === 'comic' && document.querySelector('#s-comic').classList.contains('on'); out.title = document.querySelector('.cm-title').textContent; out.shown = document.querySelectorAll('#cm-wrap .cm-p.on').length;
   let clicks = 0; const titles = [out.title]; while (d.G.state === 'comic' && clicks < 12) { document.querySelector('#s-comic').click(); clicks++; const t = document.querySelector('.cm-title').textContent; if (titles[titles.length - 1] !== t) titles.push(t); }
   out.clicks = clicks; out.titles = titles.join('|'); out.back = d.G.state === 'play' && S.story.seen;
-  let t = 0; while (o.state !== 'ride' && t < 20) { d.sim(0.25); t += 0.25; } for (let i = 0; i < 6; i++) d.sim(0.25); out.hello = o.lastLine ? o.lastLine.id : 'нет'; return out`);
+  let t = 0; while (o.state !== 'ride' && t < 20) { d.sim(0.25); t += 0.25; } for (let i = 0; i < 6; i++) d.sim(0.25); out.hello = o.lastLine ? o.lastLine.id : 'нет'; out.voice = !d.sound.ctx || !d.sound.vbank || d.sound.lastVoice === 's2st1_hello'; return out`);
 await frames(page, 2, 240000);
 const s2B = await ev(`const o = d.orders, S = d.S, out = {}; const T = d.poiById(o.order.to.id); d.car.place(T.stop.x, T.stop.z, T.stop.ang); d.G.cam.x = d.car.x; d.G.cam.z = d.car.z; d.ui.toastQ = []; d.ui.toastT = 0;
   o.order.time = 10; let t = 0; while (!o.paid && t < 20) { d.sim(0.25); t += 0.25; } const r = o.result; out.res = r && r.story && [r.story.season, r.story.n, r.story.total, r.story.pay, r.story.id].join();
@@ -1342,6 +1342,9 @@ const s2C = await ev(`const o = d.orders, Y = d.story, S = d.S, out = {}; out.ou
   out.end = o.result && o.result.story && o.result.story.end; out.toast = [document.querySelector('#toast').textContent, ...(d.ui.toastQ || []).map(q => q[0])].join('|'); out.s2 = S.story.s2; o.finish(); d.G.comicQ = null;
   d.ui.renderCareer('m-career'); out.menu = document.querySelector('#m-career .cr-story').textContent; let more = 0; for (let i = 0; i < 10; i++) { Y.wait = 0; o.makeOffer(); if (o.offer.story) more++; o.decline(); } out.more = more;
   const K = window.__s2keep; Object.assign(S.story, K.story); S.xp = K.xp; Y.off = K.off; o.next = 1e9; return out`);
+// голоса сюжета: у каждой реплики обоих сезонов — своя запись (этап 11.8)
+const s2V = await ev(`const M = d.voiceMan, ids = []; [[d.STORY, 'st'], [d.STORY2, 's2st']].forEach(([T, p]) => T.forEach((c, i) => { for (const k in c.lines) c.lines[k].forEach((t, j) => ids.push(p + (i + 1) + '_' + k + (j ? j + 1 : ''))); }));
+  return { n: ids.length, bad: ids.filter(id => !(M && M.lines[id] && M.lines[id][1] > 1 && M.lines[id][1] < 6.5 && M.lines[id][2] > 0.3)) }`);
 const S2J = JSON.stringify({ s2A, s2B, s2C });
 ok('второй сезон «Фестиваль огней»: шесть глав с 9-го по 14-й уровень, у каждой — сценка-вступление и развязка; на 8-м уровне его ещё нет, в меню — «Сезон 2 … дальше — …»',
   s2A.shape && s2A.none === 0 && s2A.menu8 === 'Сюжет: 6 из 6 · пройден' && s2A.menu9 === 'Сезон 2: 0 из 6 · дальше — «Конкурент на обочине»' && s2A.offer && s2A.head === 'Сезон 2 · глава 1 из 6', S2J);
@@ -1350,6 +1353,7 @@ ok('сценка-комикс: заказ принят — игра встаёт
 ok('глава второго сезона пройдена: премия, «Сезон 2: глава 1 из 6 пройдена», после карточки итога — развязка-комикс; финал — «Сезон 2 пройден», глав больше нет',
   s2B.res === '2,1,6,60,jorge' && s2B.s2 === 1 && s2B.toast.includes('Сезон 2: глава 1 из 6 пройдена') && s2B.queued && s2B.row === 'Сезон 2 · глава 1 из 6' && s2B.free === 'free' && s2C.outro === 'Развязка'
   && s2C.last && s2C.end && s2C.toast.includes('Сезон 2 пройден: вы — лучший таксист Пальма-Бэй!') && s2C.s2 === 6 && s2C.menu === 'Сезон 2: 6 из 6 · пройден' && s2C.more === 0, S2J);
+ok('голоса сюжета: у всех 65 реплик обоих сезонов своя запись (1–6,5 с), приветствие главы звучит', s2V.n === 65 && s2V.bad.length === 0 && s2A.voice, JSON.stringify({ s2V, voice: s2A.voice }));
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);
