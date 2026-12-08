@@ -8,6 +8,9 @@ import { castOf } from './people.js';
 import { levelOf, poiOpen, perks } from './career.js';
 import { NIGHT_K, CONCERT } from './events.js';
 import { NYE, SNOW_LOOK } from './ny.js';
+import { isFan, styleBonus } from './style.js';
+// что говорит пассажир-любитель, когда водитель делает трюк (облачко, голоса нет)
+const WOW = ['Вот это да!', 'Ещё! Ещё!', 'Как в кино!', 'Ух ты!', 'Красиво едешь, шеф!', 'Вот это я понимаю — такси!'];
 
 export const KM = 2.5 / 1000; // «игровые» километры: город маленький, поэтому метры ×2,5
 export const fmtKm = m => { const km = m * KM; return km >= 1 ? km.toFixed(1).replace('.', ',') + ' км' : Math.max(10, Math.round(km * 100) * 10) + ' м'; };
@@ -64,7 +67,7 @@ export class Orders {
   }
   accept() {
     if (this.state !== 'offer') return;
-    const o = this.order = { kind: 'normal', ...this.offer, time: 0, crashes: 0, scares: 0, jolts: 0, cargo: 5, said: {}, joltCd: 0 }; this.offer = null; this.lastFrom = o.from; this.sayCd = 0;
+    const o = this.order = { kind: 'normal', ...this.offer, time: 0, crashes: 0, scares: 0, jolts: 0, cargo: 5, said: {}, joltCd: 0, style: 0 }; // style — очки езды со стилем за поездку this.offer = null; this.lastFrom = o.from; this.sayCd = 0;
     // пассажиры ждут у бордюра
     const st = o.from.stop, [ax, az] = stopAlong(st);
     this.pax = [];
@@ -137,11 +140,12 @@ export class Orders {
     o.dmg = this.car.damage || 0; // на побитой машине чаевых меньше
     o.perkTip = perks(levelOf(S.xp).lvl).tip; // опытному водителю чаевых дают больше
     const r = rateTrip(o, sus, was);
-    const total = Math.max(0, o.fare + r.tip + r.bonus - r.cut);
+    const sty = isFan(o.kind) && !o.story ? styleBonus(o.fare, o.style || 0) : 0; // надбавка за езду со стилем (этап 11.3) — тем, кому она нравится
+    const total = Math.max(0, o.fare + r.tip + r.bonus - r.cut + sty);
     S.stats.rating = nextRating(was, r.stars); S.stats.rated = (S.stats.rated || 0) + 1;
     const line = this.say(r.good ? 'good' : 'bad', 0, true);
     const res = this.result = { fare: o.fare, tip: r.tip, bonus: r.bonus, cut: r.cut, total, stars: r.stars, rating: S.stats.rating, ratingWas: was, kind: o.kind, cargo: o.cargo, line: line ? line.text : '', from: o.from, to: o.to, len: o.len,
-      night: !!o.night, rain: !!o.rain, hot: o.hot || 1, clean: !o.crashes && !o.scares && !o.fined }; // clean — без аварий, испуганных пешеходов и штрафов
+      night: !!o.night, rain: !!o.rain, hot: o.hot || 1, clean: !o.crashes && !o.scares && !o.fined, style: sty, stylePts: o.style || 0 }; // clean — без аварий, испуганных пешеходов и штрафов
     // сюжет: довезённая глава засчитана (премия — если поездка не хуже трёх звёзд); обычная поездка приближает следующую главу
     if (this.story) { if (o.story) { res.story = this.story.complete(o.story.idx, r.stars); if (res.story) { res.total += res.story.pay; res.chapter = res.story.pay; } } else this.story.trip(); }
     S.money += res.total; S.stats.trips++; S.stats.earned += res.total; S.stats.tips += r.tip; S.stats.km += o.len * KM; save();
@@ -211,6 +215,13 @@ export class Orders {
     if (!this.say('crash') && o.kind !== 'fragile') this.h.onToast && this.h.onToast(v > 7 ? 'Ай! Пассажир недоволен' : 'Аккуратнее — чаевые тают');
   }
   scare() { const o = this.order; if (this.state === 'ride' && o) { o.scares++; this.say('crash'); } }
+  // трюк в пути (style.js): любителю — очки к надбавке и радость, остальным — рывок
+  stunt(pts) {
+    const o = this.order; if (this.state !== 'ride' || !o) return;
+    if (!isFan(o.kind) || o.story) { this.jolt(8); return; }
+    o.style = (o.style || 0) + pts;
+    if (this.sayCd > 0) return; this.sayCd = 3.5; const l = this.lastLine = { id: null, text: WOW[(Math.random() * WOW.length) | 0], set: 'wow', key: 'wow' }; this.h.onSay && this.h.onSay(l, o);
+  }
   // рывок: бордюр на скорости или занос. Обычному пассажиру всё равно; туристу и VIP — минус к чаевым, торту — вмятина
   jolt(v = 0) {
     const o = this.order; if (this.state !== 'ride' || !o || o.joltCd > 0 || !(o.kind === 'tourist' || o.kind === 'vip' || o.kind === 'fragile')) return;

@@ -365,6 +365,14 @@ export class Sound {
       if (name === 'fw_crackle') for (let i = 0; i < 16; i++) this.noise(t + 0.35 + Math.random() * 1.4, 0.03, 0.09 * k, 'highpass', 3500 + Math.random() * 3500, 0.7, out);
     } else if (name === 'bell') { const f = 392; for (const [m, d, a] of [[1, 3.2, 0.16], [2, 1.8, 0.06], [2.76, 1.2, 0.05], [5.4, 0.6, 0.025], [0.5, 4, 0.05]]) this.tone('sine', f * m, f * m, t, d, a * k, out, 0.004); }
   }
+  // езда со стилем (этап 11.3) — синтез: «вжух» впритирку, удар при посадке, звонок за трюк (выше — чем длиннее цепочка)
+  stunt(name, k = 1) {
+    this.plays[name] = (this.plays[name] || 0) + 1;
+    const c = this.ctx; if (!c || this.muted || this.paused) return; const t = c.currentTime + 0.005;
+    if (name === 'whoosh') { this.noise(t, 0.45, 0.22, 'bandpass', 900, 0.9); this.noise(t + 0.05, 0.35, 0.12, 'bandpass', 2200, 1.2); }
+    else if (name === 'land') { this.tone('sine', 82, 36, t, 0.32, 0.42 * k); this.noise(t, 0.2, 0.3 * k, 'lowpass', 600); }
+    else if (name === 'chime') { const f = 784 * k; this.tone('triangle', f, f, t, 0.22, 0.11); this.tone('triangle', f * 1.26, f * 1.26, t + 0.08, 0.3, 0.1); this.tone('sine', f * 2, f * 2, t + 0.08, 0.4, 0.035); }
+  }
   // ---------- музыка ----------
   tick() {
     const c = this.ctx; if (!c || this.recMusic || !this.musicOn || this.muted || this.mv <= 0.001 || c.state !== 'running') { if (c) this.next = Math.max(this.next, c.currentTime + 0.1); return; }

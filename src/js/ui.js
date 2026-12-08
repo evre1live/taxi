@@ -89,6 +89,7 @@ export class UI {
       <div class="r2"><span>Поездка</span><span id="dn-fare"></span></div>
       <div class="r2 hide" id="dn-extra-r"><span id="dn-extra-t"></span><span id="dn-extra"></span></div>
       <div class="r2"><span>Чаевые</span><span id="dn-tip"></span></div>
+      <div class="r2 hide" id="dn-style"><span>За стиль</span><span id="dn-style-v"></span></div>
       <div class="r2 sty hide" id="dn-story"><span id="dn-story-t"></span><span id="dn-story-v"></span></div>
       <div class="line"></div>
       <div class="total" id="dn-total"></div>
@@ -105,6 +106,7 @@ export class UI {
   <button class="pill" id="btn-cam" aria-label="Вид камеры" title="Вид камеры (C)">${ICON.cam}</button>
   <canvas id="minimap" width="392" height="396"></canvas>
   <div class="pill" id="toast"></div>
+  <div id="stylepop"><b id="sp-t"></b><i id="sp-k"></i></div>
   <div class="say hide" id="say"><span id="say-t"></span></div>
   <div class="pill hide" id="hint"></div>
   <div id="marks"></div>
@@ -222,6 +224,7 @@ export class UI {
     // оценка пассажира: звёзды, его слова, надбавка за скорость или вычет за груз, рейтинг водителя
     const st = r.stars || 5; this.el('dn-stars').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= st ? '' : 'off'}">${ICON.star}</i>`).join('');
     const q = this.el('dn-quote'); if (r.line) { q.textContent = '«' + r.line + '»'; q.classList.remove('hide'); } else q.classList.add('hide');
+    const sy = this.el('dn-style'); if (r.style > 0) { sy.classList.remove('hide'); this.el('dn-style-v').textContent = '+$' + r.style; } else sy.classList.add('hide'); // надбавка за езду со стилем (этап 11.3)
     const ex = this.el('dn-extra-r');
     if (r.bonus) { ex.classList.remove('hide'); this.el('dn-extra-t').textContent = 'За скорость'; this.el('dn-extra').textContent = '+$' + r.bonus; }
     else if (r.cut) { ex.classList.remove('hide'); this.el('dn-extra-t').textContent = 'Помятый груз'; this.el('dn-extra').textContent = '−$' + r.cut; }
@@ -253,6 +256,13 @@ export class UI {
     else if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) { this.el('toast').classList.remove('on'); this.toastGap = 0.35; } }
     else if (this.toastQ && this.toastQ.length) { this.toastGap = (this.toastGap || 0) - dt; if (this.toastGap <= 0) { const q = this.toastQ.shift(); this.toast(q[0], q[1], q[2]); } } // следующая из очереди — после короткой паузы
   }
+  // езда со стилем: надпись трюка над машиной — что сделано, очки, множитель цепочки; live — дрифт ещё идёт (без очков)
+  stylePop(text, pts, k, kind, live = false) {
+    const e = this.el('stylepop'); this.el('sp-t').textContent = text; this.el('sp-k').textContent = live ? '' : `+${pts}${k > 1 ? ' · ×' + String(k).replace('.', ',') : ''}`;
+    e.className = 'on k-' + kind + (live ? ' live' : ''); if (!live) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+    this.styleT = live ? 0.25 : 1.7;
+  }
+  styleTick(dt) { if (this.styleT > 0) { this.styleT -= dt; if (this.styleT <= 0) this.el('stylepop').classList.remove('on'); } }
   // облачко с репликой пассажира над машиной; место задаёт sayAt каждый кадр
   say(text, d = 3.2) { const e = this.el('say'); this.el('say-t').textContent = text; e.classList.remove('hide'); e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); this.sayT = d; this.sayText = text; this.sayW = this.el('say-t').offsetWidth; } // ширину облачка знает main.js: длинная реплика не должна вылезать за край экрана
   sayAt(x, y) { if (this.sayT > 0) this.el('say').style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }

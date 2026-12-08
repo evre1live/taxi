@@ -18,6 +18,7 @@ import { fill, face } from './westside.js';
 import { carMaterials } from './car.js';
 import { MODELS, propMat } from './models.js';
 import { placeModel } from './sites.js';
+import { buildRamp } from './ramps.js';
 
 const RS = 1 / 12, PS = 1 / 8, TS = 1 / 8, GS = 1 / 6;
 const CONC = 0xeadbd0, APRON_C = 0xeee4da, RUNWAY = 0x86716f, TAXI = 0x917a77;
@@ -418,7 +419,8 @@ function buildPort(world, R) {
     }
   }
   // тягачи с контейнерами (модель Tripo): в проездах и под кранами; q — куда смотрит кабина
-  const zAis = z1 + 5 * 2.74 + 3.4, trucks = [[-360, zAis, 1], [-318, zAis, 1], [-380, (zA + zB) / 2, 1], [-356, (zA + zB) / 2, 3], [-403, RZ - hw - 9, 0]];
+  // (тягач под кранами стоит восточнее трамплина: от трамплина до него — 50 м, есть где затормозить после прыжка)
+  const zAis = z1 + 5 * 2.74 + 3.4, trucks = [[-360, zAis, 1], [-318, zAis, 1], [-336, (zA + zB) / 2, 1], [-356, (zA + zB) / 2, 3], [-403, RZ - hw - 9, 0]];
   trucks.forEach(([x, z, q], i) => {
     const a = [0, Math.PI / 2, Math.PI, -Math.PI / 2][q], c = q % 2 === 1;
     withModel(world, 'pt-truck', () => placeAt(world, 'pt-truck', q, x, z, { tag: 'truck' }), (w, solid) => {
@@ -428,6 +430,8 @@ function buildPort(world, R) {
   });
   const whSign = twoLine(world.atlas, 'СКЛАД', 'ПАЛЬМА-КАРГО', BOARD['pt-warehouse'].w / BOARD['pt-warehouse'].h, { bg: '#fff6ea', fg: '#2f6f7c', fg2: '#e8604f', border: '#3f8f86' });
   withModel(world, 'pt-warehouse', () => placeAt(world, 'pt-warehouse', 0, whX, whF - WHM.wall[3]), (w, solid) => warehouse(w, whX - 20.4, whX + 20.4, whF - 19.4, whF, 'СКЛАД 3', R, solid), (W, S) => boardSign(W, S, whSign, BOARD['pt-warehouse']));
+  // трамплин (этап 11.3) под кранами, лицом на восток: разгон с западного конца причала, приземление между кранами
+  buildRamp(world, { x: -421, z: (zA + zB) / 2, a: Math.PI / 2, y: 0, id: 'port' });
   // прожекторы: у причала и вдоль улицы
   for (const x of [-455, -403, -318]) mast(world, x, zB + 4.2);
   for (const x of [-411, -370]) mast(world, x, RZ - hw - 2.2);

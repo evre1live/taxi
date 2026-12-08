@@ -19,7 +19,7 @@ ok('после справки идёт игра', await ev(`return d.G.state`) =
 ok('новая игра: первый уровень, опыта нет, на сегодня три задания', await ev(`const D = d.S.daily, t = new Date(), day = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return d.S.xp === 0 && d.career.lvl === 1 && !!D && D.day === day && D.tasks.length === 3 && !D.bonus && D.streak === 0`));
 await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 999; d.weather.left = 900;`); // первый дождь отодвинут: сколько игрового времени уйдёт до проверок погоды, зависит от светофоров
 // развитие, зоны спроса, концерт и сюжет в общих проверках выключены (у них свои разделы 7ж, 7и и 7к): уровень 4 — открыты все районы и все виды пассажиров, а надбавок уровня ещё нет
-await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.story.off = true; d.S.xp = 300;`); // новогодняя ночь — только в своём разделе (7щ)
+await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.style.off = true; d.story.off = true; d.S.xp = 300;`); // новогодняя ночь и очки стиля — только в своих разделах (7щ, 7ъ) // новогодняя ночь — только в своём разделе (7щ)
 
 // 1б. модели машин из Tripo
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
@@ -1083,6 +1083,47 @@ ok('новогодняя ночь: до курантов город едет к 
 ok('праздник у ёлки: куранты бьют 12 раз, публика встаёт вокруг ёлки и пляшет, салют над площадью — с громом', nyC.strikes === 12 && nyC.bell === 12 && nyC.here >= 18 && nyC.ring && nyC.clear && nyC.party >= 12 && nyC.rockets >= 3 && nyC.bursts >= 2 && nyC.boom >= 2 && nyC.launch >= 3, NYJ);
 ok('салют над морем: ночью — залп с воды недалеко от берега, днём — нет', nyD.day && nyD.found && nyD.water && nyD.land && nyD.rockets >= 2 && nyD.low, NYJ);
 ok('Дед Мороз — в праздник среди пассажиров (с колпаком, бородой и мешком в багажнике), со Снегурочкой; к ёлке и с праздника сами не выпадают', nyE.santa > 120 && nyE.ev === 0 && nyE.hat === 'santa' && nyE.beard && nyE.bag === 'suitcase' && nyE.lug && nyE.model && nyE.snow === 'santa,dress,true,true' && /Хо-хо-хо/.test(nyE.hello) && nyE.K === 1.5, NYJ);
+// 7ъ. Езда со стилем (этап 11.3): дрифт, впритирку, прыжок с трамплина, цепочка, надбавка за стиль
+const stA = await ev(`const S = d.style; S.off = false; S.events.length = 0; S.chainT = 0; S.chainN = 0; S.drift = null; S.near.clear();
+  const car = { x: 0, z: 0, a: 0, len: 4.6, wid: 1.9, vx: 0, vz: 12, speed: 12, vl: 3, el: 0, air: 0, impact: 0 };
+  for (let i = 0; i < 36; i++) S.update(1 / 30, car, [], true);   // 1,2 с заноса боком
+  car.vl = 0; for (let i = 0; i < 18; i++) S.update(1 / 30, car, [], true);
+  const drift = S.events.find(e => e.t === 'drift');
+  // впритирку: своя машина проходит мимо стоящей в 0,5 м на 16 м/с, сразу после дрифта — цепочка
+  const tc = { mesh: {}, x: 0, z: 40, a: 0, len: 4.4, wid: 1.9, v: 0, bumped: 0 }; car.vz = 16; car.speed = 16; car.x = tc.wid / 2 + car.wid / 2 + 0.5; car.z = 25;
+  for (let i = 0; i < 60; i++) { car.z += 16 / 30; S.update(1 / 30, car, [tc], true); }
+  const near = S.events.find(e => e.t === 'near'), n0 = S.count.near; S.chainT = 0; S.chainN = 0;
+  // задел — не в счёт; прошёл в 1,6 м — тоже
+  const tc2 = { ...tc, bumped: 1 }; car.z = 25; for (let i = 0; i < 60; i++) { car.z += 16 / 30; S.update(1 / 30, car, [tc2], true); }
+  const tc3 = { ...tc }; car.x = tc.wid / 2 + car.wid / 2 + 1.6; car.z = 25; for (let i = 0; i < 60; i++) { car.z += 16 / 30; S.update(1 / 30, car, [tc3], true); }
+  const r = { drift: drift ? [drift.text, drift.pts > 5, drift.k] : null, near: near ? [near.text, near.k, near.pts > 10] : null, extra: S.count.near - n0 };
+  S.events.length = 0; S.chainT = 0; S.chainN = 0; return r`);
+// трамплин в порту: разгон вдоль причала, подъём, полёт, посадка — очки за прыжок
+await ev(`d.S.set.cam = 'iso'; d.G.camSnap = true; d.style.events.length = 0; window.__inp = { thr: 1, steer: 0, hand: false, abs: null }; d.input.poll = () => window.__inp; const r = d.RAMPS[0]; window.__dn = d.car.dents.length; d.car.place(r.x - r.fx * 34, r.z - r.fz * 34, r.a); d.car.vx = r.fx * 16; d.car.vz = r.fz * 16; d.G.cam.x = d.car.x; d.G.cam.z = d.car.z;`);
+await frames(page, 2);
+const stB = await ev(`const c = d.car, S = d.style, r = d.RAMPS[0]; let up = false, fly = 0, top = 0, landX = null; const j0 = S.count.jump;
+  for (let i = 0; i < 120; i++) { d.sim(1 / 30); if (c.ramp) up = true; if (c.fly) { fly++; top = Math.max(top, c.air); } if (landX == null && S.count.jump > j0) landX = c.x - r.x; }
+  const e = S.events.find(q => q.t === 'jump'); window.__inp.thr = 0; window.__inp.hand = true; d.sim(1.5);
+  return { ramps: d.RAMPS.length, up, fly, top: +top.toFixed(2), jump: e ? [e.text, e.pts] : null, best: Math.round(S.best.jump), dents: c.dents.length - window.__dn, land: landX && Math.round(landX), told: !!d.G.rampTold }`);
+// надбавка за стиль: любителю — до +60 % к тарифу (110 очков — +50 %), строка на карточке; VIP — рывок, без надбавки
+const stC = await ev(`const o = d.orders; if (o.state !== 'free') o.cancel();
+  d.ride('market', 'club', 1, false, 'normal'); const o1 = o.order; o1.time = 10; o.stunt(110); o.pay(); const r1 = o.result, row = !document.querySelector('#dn-style').classList.contains('hide') && document.querySelector('#dn-style-v').textContent === '+$' + r1.style; o.cancel();
+  d.ride('market', 'club', 1, false, 'vip'); const o2 = o.order, j0 = o2.jolts; o2.joltCd = 0; o.stunt(40); const j1 = o2.jolts; o.pay(); const r2 = o.result; o.cancel(); o.next = 1e9;
+  return { pts: o1.style, bonus: r1.style, want: Math.round(o1.fare * 0.5), sum: r1.total === r1.fare + r1.tip + r1.bonus - r1.cut + r1.style, row, vipJolt: j1 - j0, vipBonus: r2.style, vipPts: o2.style }`);
+// на экране: надпись трюка, звон и «вжух», замедление
+await ev(`for (const k of ['chime', 'whoosh']) d.sound.plays[k] = 0; d.G.slowT = 0; d.G.ts = 1; d.style.chainT = 0; d.style.chainN = 0; d.style.award('near', 12, 'Впритирку!');`); await frames(page, 2);
+const stD = await ev(`const e = document.querySelector('#stylepop'); return { on: e.classList.contains('on') && e.classList.contains('k-near'), text: document.querySelector('#sp-t').textContent, pts: document.querySelector('#sp-k').textContent, chime: d.sound.plays.chime || 0, whoosh: d.sound.plays.whoosh || 0, ts: +(d.G.ts || 1).toFixed(2), slow: d.G.slowT > 0 || d.G.ts < 0.9 }`);
+// занос после ручника тянется газом: задние колёса держат хуже, пока руль повёрнут и газ нажат
+const slide = (assist) => `const c = d.car; c.place(-466, -340.5, Math.PI / 2); c.vx = 15; c.vz = 0; window.__inp.hand = true; window.__inp.thr = 0; window.__inp.steer = 1; for (let i = 0; i < 7; i++) d.sim(1 / 30);
+  window.__inp.hand = false; window.__inp.thr = 1; window.__inp.steer = 0.8; let sum = 0, k = 0; for (let i = 0; i < 15; i++) { if (!${assist}) c.slideK = 0; d.sim(1 / 30); sum += Math.abs(c.vl || 0); if (i === 8) k = c.slideK; } return [+(sum / 15).toFixed(2), +k.toFixed(2)]`;
+const stE1 = await ev(slide(true)), stE0 = await ev(slide(false));
+await ev(`window.__inp = { thr: 0, steer: 0, hand: true, abs: null }; d.sim(1); d.style.off = true; d.style.events.length = 0; d.G.slowT = 0; d.G.ts = 1; d.car.place(4.8, 16, 0); d.G.cam.x = 4.8; d.G.cam.z = 16;`);
+const STJ = JSON.stringify({ stA, stB, stC, stD, stE1, stE0 });
+ok('езда со стилем: дрифт засчитан по времени заноса, проезд впритирку — по зазору и скорости; задел или прошёл далеко — не в счёт; подряд — цепочка ×1,5', !!stA.drift && stA.drift[0] === 'Дрифт 1,2 с' && stA.drift[1] && stA.drift[2] === 1 && !!stA.near && stA.near[0] === 'Впритирку!' && stA.near[1] === 1.5 && stA.near[2] && stA.extra === 0, STJ);
+ok('трамплин в порту: машина въезжает по наклону, летит выше 2 м и дальше 10 м, садится без вмятин; очки за прыжок, подсказка у трамплина', stB.ramps === 1 && stB.up && stB.fly > 15 && stB.top > 2 && !!stB.jump && /^Прыжок \d+ м$/.test(stB.jump[0]) && stB.best >= 10 && stB.best <= 30 && stB.dents === 0 && stB.told, STJ);
+ok('надбавка за стиль: пассажиру-любителю +50 % за 110 очков, строка «За стиль» на карточке; VIP — это рывок, без надбавки', stC.pts === 110 && stC.bonus === stC.want && stC.bonus > 0 && stC.sum && stC.row && stC.vipJolt === 1 && stC.vipBonus === 0 && stC.vipPts === 0, STJ);
+ok('трюк на экране: надпись с очками, звон и «вжух», мир на миг замедляется', stD.on && stD.text === 'Впритирку!' && stD.pts === '+12' && stD.chime >= 1 && stD.whoosh >= 1 && stD.slow, STJ);
+ok('занос после ручника тянется газом: боком несёт заметно дольше, чем без помощи', stE1[0] > stE0[0] * 1.3 && stE1[1] > 0.3, STJ);
 await ev(`delete d.input.poll; return 1`);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);

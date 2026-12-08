@@ -90,6 +90,14 @@ svg{display:block}
 .card.in{animation:cardIn .35s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes cardIn{from{transform:translateY(calc(var(--h)*-16)) scale(.96);opacity:0}}
 #minimap{position:absolute;left:calc(var(--h)*18);bottom:calc(var(--h)*22);width:calc(var(--h)*196);height:calc(var(--h)*198);border-radius:calc(var(--h)*24);border:calc(var(--h)*3) solid rgba(248,222,196,.9);background:#441c2c;box-shadow:0 calc(var(--h)*5) calc(var(--h)*18) rgba(40,10,30,.3)}
+#stylepop{position:absolute;left:50%;top:calc(var(--h)*178);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:calc(var(--h)*2);pointer-events:none;opacity:0;transition:opacity .2s;z-index:3;white-space:nowrap;font-family:Oswald,'Fira Sans',sans-serif;text-transform:uppercase;letter-spacing:.05em}
+#stylepop.on{opacity:1}
+#stylepop b{font-size:calc(var(--h)*46);font-weight:700;color:#ffd84a;text-shadow:0 calc(var(--h)*3) 0 #2a1030,0 0 calc(var(--h)*14) rgba(42,16,48,.55)}
+#stylepop i{font-style:normal;font-size:calc(var(--h)*28);font-weight:600;color:#fff6ea;text-shadow:0 calc(var(--h)*2) 0 #2a1030}
+#stylepop.k-drift b{color:#ff8fd0}#stylepop.k-near b{color:#62f0e0}#stylepop.k-jump b{color:#ffd84a}#stylepop.k-lost b{color:#ff7a6a}
+#stylepop.live b{opacity:.85}
+#stylepop.pop{animation:spop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes spop{0%{transform:translateX(-50%) scale(.6)}100%{transform:translateX(-50%) scale(1)}}
 #toast{position:absolute;left:50%;top:calc(var(--h)*100);transform:translateX(-50%);padding:calc(var(--h)*10) calc(var(--h)*22);font-size:calc(var(--h)*26);font-weight:600;border-radius:calc(var(--h)*14);opacity:0;transition:opacity .25s;white-space:nowrap}
 #toast.on{opacity:1}
 .mark{position:absolute;left:0;top:0;width:calc(var(--h)*46);height:calc(var(--h)*46);margin:calc(var(--h)*-23) 0 0 calc(var(--h)*-23);will-change:transform}
@@ -123,7 +131,7 @@ svg{display:block}
 #toast.good{border-color:var(--mint)}
 .g-item.warn small{color:#ff9a8a;opacity:1}.g-item.warn.on small{color:#8a2a1a}
 .touch #touch{display:block}
-.scr #touch,.scr #hint,.scr #marks,.scr #say,.scr #toast{display:none!important}
+.scr #touch,.scr #hint,.scr #marks,.scr #say,.scr #toast,.scr #stylepop{display:none!important}
 .touch #hint{pointer-events:auto;cursor:pointer;border-color:var(--mint);bottom:calc(var(--h)*34)}
 #stickzone{position:absolute;left:0;top:22%;width:56%;bottom:0;pointer-events:auto;touch-action:none}
 #stickbase{position:fixed;left:0;top:0;width:calc(var(--h)*210);height:calc(var(--h)*210);margin:calc(var(--h)*-105) 0 0 calc(var(--h)*-105);border-radius:50%;background:rgba(68,28,44,.42);border:calc(var(--h)*3) solid rgba(248,222,196,.55);opacity:.42;transition:opacity .15s;pointer-events:none}
@@ -336,6 +344,7 @@ svg{display:block}
 @media (orientation:portrait){
   .touch #hint{bottom:calc(var(--h)*262)}
   #toast{top:36%} /* в портрете подсказка не должна ложиться на карточку заказа, строку пути и указатель топлива */
+  #stylepop{top:24%}
   .wanted{top:29.5%}
   .touch .fuel{top:calc(var(--h)*342);right:calc(var(--h)*17)} .touch .cop{top:calc(var(--h)*342);right:calc(var(--h)*152)}
   .g-item{font-size:calc(var(--s)*25)!important}

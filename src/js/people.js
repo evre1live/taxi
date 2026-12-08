@@ -69,16 +69,16 @@ export class People {
     const skirtG = new THREE.CylinderGeometry(0.17, 0.3, 1, 8); skirtG.translate(0, -0.5, 0);
     // новогодний колпак: красный конус с загнутой назад макушкой, белая опушка и помпон (aFur — белые части не красятся)
     const santaG = (() => {
-      const cone = new THREE.CylinderGeometry(0.014, 0.148, 0.31, 10, 4, true); cone.translate(0, 0.185, 0);
+      const cone = new THREE.CylinderGeometry(0.014, 0.148, 0.31, 8, 3, true); // попроще: у всех 420 мест людей рисуется колпак (у кого его нет — нулевого размера) cone.translate(0, 0.185, 0);
       const P = cone.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), u = Math.max(0, (y - 0.03) / 0.31); P.setZ(i, P.getZ(i) - 0.2 * u * u); P.setY(i, y - 0.06 * u * u); }
       cone.computeVertexNormals();
-      const brim = new THREE.TorusGeometry(0.146, 0.034, 6, 14); brim.rotateX(Math.PI / 2); brim.translate(0, 0.032, 0);
-      const pom = new THREE.SphereGeometry(0.046, 7, 5); pom.translate(0, 0.43, -0.2);
+      const brim = new THREE.TorusGeometry(0.146, 0.034, 4, 10); brim.rotateX(Math.PI / 2); brim.translate(0, 0.032, 0);
+      const pom = new THREE.SphereGeometry(0.046, 5, 3); pom.translate(0, 0.43, -0.2);
       const parts = [[cone, 0], [brim, 1], [pom, 1]], g = mergeGeo(parts.map(q => q[0]));
       const fur = []; for (const [q, f] of parts) { const n = (q.index ? q.index.count : q.attributes.position.count); for (let i = 0; i < n; i++) fur.push(f); }
       g.setAttribute('aFur', new THREE.Float32BufferAttribute(fur, 1)); return g;
     })();
-    const beardG = (() => { const g = new THREE.SphereGeometry(0.1, 8, 6, 0, Math.PI * 2, Math.PI * 0.25, Math.PI * 0.75); g.scale(1.02, 1.25, 0.7); return g; })();
+    const beardG = (() => { const g = new THREE.SphereGeometry(0.1, 6, 4, 0, Math.PI * 2, Math.PI * 0.25, Math.PI * 0.75); g.scale(1.02, 1.25, 0.7); return g; })();
     const hairG = new THREE.SphereGeometry(0.15, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55); hairG.translate(0, 0.01, -0.012);
     const hairBackG = boxG(0.26, 0.34, 0.1, -0.14); hairBackG.translate(0, 0, -0.1);
     this.m = {
