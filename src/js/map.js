@@ -541,6 +541,21 @@ export const WPOI = [
   ['airport', 'Аэропорт', 'Аэропорт', -408, 462],
 ].map(([id, name, short, x, z]) => addPoi(id, name, stopNear(x, z), { short }));
 export const rides = pois.filter(p => !p.svc); // адреса, между которыми ездят пассажиры
+// Остановка у бордюра ближней к точке улицы — для заказов «За той машиной!» и высадки где придётся (этап 11.4).
+// Без шоссе, эстакад и мостов (или на ребре onEdge); по ходу (fx, fz) — справа, как ездит поток; back — на сколько метров назад по ходу;
+// подальше от перекрёстков. Со своей стороны у кромки нет тротуара (вода, порт), а с другой есть — встаёт на другую
+export function curbPoi(x, z, fx, fz, back = 0, short = 'Тротуар', onEdge = null) {
+  let best = null;
+  for (const e of onEdge ? [onEdge] : edges) { if (!onEdge && (e.hwy || e.via || e.bridge)) continue; const p = projectOnEdge(e, x, z); if (!best || p.d < best.d) best = { e, ...p }; }
+  const e = best.e, ab = fx * best.tx + fz * best.tz >= 0;
+  const lo = edgeBack(nodes[e.a], e) + SW * 0.5 + 6, hi = e.len - edgeBack(nodes[e.b], e) - SW * 0.5 - 6;
+  const s = hi > lo ? Math.max(lo, Math.min(hi, best.t * e.len - (ab ? back : -back))) : e.len / 2;
+  let st = stopG(e.id, s, ab ? 1 : -1);
+  const walk = (q) => surface(q.x + q.nx * 2.9, q.z + q.nz * 2.9) === 'walk';
+  if (!walk(st)) { const o = stopG(e.id, s, ab ? -1 : 1); if (walk(o)) st = o; }
+  return { id: 'curb', name: short, short, stop: st, edge: e.id, t: st.t, tdx: st.tdx, tdz: st.tdz, curb: true,
+    wait: { x: st.x + st.nx * 2.9, z: st.z + st.nz * 2.9 }, door: { x: st.x + st.nx * 4.6, z: st.z + st.nz * 4.6 } };
+}
 
 // ---------- маршруты ----------
 // ближайшая точка ребра (по ломаной): t — доля длины от узла a, (tx, tz) — направление ребра там (от a к b)

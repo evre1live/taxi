@@ -4,7 +4,8 @@
 import { nearestEdge, SW } from './map.js';
 import { FINES, RUN_K, fineSum, fineText, fineRating } from './rules.js';
 
-export const COP = { car: 46, foot: 24, stop: 7, far: 110 }; // откуда видят машина и постовой (м); секунд на остановку; на сколько метров по дорогам надо оторваться
+export const COP = { car: 46, foot: 24, stop: 7, far: 110, see: 36 }; // откуда видят машина и постовой (м); секунд на остановку; на сколько метров по дорогам надо оторваться;
+// see — с какого расстояния патруль узнаёт такси с беглецом (заказ «Беглец», этап 11.4)
 
 export class Police {
   constructor(o) {
@@ -12,6 +13,7 @@ export class Police {
     this.state = 'calm'; this.t = 0; this.now = 0; this.bill = []; this.pursuer = null; this.eye = false; this.on = true;
     this.stillT = 0; this.nearT = 0; this.farT = 0; this.tailT = 0; this.cool = 0; this.dist = 0; this.route = 0;
     this.prev = new Map(); this.last = {}; this.foot = []; this.footT = 0; this.pend = null; this.reds = 0; this.seen = 0;
+    this.wanted = false; this.spots = 0; // wanted — в такси беглец: патруль, который его увидит, требует остановиться (задаёт main.js)
   }
   cops() { return this.traffic.cars.filter(c => c.cop); }
   // ближайший постовой не дальше r метров
@@ -66,6 +68,11 @@ export class Police {
     this.redCheck();
     this.eye = !!(this.nearCar(COP.car) || this.nearFoot(COP.foot));
     if (this.pend) { this.pend.t -= dt; if (this.pend.t <= 0) { const b = this.pend.bill; this.pend = null; if (this.state === 'calm') this.ticket(b, 1, 'foot'); } }
+    // беглец в такси: патрульная машина рядом его узнаёт — «остановитесь» (не остановился — погоня); постовые его не знают
+    if (this.wanted && this.state === 'calm' && this.cool <= 0) {
+      const pc = this.nearCar(COP.see);
+      if (pc) { this.seen++; this.spots++; this.bill = ['hide']; this.pend = null; this.pursuer = pc; pc.hitBy = 0; this.traffic.aim = nearestEdge(c.x, c.z); this.traffic.setHot(pc, true); pc.vHot = 12.5; this.set('stop'); this.h.onSpot && this.h.onSpot(pc); }
+    }
     if (this.state === 'calm') return;
     const p = this.pursuer; this.t += dt;
     this.traffic.aim = nearestEdge(c.x, c.z);

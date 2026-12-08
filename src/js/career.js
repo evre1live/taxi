@@ -28,7 +28,7 @@ const POI_LVL = {}; for (const d of DISTRICTS) for (const p of d.pois) POI_LVL[p
 export const poiOpen = (id, lvl) => (POI_LVL[id] || 1) <= lvl;
 export const districtOf = (id) => DISTRICTS.find(d => d.pois.includes(id)) || null;
 // Особые пассажиры: кто с какого уровня
-export const KIND_LVL = { fragile: 2, vip: 4 };
+export const KIND_LVL = { fragile: 2, vip: 4, multi: 2, chase: 3, fugitive: 5, flight: 6, cargo: 6 };
 export const kindOpen = (kind, lvl) => (KIND_LVL[kind] || 1) <= lvl;
 // Постоянные надбавки: бензин и ремонт дешевле, чаевые больше (по 2 % за уровень с седьмого, до +20 %)
 export const perks = (lvl) => ({ fuel: lvl >= 5 ? 0.9 : 1, repair: lvl >= 6 ? 0.8 : 1, tip: 1 + 0.02 * Math.max(0, Math.min(10, lvl - 6)) });
@@ -38,6 +38,10 @@ export function unlocksAt(lvl, cars = []) {
   for (const d of DISTRICTS) if (d.lvl === lvl && lvl > 1) out.push(`район «${d.name}»`);
   if (lvl === KIND_LVL.fragile) out.push('заказы «Хрупкий груз»');
   if (lvl === KIND_LVL.vip) out.push('VIP-заказы');
+  if (lvl === KIND_LVL.multi) out.push('заказы «С заездом»');
+  if (lvl === KIND_LVL.chase) out.push('заказы «За той машиной!»');
+  if (lvl === KIND_LVL.fugitive) out.push('заказы «Беглец»');
+  if (lvl === KIND_LVL.flight) out.push('заказы «На рейс» и «Груз из порта»');
   for (const c of cars) if (c.lvl === lvl) out.push(`${c.name} в автосалоне`);
   if (lvl === 5) out.push('бензин дешевле на 10%');
   if (lvl === 6) out.push('ремонт дешевле на 20%');
@@ -68,6 +72,10 @@ export const TASK_POOL = [
   [T('km', 'Проедь с пассажирами 3 км', 3, 30, { unit: 'км' }), T('km', 'Проедь с пассажирами 5 км', 5, 45, { unit: 'км' })],
   [T('night', 'Выполни 3 заказа ночью', 3, 40)],
   [T('tips', 'Собери $20 чаевых', 20, 35, { money: true })],
+  // новые заказы (этап 11.4)
+  [T('multi', 'Выполни 2 заказа с заездом', 2, 35, { lvl: 2 })],
+  [T('chase', 'Не упусти машину 2 раза', 2, 45, { lvl: 3 })],
+  [T('flight', 'Успей с пассажирами на 2 рейса', 2, 50, { lvl: 6 })],
 ];
 export const DAILY_ALL = { pay: 50, xp: 60, perStreak: 10, maxStreak: 5 }; // награда за все три задания; серия дней добавляет к ней
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -102,6 +110,9 @@ export function dailyEvent(D, ev) {
       else if (t.id === 'tourist' || t.id === 'vip') add = r.kind === t.id ? 1 : 0;
       else if (t.id === 'rush') add = r.kind === 'rush' && r.bonus > 0 ? 1 : 0;
       else if (t.id === 'fragile') add = r.kind === 'fragile' && r.cargo >= 5 ? 1 : 0;
+      else if (t.id === 'multi') add = r.kind === 'multi' ? 1 : 0;
+      else if (t.id === 'chase') add = r.kind === 'chase' && !r.lost ? 1 : 0;
+      else if (t.id === 'flight') add = r.kind === 'flight' && r.bonus > 0 ? 1 : 0;
       else if (t.id === 'km') add = (r.len || 0) * 0.0025;
       else if (t.id === 'night') add = r.night ? 1 : 0;
       else if (t.id === 'tips') add = r.tip;

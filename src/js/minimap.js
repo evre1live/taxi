@@ -106,6 +106,8 @@ export class Minimap {
         const q = P(c.x, c.z), hot = c.hot, r = (hot ? 9 : 6.5) / k;
         g.fillStyle = hot ? (Math.floor(t * 4) % 2 ? '#ff5a4a' : '#5a9aff') : '#6fa8ff'; g.strokeStyle = '#f6e6cf'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke();
       }
+      // машина, за которой едем (заказ «За той машиной!», этап 11.4): красная точка с пульсом
+      if (extra.chase) { const q = P(extra.chase.x, extra.chase.z), r = (8.5 + Math.sin(t * 8) * 2) / k; g.fillStyle = '#ff4f6a'; g.strokeStyle = '#f6e6cf'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke(); }
     }
     // цель: если за краем — прижать к рамке; своя точка — когда нет заказа
     const way = extra && extra.way ? extra.way.stop : null, tgt = dest || pickup || way;

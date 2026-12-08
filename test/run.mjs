@@ -309,7 +309,7 @@ ok('голоса и звуки города с правилами: рупор п
 ok('заправки — не адреса для пассажиров', await ev(`const o = d.orders; let bad = 0; for (let i = 0; i < 120; i++) { o.makeOffer(); if (o.offer.from.svc || o.offer.to.svc) bad++; o.decline(); } o.next = 1e9; return bad === 0 && d.pois.filter(p => p.svc && p.func === 'fuel').length === 3`));
 // 7ж. развитие: уровни и районы, задания дня, ночной тариф, зоны спроса
 ok('уровни: пороги опыта и звания', await ev(`const L = d.levelOf; return L(0).lvl === 1 && L(59).lvl === 1 && L(60).lvl === 2 && L(159).lvl === 2 && L(160).lvl === 3 && L(300).lvl === 4 && L(300).cur === 0 && L(300).need === 180 && L(390).k === 0.5 && L(1e7).lvl === 20 && L(1e7).need === 0
-  && d.titleOf(1) === 'Новичок' && d.titleOf(3) === 'Водитель' && d.titleOf(5) === 'Таксист' && d.titleOf(8) === 'Мастер' && d.titleOf(20) === 'Легенда Пальма-Бэй' && d.unlocksAt(3, d.career.cars).join('; ') === 'район «Восточный остров»; Marina S в автосалоне'`));
+  && d.titleOf(1) === 'Новичок' && d.titleOf(3) === 'Водитель' && d.titleOf(5) === 'Таксист' && d.titleOf(8) === 'Мастер' && d.titleOf(20) === 'Легенда Пальма-Бэй' && d.unlocksAt(3, d.career.cars).join('; ') === 'район «Восточный остров»; заказы «За той машиной!»; Marina S в автосалоне'`));
 const gate = await ev(`const o = d.orders, C = ['hall', 'laundry', 'cafe', 'park', 'market', 'garage', 'dealer'], Hb = ['pier', 'marina', 'hotel', 'villa'], E = ['rio', 'casino', 'club', 'beach', 'light'], Sn = ['square', 'lake', 'bazaar', 'stadium'], out = {};
   if (o.state !== 'free') o.cancel(); d.rain(0); d.S.stats.rating = 4.9; d.car.place(37, -2, 0);
   for (const [lvl, xp] of [[1, 0], [2, 60], [3, 160], [4, 300]]) { d.S.xp = xp; const q = { c: 0, h: 0, e: 0, s: 0, fragile: 0, vip: 0 };
@@ -341,13 +341,13 @@ const dl = await ev(`const o = d.orders, C = d.career, mk = (id, need, pay, x) =
   return out`);
 ok('задания дня: набор по дате один и тот же, первое — простое, серия дней считается', dl.gen);
 ok('задания дня: поездки двигают счёт, штраф обнуляет «аккуратные поездки», награды и премия за все три приходят', JSON.stringify(dl.mid) === '[[1,false],[1,true],[1,false]]' && dl.afterFine === 0 && dl.t1.join() === 'tips' && dl.t2.join() === 'trips' && dl.t3.join() === 'clean' && !dl.all2 && dl.all3 && dl.all3.pay === 50 && dl.bonus && dl.streak === 1 && dl.done
-  && dl.money === dl.wantMoney && dl.xp === dl.wantXp && dl.lvls.join() === '5' && dl.toasts.some(t => t === 'Задание выполнено: проверка trips · +$30') && dl.toasts.some(t => t.startsWith('Все задания дня выполнены! +$50')) && dl.toasts.some(t => t.includes('Уровень 5 · Таксист. Открыто: район «Западный берег», Costa XL в автосалоне, бензин дешевле на 10%')), JSON.stringify(dl));
+  && dl.money === dl.wantMoney && dl.xp === dl.wantXp && dl.lvls.join() === '5' && dl.toasts.some(t => t === 'Задание выполнено: проверка trips · +$30') && dl.toasts.some(t => t.startsWith('Все задания дня выполнены! +$50')) && dl.toasts.some(t => t.includes('Уровень 5 · Таксист. Открыто: район «Западный берег», заказы «Беглец», Costa XL в автосалоне, бензин дешевле на 10%')), JSON.stringify(dl));
 ok('новый день — новые задания, серия продолжается', dl.newDay === true && dl.again === false && dl.day === '2020-01-03' && dl.streak2 === 1 && dl.fresh, JSON.stringify([dl.newDay, dl.again, dl.day, dl.streak2, dl.fresh]));
 // меню и пауза показывают уровень и задания
 const pn = await ev(`const C = d.career; d.S.xp = 390; d.S.daily = { day: '2020-01-03', tasks: [{ id: 'trips', text: 'Выполни 5 заказов', need: 5, pay: 30, xp: 30, have: 2, done: false }, { id: 'km', text: 'Проедь с пассажирами 3 км', need: 3, pay: 30, xp: 30, have: 1.62, done: false, unit: 'км' }, { id: 'earn', text: 'Заработай $150', need: 150, pay: 35, xp: 35, have: 150, done: true, money: true }], bonus: false, streak: 3 };
   d.H.pause(); const e = document.querySelector('#p-career'), txt = e.textContent.replace(/\\s+/g, ' '), bar = e.querySelector('.cr-bar i').style.width, shown = getComputedStyle(e).display !== 'none', rows = [...e.querySelectorAll('.cr-task')].map(r => [r.querySelector('.t').textContent, r.querySelector('.p').textContent, r.querySelector('.r').textContent, r.classList.contains('done')]);
   d.H.resume(); d.ui.renderMenu(); const menu = document.querySelector('#m-career').querySelectorAll('.cr-task').length; return { txt, bar, shown, rows, menu, state: d.G.state }`);
-ok('пауза и меню: уровень со шкалой опыта, что откроет следующий, три задания с ходом и наградой', pn.shown && pn.bar === '50%' && pn.txt.includes('Уровень 4') && pn.txt.includes('Водитель') && pn.txt.includes('90 / 180') && pn.txt.includes('Уровень 5: район «Западный берег», Costa XL в автосалоне, бензин дешевле на 10%') && pn.txt.includes('дней подряд: 3') && pn.txt.includes('Все три — ещё +$80')
+ok('пауза и меню: уровень со шкалой опыта, что откроет следующий, три задания с ходом и наградой', pn.shown && pn.bar === '50%' && pn.txt.includes('Уровень 4') && pn.txt.includes('Водитель') && pn.txt.includes('90 / 180') && pn.txt.includes('Уровень 5: район «Западный берег», заказы «Беглец», Costa XL в автосалоне, бензин дешевле на 10%') && pn.txt.includes('дней подряд: 3') && pn.txt.includes('Все три — ещё +$80')
   && JSON.stringify(pn.rows) === JSON.stringify([['Выполни 5 заказов', '2 из 5', '+$30', false], ['Проедь с пассажирами 3 км', '1,6 из 3 км', '+$30', false], ['Заработай $150', 'выполнено', '✓', true]]) && pn.menu === 3 && pn.state === 'play', JSON.stringify(pn));
 // надбавки уровня и машины по уровню
 const pk = await ev(`const P = d.perks, c = d.car; d.S.xp = 300; const p4 = P(4), p5 = P(5), p6 = P(6), p9 = P(9), p20 = P(20);
@@ -1129,6 +1129,91 @@ const stF = await ev(`const o = d.orders; if (o.state !== 'free') o.cancel(); d.
   const g = d.people.m.santa.geometry; g.computeBoundingBox(); r.hat = +g.boundingBox.min.y.toFixed(2); return r`);
 ok('заказ после посадки уходит из предложения, колёса крутятся, колпак — на голове, а не в ней', stF.offer && stF.from === 'market' && stF.spin && stF.hat > -0.01, JSON.stringify(stF));
 await ev(`delete d.input.poll; return 1`);
+// 7ы. Новые заказы (этап 11.4): «На рейс», «Груз из порта», «С заездом», «За той машиной!», «Беглец»
+const nwA = await ev(`const o = d.orders, out = {}; if (o.state !== 'free') o.cancel(); d.rain(0); d.night(0); d.sim(0.1); d.S.xp = 3000; d.S.stats.rating = 4.9; d.tp('cafe');
+  for (const k of ['flight', 'cargo', 'multi', 'chase']) { o.forceKind = k; const r = out[k] = { bad: 0 };
+    for (let i = 0; i < 5; i++) { o.makeOffer(); const f = o.offer, K = d.KINDS[k];
+      if (f.kind !== k || (k === 'flight' && f.to.id !== 'airport') || (k === 'cargo' && !K.dests.includes(f.to.id)) || (k === 'multi' && !(f.via && f.via !== f.from && f.via !== f.to)) || (k === 'chase' && !f.to.chase)) r.bad++;
+      if (f.fare !== Math.round((5 + 12.5 * f.len * 0.0025) * (1 + 0.2 * (f.n - 1)) * (K.fareK || 1) * (f.night ? 1.2 : 1) * (f.hot || 1))) r.bad++;
+      r.route = document.querySelector('#of-route').textContent; r.cls = document.querySelector('#of-kind').className; r.icon = !!document.querySelector('#of-kind svg'); r.name = document.querySelector('#of-kind b').textContent; o.decline(); } }
+  o.forceKind = null; const R = Math.random, cnt = (night, from, lvl = 9) => { const c = {}; for (let i = 0; i < 1500; i++) { const k = d.pickKind(R, 4.8, { id: from }, lvl, night); c[k] = (c[k] || 0) + 1; } return c; };
+  out.day = cnt(false, 'market'); out.nightM = cnt(true, 'market'); out.port = cnt(false, 'port'); out.air = cnt(false, 'airport'); out.lvl4 = cnt(true, 'port', 4); out.lvl2 = cnt(false, 'market', 2);
+  d.S.xp = 300; o.next = 1e9; return out`);
+const NWA = JSON.stringify(nwA);
+ok('новые заказы: на рейс — в аэропорт, груз — в лавки и кафе, с заездом — через остановку по пути, за машиной — «за машиной»; тариф по виду, свой значок на карточке',
+  ['flight', 'cargo', 'multi', 'chase'].every(k => nwA[k].bad === 0 && nwA[k].icon && nwA[k].cls === 'kind k-' + k) && nwA.multi.route.split('→').length === 3 && nwA.chase.route.endsWith('→ за машиной') && nwA.flight.name === 'На рейс', NWA);
+ok('беглец — только ночью и с 5-го уровня, груз — только из порта и с 6-го, из аэропорта на рейс не едут, с заездом — со 2-го, за машиной — с 3-го',
+  !nwA.day.fugitive && nwA.nightM.fugitive > 20 && !nwA.day.cargo && nwA.port.cargo > 300 && !nwA.air.flight && nwA.day.flight > 30 && !nwA.lvl4.cargo && !nwA.lvl4.fugitive && !nwA.lvl4.flight && nwA.lvl4.chase > 20 && nwA.lvl2.multi > 20 && !nwA.lvl2.chase, NWA);
+// рейс и груз
+const nwB = await ev(`const o = d.orders, out = {}; d.ui.toastQ = []; d.ui.toastT = 0;
+  d.tp('park'); d.ride('park', 'airport', 1, true, 'flight'); d.sim(0.1); const par = o.order.par; o.order.time = par * 0.6; d.sim(0.1); out.slow = o.lastLine && o.lastLine.text;
+  o.order.time = par - 0.5; d.sim(1); out.gone = o.order.gone; out.goneLine = o.lastLine && o.lastLine.text; out.toast = document.querySelector('#toast').textContent;
+  const f1 = o.order.fare; o.pay(); out.late = { stars: o.result.stars, tip: o.result.tip, cut: o.result.cut, want: Math.round(f1 * 0.5), bonus: o.result.bonus }; d.ui.showDone(o.result); out.lateCard = document.querySelector('#dn-extra-t').textContent; o.finish();
+  d.ride('park', 'airport', 1, true, 'flight'); d.sim(0.1); o.order.time = o.order.par * 0.8; const f2 = o.order.fare; o.pay(); out.ok = { stars: o.result.stars, bonus: o.result.bonus, want: Math.round(f2 * 0.5), cut: o.result.cut }; d.ui.showDone(o.result); out.okCard = document.querySelector('#dn-extra-t').textContent; o.finish();
+  d.tp('port'); d.ride('port', 'market', 1, true, 'cargo'); d.sim(0.1); out.bag = o.pax[0].look.bagCol === d.KINDS.cargo.look.bagCol; o.crash(8); out.c1 = o.order.cargo; out.t1 = document.querySelector('#toast').textContent; o.order.joltCd = 0; o.jolt(9); out.c2 = o.order.cargo; o.crash(3); out.c3 = o.order.cargo;
+  const f3 = o.order.fare; o.order.time = 10; o.pay(); out.cargo = { stars: o.result.stars, tip: o.result.tip, cut: o.result.cut, want: Math.round(f3 * 0.12 * 3), line: o.result.line }; d.ui.showDone(o.result); out.cargoCard = document.querySelector('#dn-extra-t').textContent; o.finish(); o.next = 1e9; return out`);
+const NWB = JSON.stringify(nwB);
+ok('на рейс: поздно — «Посадку же закроют!», опоздал — рейс улетел (половина тарифа, без чаевых); успел — +50 % «Успел на рейс»',
+  nwB.slow === 'Посадку же закроют!' && nwB.gone && nwB.goneLine === 'Всё… рейс улетел.' && nwB.toast.startsWith('Рейс улетел') && nwB.late.stars === 2 && nwB.late.tip === 0 && nwB.late.cut === nwB.late.want && nwB.late.bonus === 0 && nwB.lateCard === 'Рейс улетел'
+  && nwB.ok.stars === 5 && nwB.ok.bonus === nwB.ok.want && nwB.ok.cut === 0 && nwB.okCard === 'Успел на рейс', NWB);
+ok('груз из порта: ящик в багажнике, удар его бьёт (сильный — на два), рывок — нет; вычет «Побитый груз», без чаевых',
+  nwB.bag && nwB.c1 === 3 && nwB.t1 === 'Ящик побит: цел на 3 из 5' && nwB.c2 === 3 && nwB.c3 === 2 && nwB.cargo.cut === nwB.cargo.want && nwB.cargo.tip === 0 && nwB.cargo.line === 'Ящик побит, хозяин не обрадуется.' && nwB.cargoCard === 'Побитый груз', NWB);
+// с заездом
+const nwC = await ev(`const o = d.orders, out = {}; d.tp('cafe'); d.ride('cafe', 'light', 2, false, 'multi', 'market'); d.sim(0.2); out.t0 = o.target().id;
+  d.tp('market'); d.sim(0.6); out.s1 = o.state; const p = o.pax[0]; d.sim(1.5); out.out1 = p.vis && !p.inCar && o.pax[1].inCar && d.car.locked;
+  let hid = false; for (let i = 0; i < 40 && o.state === 'errand'; i++) { d.sim(0.5); if (!p.vis && !p.inCar) hid = true; }
+  out.hid = hid; out.s2 = o.state; out.back = p.inCar && !p.vis && o.order.viaDone && !d.car.locked; out.t2 = o.target().id; out.line = o.lastLine && o.lastLine.text;
+  d.tp('light'); d.sim(0.4); out.s3 = o.state; for (let i = 0; i < 20 && o.state === 'alight'; i++) d.sim(0.5); out.res = o.result && o.result.kind; o.finish(); o.next = 1e9; return out`);
+ok('с заездом: сперва к остановке по пути — пассажир выходит, заходит внутрь и возвращается (второй ждёт в машине), потом — к адресу',
+  nwC.t0 === 'market' && nwC.s1 === 'errand' && nwC.out1 && nwC.hid && nwC.s2 === 'ride' && nwC.back && nwC.t2 === 'light' && nwC.line === 'Всё, поехали дальше!' && nwC.s3 === 'alight' && nwC.res === 'multi', JSON.stringify(nwC));
+// за той машиной: держался рядом — она встала у тротуара; упустил — высадка у тротуара
+const nwD = await ev(`const o = d.orders, out = {}; d.tp('market'); d.ride('market', 'club', 1, false, 'chase'); d.sim(0.7); const ch = o.order.chase, k = ch.car; out.picked = !!k; if (!k) return out;
+  out.fast = +(k.k / ch.k0).toFixed(2); out.tg = o.target().chase && o.target().edge === (k.st === 'turn' && k.next ? k.next : k.e).id; d.sim(0.35); out.route = !!o.route && o.route.len > 5;
+  let n = 0; while (!ch.end && n < 700) { if (k.st === 'edge' && k.s > 4) d.car.place(k.x - k.fx * 20, k.z - k.fz * 20, Math.atan2(k.fx, k.fz)); d.sim(0.25); n++; } // на поворотах такси не переставляем — не загородить ей путь
+  out.end = ch.end; out.held = ch.t >= ch.need; out.halt = k.halt; out.to = o.order.to.id; out.line = o.lastLine && o.lastLine.text;
+  d.car.place(k.x - k.fx * 40, k.z - k.fz * 40, Math.atan2(k.fx, k.fz)); d.sim(3); out.v = +k.v.toFixed(2); out.park = k.shift > 0.2;
+  const st = o.order.to.stop; d.car.place(st.x - k.fx * 3, st.z - k.fz * 3, Math.atan2(k.fx, k.fz)); d.sim(0.5); out.s = o.state; for (let i = 0; i < 24 && o.state === 'alight'; i++) d.sim(0.5);
+  out.res = o.result && { kind: o.result.kind, stars: o.result.stars, cut: o.result.cut }; out.freed = !k.halt && k.k === ch.k0 && k.park == null; o.finish();
+  d.tp('park'); d.ride('park', 'club', 1, false, 'chase'); d.sim(0.7); const c2 = o.order.chase, k2 = c2.car; out.picked2 = !!k2; if (!k2) return out;
+  for (let i = 0; i < 30; i++) { if (k2.st === 'edge' && k2.s > 4) d.car.place(k2.x - k2.fx * 20, k2.z - k2.fz * 20, Math.atan2(k2.fx, k2.fz)); d.sim(0.25); }
+  const far = ['light', 'hall', 'pier', 'casino'].map(id => d.poiById(id)).sort((a, b) => Math.hypot(b.stop.x - k2.x, b.stop.z - k2.z) - Math.hypot(a.stop.x - k2.x, a.stop.z - k2.z))[0]; d.tp(far.id); d.sim(0.3);
+  out.end2 = c2.end; out.lost = o.order.lost; const fk = o.order.followK; out.to2 = o.order.to.short; out.line2 = o.lastLine && o.lastLine.text; out.freed2 = k2.k === c2.k0;
+  const s2 = o.order.to.stop; if (!s2) return out; d.car.place(s2.x, s2.z, s2.ang); d.sim(0.5); for (let i = 0; i < 24 && o.state === 'alight'; i++) d.sim(0.5);
+  out.res2 = o.result && { stars: o.result.stars, tip: o.result.tip, cut: o.result.cut, want: Math.round(o.result.fare * (1 - Math.max(0.2, Math.min(1, fk)))) }; o.finish(); o.next = 1e9; return out`);
+const NWD = JSON.stringify(nwD);
+ok('за той машиной: она едет быстрее потока, маршрут ведёт к ней; продержался рядом — встала у тротуара («Встала! Тормози рядом.»), высадка рядом с ней, потом её отпускают',
+  nwD.picked && nwD.fast > 1.3 && nwD.tg && nwD.route && nwD.end === 'stop' && nwD.held && nwD.halt && nwD.to === 'curb' && nwD.line === 'Встала! Тормози рядом.' && nwD.v === 0 && nwD.park && nwD.s === 'alight' && nwD.res && nwD.res.kind === 'chase' && nwD.res.stars === 5 && nwD.res.cut === 0 && nwD.freed, NWD);
+ok('за той машиной: отстал — «Упустили!», высадка у ближнего тротуара, оплата за проеханное, без чаевых',
+  nwD.picked2 && nwD.end2 === 'lost' && nwD.lost && nwD.to2 === 'Высадка тут' && nwD.line2 === 'Упустили!' && nwD.freed2 && nwD.res2 && nwD.res2.stars <= 2 && nwD.res2.tip === 0 && nwD.res2.cut === nwD.res2.want && nwD.res2.cut > 0, NWD);
+// беглец: патруль узнал такси — «остановитесь»; остановился — штраф, беглец убегает; оторвался — «Оторвались», с погоней на хвосте не выходит
+const nwE = await ev(`const o = d.orders, P = d.police, out = {}; P.reset(); P.on = true; d.S.money = 500; d.night(1); d.sim(0.1); d.ui.toastQ = []; d.ui.toastT = 0;
+  const cops = d.traffic.cars.filter(c => c.cop), near = (c) => d.car.place(c.x - c.fx * 22, c.z - c.fz * 22, Math.atan2(c.fx, c.fz));
+  d.tp('club'); d.ride('club', 'hotel', 1, false, 'fugitive'); d.sim(0.2); out.wanted = P.wanted; const m0 = d.S.money; near(cops[0]); d.sim(0.3);
+  out.spot = P.state === 'stop' && P.bill.join() === 'hide' && cops[0].hot; out.seen = o.lastLine && o.lastLine.text;
+  d.sim(1.6); out.fine = m0 - d.S.money; out.ost = o.state; out.paid = o.paid; out.toast = document.querySelector('#toast').textContent; out.run = o.pax.every(p => p.vis && !p.inCar);
+  d.sim(6); out.free = o.state === 'free' && !o.pax.length; P.reset(); d.sim(3);
+  d.tp('club'); d.ride('club', 'hotel', 1, false, 'fugitive'); d.sim(0.2); near(cops[1]); d.sim(0.3); out.spot2 = P.state;
+  d.tp('hotel'); d.sim(0.5); out.blocked = o.state === 'ride'; out.btoast = document.querySelector('#toast').textContent;
+  P.escaped(); d.sim(0.1); out.esc = o.lastLine && o.lastLine.text; out.escapes = o.order.escapes; d.sim(0.6); out.al = o.state; for (let i = 0; i < 20 && o.state === 'alight'; i++) d.sim(0.5);
+  out.res = o.result && { kind: o.result.kind, total: o.result.total }; if (o.state !== 'free') o.finish(); P.reset(); d.night(0); d.sim(0.1); out.wantedOff = !P.wanted; o.next = 1e9; return out`);
+ok('беглец: патруль узнаёт такси — «остановитесь»; остановился — штраф $30 «укрывательство беглеца», беглец выскакивает и убегает, поездка сорвана',
+  nwE.wanted && nwE.spot && nwE.seen === 'Нас заметили! Отрывайся!' && nwE.fine === 30 && nwE.ost === 'done' && nwE.paid && nwE.toast === 'Штраф $30: укрывательство беглеца · беглец сбежал' && nwE.run && nwE.free, JSON.stringify(nwE));
+ok('беглец: с погоней на хвосте у адреса не выходит; оторвался — «Оторвались. Дальше — спокойно.», доехали — оплата',
+  nwE.spot2 === 'stop' && nwE.blocked && nwE.btoast === 'С полицией на хвосте он не выйдет — оторвитесь' && nwE.esc === 'Оторвались. Дальше — спокойно.' && nwE.escapes === 1 && nwE.al === 'alight' && nwE.res && nwE.res.kind === 'fugitive' && nwE.res.total > 0 && nwE.wantedOff, JSON.stringify(nwE));
+// задания дня и строка состояния за машиной (с отрисовкой кадра)
+const nwF = await ev(`const D = { tasks: [{ id: 'multi', need: 2, have: 0 }, { id: 'chase', need: 2, have: 0 }, { id: 'flight', need: 2, have: 0 }] };
+  d.dailyEvent(D, { t: 'trip', r: { kind: 'multi', total: 10 } }); d.dailyEvent(D, { t: 'trip', r: { kind: 'chase', lost: true, total: 5 } }); d.dailyEvent(D, { t: 'trip', r: { kind: 'chase', total: 30 } }); d.dailyEvent(D, { t: 'trip', r: { kind: 'flight', bonus: 0, total: 9 } }); d.dailyEvent(D, { t: 'trip', r: { kind: 'flight', bonus: 12, total: 40 } });
+  const pool = d.TASK_POOL.flat().map(t => t.id); return { have: D.tasks.map(t => t.have).join(), pool: ['multi', 'chase', 'flight'].every(id => pool.includes(id)) }`);
+ok('задания дня под новые заказы: «с заездом», «не упусти машину» (упущенная не в счёт), «успей на рейс» (только вовремя)', nwF.have === '1,1,1' && nwF.pool, JSON.stringify(nwF));
+await ev(`const o = d.orders; d.tp('market'); d.ride('market', 'club', 1, false, 'chase'); d.sim(0.7); const k = o.order.chase.car; if (k) for (let i = 0; i < 8; i++) { if (k.st === 'edge' && k.s > 4) d.car.place(k.x - k.fx * 22, k.z - k.fz * 22, Math.atan2(k.fx, k.fz)); d.sim(0.25); } return 1`);
+await frames(page, 2, 240000);
+const nwG = await ev(`const o = d.orders, m = d.ui.marks.t; const r = { text: document.querySelector('#st-text').textContent, sub: document.querySelector('#st-sub').textContent, mark: m && m.el.style.display !== 'none' ? m.kind : null, follow: !!document.querySelector('#st-sub .follow') }; o.cancel(); o.next = 1e9; return r`);
+ok('за машиной на экране: строка «За той машиной!» с расстоянием и полоской, над целью — метка прицела (за краем — красная стрелка)',
+  nwG.text === 'За той машиной!' && /^не упусти · \d+ м/.test(nwG.sub) && nwG.follow && ['target', 'arrowR'].includes(nwG.mark), JSON.stringify(nwG));
+// погоня кончилась, когда патруль был на повороте: поворот доезжает, игра не падает (ошибка жила с этапа 6)
+const nwH = await ev(`const T = d.traffic, c = T.cars.find(q => q.cop && !q.hot); let n = 0; while (c.st !== 'turn' && n < 1200) { d.sim(0.1); n++; } if (c.st !== 'turn') return { skip: n };
+  T.setHot(c, true); T.setHot(c, false); let err = null; try { d.sim(5); } catch (e) { err = e.message; } return { err, st: c.st, next: !!c.next || c.st === 'edge' }`);
+ok('патруль бросил погоню посреди поворота — доезжает поворот, игра не падает', !nwH.err && !nwH.skip && nwH.st && nwH.next, JSON.stringify(nwH));
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);
@@ -1160,7 +1245,7 @@ const errs2 = page.logs.slice(); await page.close();
 const tctx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 page = await tctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs.push('pageerror: ' + e.message));
 await page.goto(URL0 + '?ny=0'); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 }); // телефон — без Нового года
-ok('телефон: кнопка «Ручник» видна и включает ручной тормоз (для заносов)', await ev(`const e = document.querySelector('#tb-hand'), I = d.input; I.btn.hand = true; Object.getPrototypeOf(I).poll.call(I); const h = I.hand; I.btn.hand = false; return !!e && getComputedStyle(e).display !== 'none' && h === true`));
+ok('телефон: кнопка «Ручник» видна и включает ручной тормоз (для заносов)', await ev(`const e = document.querySelector('#tb-hand'), I = d.input, en = I.enabled; I.enabled = true; I.btn.hand = true; Object.getPrototypeOf(I).poll.call(I); const h = I.hand; I.btn.hand = false; I.enabled = en; return !!e && getComputedStyle(e).display !== 'none' && h === true`));
 ok('вне праздника (?ny=0): у мэрии фонтан, нет ни ёлки, ни гирлянд, ни салюта, ни Деда Мороза', await ev(`const h = d.poiById('hall'), near = d.queryColliders(h.stop.x, h.stop.z - 16, 14, []); let s = 0; for (let i = 0; i < 2000; i++) if (d.pickKind(d.orders.R, 4.7, d.pois[i % d.pois.length], 9) === 'santa') s++;
   return !d.NY.on && !d.NY.tree && !d.garlands && !d.fireworks && !d.nyShow && d.nyEve.off && near.some(c => c.tag === 'fountain') && !near.some(c => c.tag === 'tree') && !d.people.m.santa.visible && s === 0`));
 await page.tap('#m-play'); await frames(page, 2); await page.tap('[data-a="helpok"]'); await frames(page, 2);
