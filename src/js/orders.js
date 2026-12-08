@@ -350,7 +350,7 @@ export class Orders {
     const T = this.traffic, c = this.car; if (!T) return null;
     const fx = Math.sin(c.a), fz = Math.cos(c.a); let best = null, bs = Infinity;
     for (const k of T.cars) {
-      if (k.cop || k.hot || k.bumped > 0 || k.halt || k.pass || k.rival || k.fleet) continue; // соперников-таксистов и свой автопарк не преследуем
+      if (k.cop || k.hot || k.bumped > 0 || k.halt || k.pass || k.rival || k.fleet || k.bus || k.amb) continue; // соперников-таксистов, свой автопарк, автобусы и скорую не преследуем
       const dx = k.x - c.x, dz = k.z - c.z, d = Math.hypot(dx, dz); if (d < 14 || d > far) continue;
       const sc = d + ((dx * fx + dz * fz) < 0 ? 70 : 0) + (k.e.hwy ? 40 : 0) + (k.v < 2 ? 25 : 0);
       if (sc < bs) { bs = sc; best = k; }

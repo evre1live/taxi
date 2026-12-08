@@ -110,6 +110,10 @@ export class Minimap {
       for (const c of extra.fleet || []) { const q = P(c.x, c.z), rr = 6 / k; g.fillStyle = '#ffc94a'; g.strokeStyle = '#3a1428'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], rr, 0, 7); g.fill(); g.stroke(); }
       // соперники-таксисты (этап 11.6): точки цвета их фирм; кто едет к пассажиру — крупнее
       for (const r of extra.rivals || []) { const q = P(r.c.x, r.c.z), rr = (r.st === 'go' ? 8 + Math.sin(t * 6) * 1.5 : 6) / k; g.fillStyle = r.col; g.strokeStyle = '#3a1428'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], rr, 0, 7); g.fill(); g.stroke(); }
+      // автобусы (этап 11.9): скруглённые квадратики цвета маршрута; скорая на вызове — белая точка с красным крестом, мигает
+      for (const B of extra.buses || []) { const q = P(B.c.x, B.c.z), rr = 5.5 / k; g.fillStyle = B.r.css; g.strokeStyle = '#3a1428'; g.lineWidth = 2.2 / k; g.beginPath(); g.rect(q[0] - rr, q[1] - rr, rr * 2, rr * 2); g.fill(); g.stroke(); }
+      if (extra.amb) { const q = P(extra.amb.x, extra.amb.z), r = (8 + (extra.amb.em ? Math.sin(t * 9) * 1.5 : 0)) / k; g.fillStyle = '#fdfaf6'; g.strokeStyle = Math.floor(t * 4) % 2 && extra.amb.em ? '#ff3a2a' : '#3a1428'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = '#e8322a'; g.fillRect(q[0] - r * 0.6, q[1] - r * 0.18, r * 1.2, r * 0.36); g.fillRect(q[0] - r * 0.18, q[1] - r * 0.6, r * 0.36, r * 1.2); }
       // машина, за которой едем (заказ «За той машиной!», этап 11.4): красная точка с пульсом
       if (extra.chase) { const q = P(extra.chase.x, extra.chase.z), r = (8.5 + Math.sin(t * 8) * 2) / k; g.fillStyle = '#ff4f6a'; g.strokeStyle = '#f6e6cf'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke(); }
     }

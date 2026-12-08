@@ -648,6 +648,151 @@
       ],
       "concept": "ade14c1f-f6fb-4e0c-bf22-2cdbe1560fde",
       "model": "b8e68ecd-e449-46b1-a60c-3e4294820264"
+    },
+    "traffic-bus": {
+      "concepts": [
+        {
+          "task": "f949a9ce-463c-4644-8208-b11fed9d407f",
+          "file": "art/tripo/raw/traffic-bus-concept1.png"
+        },
+        {
+          "task": "a94a094c-41f8-4558-8d06-45561cfc762f",
+          "file": "art/tripo/raw/traffic-bus-concept2.png"
+        },
+        {
+          "task": "b34aff53-3b9b-47d2-9e3a-b3cadd1a86e0",
+          "file": "art/tripo/raw/traffic-bus-concept3.png"
+        }
+      ],
+      "concept": "b34aff53-3b9b-47d2-9e3a-b3cadd1a86e0",
+      "pick": 2,
+      "model": "7919c646-78ac-44d5-b501-7e85552a0784"
+    },
+    "pr-busstop": {
+      "concepts": [
+        {
+          "task": "ff9ef885-01f7-48e1-a51e-914a6d983758",
+          "file": "art/tripo/raw/pr-busstop-concept1.png"
+        },
+        {
+          "task": "d27bd28f-d18b-4d71-b188-cae4347d8c19",
+          "file": "art/tripo/raw/pr-busstop-concept2.png"
+        }
+      ],
+      "concept": "d27bd28f-d18b-4d71-b188-cae4347d8c19",
+      "pick": 0,
+      "model": "4310689f-b393-4c00-a91c-9eae08bde860"
+    },
+    "traffic-ambulance": {
+      "concepts": [
+        {
+          "task": "9d631a1b-0346-4e98-b668-9cebd1c38a26",
+          "file": "art/tripo/raw/traffic-ambulance-concept1.png"
+        }
+      ],
+      "concept": "9d631a1b-0346-4e98-b668-9cebd1c38a26",
+      "pick": 0,
+      "model": "30c553a5-785b-4100-9b04-4d3fdd2d4af7"
+    },
+    "st-bench": {
+      "concepts": [
+        {
+          "task": "7cf11b08-33da-4828-ab6a-c18a82af4c9e",
+          "file": "art/tripo/raw/st-bench-concept1.png"
+        }
+      ],
+      "concept": "7cf11b08-33da-4828-ab6a-c18a82af4c9e",
+      "pick": 0,
+      "model": "fa2ff550-dbf6-4765-b320-db372390694e"
+    },
+    "bc-lounger": {
+      "concepts": [
+        {
+          "task": "9bf50da1-a610-4614-b1f7-f182cf382d82",
+          "file": "art/tripo/raw/bc-lounger-concept1.png"
+        }
+      ],
+      "concept": "9bf50da1-a610-4614-b1f7-f182cf382d82",
+      "pick": 0,
+      "model": "c254f8b9-7743-411a-bb39-544d383991ee"
+    },
+    "st-lamp": {
+      "concepts": [
+        {
+          "task": "df275d40-039e-485a-b206-d82808ffbfb8",
+          "file": "art/tripo/raw/st-lamp-concept1.png"
+        },
+        {
+          "task": "a0f32064-c37f-492a-9f6f-d49bb647bf43",
+          "file": "art/tripo/raw/st-lamp-concept2.png"
+        }
+      ],
+      "concept": "a0f32064-c37f-492a-9f6f-d49bb647bf43",
+      "pick": 1,
+      "model": "0f2675f3-91e6-4f3e-bb70-fb0b925b9604"
+    },
+    "st-newsbox": {
+      "concepts": [
+        {
+          "task": "76dfac4a-ba7c-4ea0-b911-83c293f4c073",
+          "file": "art/tripo/raw/st-newsbox-concept1.png"
+        }
+      ],
+      "concept": "76dfac4a-ba7c-4ea0-b911-83c293f4c073",
+      "pick": 0,
+      "model": "d1214df3-a4f2-47c2-96f1-eb5525fce339"
+    },
+    "st-booth": {
+      "concepts": [
+        {
+          "task": "007b6270-4bd0-4fea-9190-0bd348c1cfcb",
+          "file": "art/tripo/raw/st-booth-concept1.png"
+        },
+        {
+          "task": "938e99fe-4567-46e9-a5af-270e426b2496",
+          "file": "art/tripo/raw/st-booth-concept2.png"
+        }
+      ],
+      "concept": "938e99fe-4567-46e9-a5af-270e426b2496",
+      "pick": 1,
+      "model": "952a54c0-fc6c-480a-8635-5168f73ce994"
+    },
+    "bc-umbrella": {
+      "concepts": [
+        {
+          "task": "3d05fca0-8668-4944-b09c-d3ad59425de8",
+          "file": "art/tripo/raw/bc-umbrella-concept1.png"
+        }
+      ],
+      "concept": "3d05fca0-8668-4944-b09c-d3ad59425de8",
+      "pick": 0,
+      "model": "9231ec55-3d9d-4a55-9463-533309c6dda2"
+    },
+    "st-hydrant": {
+      "concepts": [
+        {
+          "task": "83cfb1a5-ce60-4065-9e3e-82a1adcd4646",
+          "file": "art/tripo/raw/st-hydrant-concept1.png"
+        },
+        {
+          "task": "1b231b9d-299f-4294-8c9c-6578b8eed6f0",
+          "file": "art/tripo/raw/st-hydrant-concept2.png"
+        }
+      ],
+      "concept": "1b231b9d-299f-4294-8c9c-6578b8eed6f0",
+      "pick": 1,
+      "model": "787a2ad6-120b-457b-975a-74d58a29c920"
+    },
+    "st-bin": {
+      "concepts": [
+        {
+          "task": "b9050fe2-68db-4bb1-9669-10dbf532eef8",
+          "file": "art/tripo/raw/st-bin-concept1.png"
+        }
+      ],
+      "concept": "b9050fe2-68db-4bb1-9669-10dbf532eef8",
+      "pick": 0,
+      "model": "851d5b86-e355-4ef5-8538-938a43375e59"
     }
   },
   "ledger": [
@@ -1665,6 +1810,202 @@
       "type": "image_to_model",
       "task": "b8e68ecd-e449-46b1-a60c-3e4294820264",
       "credits": 40
+    },
+    {
+      "at": "2026-12-08T05:55:01.411Z",
+      "label": "traffic-bus образец",
+      "type": "generate_image",
+      "task": "f949a9ce-463c-4644-8208-b11fed9d407f",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T05:55:52.633Z",
+      "label": "pr-busstop образец",
+      "type": "generate_image",
+      "task": "ff9ef885-01f7-48e1-a51e-914a6d983758",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T05:56:39.326Z",
+      "label": "pr-busstop образец",
+      "type": "generate_image",
+      "task": "d27bd28f-d18b-4d71-b188-cae4347d8c19",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:01:36.887Z",
+      "label": "traffic-bus образец",
+      "type": "generate_image",
+      "task": "a94a094c-41f8-4558-8d06-45561cfc762f",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:04:12.923Z",
+      "label": "traffic-bus образец",
+      "type": "generate_image",
+      "task": "b34aff53-3b9b-47d2-9e3a-b3cadd1a86e0",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:06:06.025Z",
+      "label": "pr-busstop модель",
+      "type": "image_to_model",
+      "task": "4310689f-b393-4c00-a91c-9eae08bde860",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-08T06:06:57.542Z",
+      "label": "traffic-ambulance образец",
+      "type": "generate_image",
+      "task": "9d631a1b-0346-4e98-b668-9cebd1c38a26",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:07:08.449Z",
+      "label": "traffic-bus модель",
+      "type": "image_to_model",
+      "task": "7919c646-78ac-44d5-b501-7e85552a0784",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-08T06:09:18.945Z",
+      "label": "traffic-ambulance модель",
+      "type": "image_to_model",
+      "task": "30c553a5-785b-4100-9b04-4d3fdd2d4af7",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-08T06:16:51.666Z",
+      "label": "st-bench образец",
+      "type": "generate_image",
+      "task": "7cf11b08-33da-4828-ab6a-c18a82af4c9e",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:17:02.603Z",
+      "label": "bc-lounger образец",
+      "type": "generate_image",
+      "task": "9bf50da1-a610-4614-b1f7-f182cf382d82",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:17:02.808Z",
+      "label": "st-lamp образец",
+      "type": "generate_image",
+      "task": "df275d40-039e-485a-b206-d82808ffbfb8",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:17:06.810Z",
+      "label": "st-newsbox образец",
+      "type": "generate_image",
+      "task": "76dfac4a-ba7c-4ea0-b911-83c293f4c073",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:17:32.561Z",
+      "label": "st-booth образец",
+      "type": "generate_image",
+      "task": "007b6270-4bd0-4fea-9190-0bd348c1cfcb",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:17:34.652Z",
+      "label": "bc-umbrella образец",
+      "type": "generate_image",
+      "task": "3d05fca0-8668-4944-b09c-d3ad59425de8",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:17:42.379Z",
+      "label": "st-hydrant образец",
+      "type": "generate_image",
+      "task": "83cfb1a5-ce60-4065-9e3e-82a1adcd4646",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:20:48.189Z",
+      "label": "st-booth образец",
+      "type": "generate_image",
+      "task": "938e99fe-4567-46e9-a5af-270e426b2496",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:25:51.457Z",
+      "label": "st-lamp образец",
+      "type": "generate_image",
+      "task": "a0f32064-c37f-492a-9f6f-d49bb647bf43",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:27:53.713Z",
+      "label": "st-bin образец",
+      "type": "generate_image",
+      "task": "b9050fe2-68db-4bb1-9669-10dbf532eef8",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:28:32.636Z",
+      "label": "st-lamp модель",
+      "type": "image_to_model",
+      "task": "0f2675f3-91e6-4f3e-bb70-fb0b925b9604",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-08T06:28:59.334Z",
+      "label": "st-bench модель",
+      "type": "image_to_model",
+      "task": "fa2ff550-dbf6-4765-b320-db372390694e",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-08T06:29:00.022Z",
+      "label": "st-booth модель",
+      "type": "image_to_model",
+      "task": "952a54c0-fc6c-480a-8635-5168f73ce994",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-08T06:29:11.071Z",
+      "label": "st-newsbox модель",
+      "type": "image_to_model",
+      "task": "d1214df3-a4f2-47c2-96f1-eb5525fce339",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-08T06:29:12.823Z",
+      "label": "bc-lounger модель",
+      "type": "image_to_model",
+      "task": "c254f8b9-7743-411a-bb39-544d383991ee",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-08T06:29:24.984Z",
+      "label": "bc-umbrella модель",
+      "type": "image_to_model",
+      "task": "9231ec55-3d9d-4a55-9463-533309c6dda2",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-08T06:34:00.611Z",
+      "label": "st-bin модель",
+      "type": "image_to_model",
+      "task": "851d5b86-e355-4ef5-8538-938a43375e59",
+      "credits": 30
+    },
+    {
+      "at": "2026-12-08T06:40:23.699Z",
+      "label": "st-hydrant образец",
+      "type": "generate_image",
+      "task": "1b231b9d-299f-4294-8c9c-6578b8eed6f0",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T06:43:53.126Z",
+      "label": "st-hydrant модель",
+      "type": "image_to_model",
+      "task": "787a2ad6-120b-457b-975a-74d58a29c920",
+      "credits": 30
     }
   ]
 }

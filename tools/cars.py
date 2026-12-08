@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'art', 'tripo', 'raw')
 OUT = os.path.join(ROOT, 'assets', 'models')
 # кузова из src/js/vehicles.js: зад, нос, ширина
-KIND = {'sedan': (-2.25, 2.3, 1.78), 'sedan2': (-2.3, 2.35, 1.82), 'suv': (-2.45, 2.47, 1.94), 'mpv': (-2.52, 2.52, 1.96), 'wagon': (-2.38, 2.37, 1.8), 'van': (-2.45, 2.45, 1.9), 'conv': (-2.3, 2.32, 1.82), 'coupe': (-2.2, 2.26, 1.84), 'hatch': (-1.75, 1.75, 1.6)}
+KIND = {'sedan': (-2.25, 2.3, 1.78), 'sedan2': (-2.3, 2.35, 1.82), 'suv': (-2.45, 2.47, 1.94), 'mpv': (-2.52, 2.52, 1.96), 'wagon': (-2.38, 2.37, 1.8), 'van': (-2.45, 2.45, 1.9), 'conv': (-2.3, 2.32, 1.82), 'coupe': (-2.2, 2.26, 1.84), 'hatch': (-1.75, 1.75, 1.6), 'bus': (-4.6, 4.6, 2.5), 'amb': (-2.7, 2.7, 2.05)}  # автобус и скорая — этап 11.9
 CT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 

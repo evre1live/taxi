@@ -559,7 +559,7 @@ export function curbPoi(x, z, fx, fz, back = 0, short = 'Тротуар', onEdge
 
 // ---------- маршруты ----------
 // ближайшая точка ребра (по ломаной): t — доля длины от узла a, (tx, tz) — направление ребра там (от a к b)
-function projectOnEdge(e, x, z) {
+export function projectOnEdge(e, x, z) {
   const P = e.pts; let bd = Infinity, bs = 0, bx = 0, bz = 0, tx = 0, tz = 0;
   for (let i = 0; i < P.length - 1; i++) {
     const a = P[i], b = P[i + 1], ux = b[0] - a[0], uz = b[1] - a[1], L2 = ux * ux + uz * uz;

@@ -23,14 +23,14 @@ const BAR = [0x2a6cff, 0xff2a1a];
 // зазор между бортами; с какого расстояния начинаем манёвр; скорость рядом с такси
 export const PASS = { wait: 3, k: 0.7, lat: 2.4, gap: 0.45, far: 30, vmax: 6.5 };
 // мигалка: два огня над крышей и два пятна света на дороге (синий слева по ходу, красный справа — как на модели)
-function lightBar(H) {
+export function lightBar(H, cols = BAR) {
   const g = new THREE.Group(), mats = [];
-  for (const big of [false, true]) BAR.forEach((col, i) => {
+  for (const big of [false, true]) cols.forEach((col, i) => {
     const sz = big ? 13 : 2.5, geo = new THREE.PlaneGeometry(sz, sz); geo.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(geo, addKeepA(new THREE.MeshBasicMaterial({ map: TEX.glow, color: col, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, opacity: 0 })));
     m.position.set((i ? -1 : 1) * (big ? 0.9 : 0.36), big ? 0.07 : H + 0.08, big ? 0 : 0.1); m.renderOrder = big ? 6 : 9; m.userData.col = col; m.userData.big = big; g.add(m); mats.push(m.material);
   });
-  g.visible = false; g.userData.mats = mats;
+  g.visible = false; g.userData.mats = mats; g.userData.cols = cols;
   return g;
 }
 
@@ -107,10 +107,12 @@ export class Traffic {
     c.fleet = id; if (this.people && c.seats) c.riders = [this.people.addRider(c, 0, { seed: 4001 + this.cars.length * 7 })];
     return c;
   }
-  removeFleet(id) {
-    const i = this.cars.findIndex(c => c.fleet === id); if (i < 0) return false;
-    const c = this.cars[i]; for (const n of nodes) if (n.lock === c) n.lock = null; c.hold = null;
-    if (c.riders && this.people) for (const p of c.riders) this.people.remove(p);
+  removeFleet(id) { const c = this.cars.find(q => q.fleet === id); return c ? this.removeCar(c) : false; }
+  // убрать машину из потока (автопарк, автобусы и скорая — этап 11.9)
+  removeCar(c) {
+    const i = this.cars.indexOf(c); if (i < 0) return false;
+    for (const n of nodes) if (n.lock === c) n.lock = null; c.hold = null;
+    if (c.riders && this.people) for (const p of c.riders) this.people.removeRider ? this.people.removeRider(p) : this.people.remove(p);
     this.scene.remove(c.mesh); this.cars.splice(i, 1);
     return true;
   }
@@ -124,28 +126,29 @@ export class Traffic {
   }
   // Цель машины потока (соперник-таксист, этап 11.6): ехать к точке ребра e (доля t от узла a) по кратчайшему пути, по светофорам.
   // D — расстояния по дорогам от каждого узла до цели
-  setGoal(c, ei, t) { const e = typeof ei === 'number' ? edges[ei] : ei; c.goal = { e, t, D: this.goalDist(e, t) }; if (c.st === 'edge') c.next = null; }
+  // from — узел, с которого въезжать на ребро цели (автобус: остановка — справа по ходу, этап 11.9); brake — плавно встать в точке цели
+  setGoal(c, ei, t, from = null, brake = false) { const e = typeof ei === 'number' ? edges[ei] : ei; c.goal = { e, t, from, brake, D: this.goalDist(e, t, from) }; if (c.st === 'edge') c.next = null; }
   clearGoal(c) { c.goal = null; }
-  goalDist(e, t) {
+  goalDist(e, t, from = null) {
     const D = new Float64Array(nodes.length).fill(Infinity), done = new Uint8Array(nodes.length);
-    D[e.a] = t * e.len; D[e.b] = (1 - t) * e.len;
+    if (from == null) { D[e.a] = t * e.len; D[e.b] = (1 - t) * e.len; } else D[from] = (from === e.a ? t : 1 - t) * e.len; // с направлением — только с нужного конца
     for (let k = 0; k < nodes.length; k++) {
       let u = -1, bd = Infinity; for (let i = 0; i < nodes.length; i++) if (!done[i] && D[i] < bd) { bd = D[i]; u = i; }
       if (u < 0) break; done[u] = 1;
-      for (const ei of nodes[u].out) { const ed = edges[ei], v = other(ed, u), nd = D[u] + ed.len; if (nd < D[v]) D[v] = nd; }
+      for (const ei of nodes[u].out) { const ed = edges[ei]; if (from != null && ed === e) continue; const v = other(ed, u), nd = D[u] + ed.len; if (nd < D[v]) D[v] = nd; } // по самому ребру цели навстречу не едем
     }
     return D;
   }
   // куда свернуть на узле T к цели (назад — только из тупика)
   goalNext(c, T, e) {
     const g = c.goal; let best = null, bc = Infinity;
-    for (const ei of T.out) { const e2 = edges[ei]; if (e2 === e && T.out.length > 1) continue; const cost = e2 === g.e ? (T.id === e2.a ? g.t : 1 - g.t) * e2.len : e2.len + g.D[other(e2, T.id)]; if (cost < bc) { bc = cost; best = e2; } }
+    for (const ei of T.out) { const e2 = edges[ei]; if (e2 === e && T.out.length > 1) continue; const cost = e2 === g.e ? (g.from != null && T.id !== g.from ? Infinity : (T.id === e2.a ? g.t : 1 - g.t) * e2.len) : e2.len + g.D[other(e2, T.id)]; if (cost < bc) { bc = cost; best = e2; } }
     return best || e;
   }
   // сколько метров по дорогам машине осталось до цели (для строки состояния)
   goalLeft(c) {
     const g = c.goal; if (!g) return Infinity;
-    if (c.st === 'edge' && c.e === g.e) { const sG = (c.from === g.e.a ? g.t : 1 - g.t) * g.e.len; if (sG >= c.s - 1) return Math.max(0, sG - c.s); }
+    if (c.st === 'edge' && c.e === g.e && (g.from == null || c.from === g.from)) { const sG = (c.from === g.e.a ? g.t : 1 - g.t) * g.e.len; if (sG >= c.s - 1) return Math.max(0, sG - c.s); }
     const rest = c.st === 'edge' ? c.e.len - c.s : c.turn ? Math.max(0, c.turn.L[c.turn.L.length - 1] - c.turn.d) : 0, T = nodes[c.to];
     const nx = c.next && c.next !== c.e ? c.next : null;
     return rest + (nx ? (nx === g.e ? (T.id === nx.a ? g.t : 1 - g.t) * nx.len : nx.len + g.D[other(nx, T.id)]) : g.D[c.to]);
@@ -245,14 +248,15 @@ export class Traffic {
     // преследование: расстояния до игрока пересчитываются раз в 0,4 с
     const hots = this.hots || (this.hots = []); hots.length = 0; for (const c of this.cars) if (c.hot) hots.push(c);
     if (hots.length && this.aim) { this.aimT -= dt; if (this.aimT <= 0 || !this.aimD) { this.aimT = 0.4; this.aimDist(); } }
-    const sirenAt = (x, z, r) => { for (const h of hots) { const dx = h.x - x, dz = h.z - z; if (dx * dx + dz * dz < r * r) return true; } return false; };
+    const sirens = this.sirens || (this.sirens = []); sirens.length = 0; for (const c of this.cars) if (c.hot || (c.em && c.goal)) sirens.push(c); // патруль в погоне и скорая на вызове (этап 11.9)
+    const sirenAt = (x, z, r) => { for (const h of sirens) { const dx = h.x - x, dz = h.z - z; if (dx * dx + dz * dz < r * r) return true; } return false; };
     for (const c of this.cars) {
-      const e = c.e, T = nodes[c.to], hot = c.hot && this.aim && this.aimD;
+      const e = c.e, T = nodes[c.to], hot = c.hot && this.aim && this.aimD, em = !!c.em && !!c.goal && !hot, fast = hot || em; // em — скорая с сиреной едет к вызову: как патруль, но по своей цели
       if (c.bumped > 0) { c.bumped -= dt; c.v = 0; }
       // сдвиг от своей полосы: патруль в погоне идёт по осевой, остальные рядом с сиреной прижимаются вправо
-      if (!c.pass) { const base = this.off(e, c.lane), want = c.park != null ? c.park : hot ? 0.2 - base : (hots.length && !c.cop && sirenAt(c.x, c.z, 42) ? 0.5 : 0); c.shift += (want - c.shift) * Math.min(1, dt * 2.6); } // park — встала у тротуара (заказ «За той машиной!»)
+      if (!c.pass) { const base = this.off(e, c.lane), want = c.park != null ? c.park : fast ? 0.2 - base : (sirens.length && !c.cop && !c.em && sirenAt(c.x, c.z, 42) ? 0.5 : 0); c.shift += (want - c.shift) * Math.min(1, dt * 2.6); } // park — встала у тротуара (заказ «За той машиной!»)
       const fwy = e.type === 'fwy';
-      let vT = hot ? (fwy ? Math.max(c.vHot, 22) : Math.min(c.vHot, e.type === 'ave' ? 16 : 15)) : (fwy ? 18.5 : e.type === 'ave' ? 10.5 : 8.6) * c.k, turnSide = 0; // turnSide: 1 — готовится повернуть влево, −1 — вправо
+      let vT = fast ? (fwy ? Math.max(c.vHot, 22) : Math.min(c.vHot, e.type === 'ave' ? 16 : 15)) : (fwy ? 18.5 : e.type === 'ave' ? 10.5 : 8.6) * c.k, turnSide = 0; // turnSide: 1 — готовится повернуть влево, −1 — вправо
       const sStop = e.len - armOffsets(T, e).stop - c.len / 2 - 0.5, sOut = e.len - edgeBack(T, e) - SW * 0.5;
       if (c.st === 'edge') {
         if (hot) {
@@ -267,7 +271,7 @@ export class Traffic {
           else c.hold = T; // перекрёсток берёт без очереди и без оглядки на светофор
           // игрок близко и едет медленно — не таранить: держаться рядом
           if (player) { const d = Math.hypot(player.x - c.x, player.z - c.z); if (d < 9) vT = Math.min(vT, Math.max(0, player.speed - 0.5)); else if (d < 22) vT = Math.min(vT, player.speed + 5); }
-        }
+        } else if (em) c.hold = T; // скорая перекрёсток берёт без очереди и без оглядки на светофор
         // выбрать следующее ребро заранее
         if (!c.next && c.goal && !hot) { c.next = this.goalNext(c, T, e); c.nextLane = c.next.lanes === 2 ? 1 : 0; } // к цели (соперник-таксист) — по правой полосе
         if (!c.next) { const opts = T.out.filter(i => i !== e.id); c.next = opts.length ? edges[opts[R.int(0, opts.length - 1)]] : e; const nl = c.next.lanes === 2 ? (R() < 0.5 ? 0 : 1) : 0; c.nextLane = nl; }
@@ -285,7 +289,7 @@ export class Traffic {
           let first = true; for (const o of this.cars) if (o !== c && o.e === e && o.to === c.to && o.st === 'edge' && o.lane === c.lane && o.s > c.s) { first = false; break; }
           // светофор: на зелёный — можно; на жёлтый — только если успеваем (см. yGo); на красный — стоим.
           // Рядом сирена — на перекрёсток не выезжаем вовсе
-          const sg = this.signals ? this.signals.state(T, e.kind) : 'g', go = (sg === 'g' || (sg === 'y' && yGo())) && !(hots.length && sirenAt(T.x, T.z, 44))
+          const sg = this.signals ? this.signals.state(T, e.kind) : 'g', go = (sg === 'g' || (sg === 'y' && yGo())) && !(sirens.length && sirenAt(T.x, T.z, 44))
             && !(this.passOn && c.next !== e && this.cars.some(p => p.pass && p.pass.onc && p.e === c.next && p.to === c.to)); // на перегоне впереди кто-то объезжает такси по встречной — не выезжаем ему в лоб
           // развязка на эстакаде (узел на высоте): не въезжать, пока на выезде у самого узла стоит машина — иначе две соседние развязки запирают друг друга
           const exitBlocked = !!T.y && !!c.next && this.cars.some(o => o !== c && o.e === c.next && o.from === T.id && o.lane === c.nextLane && o.st === 'edge' && o.s < edgeBack(T, c.next) + SW * 0.5 + c.len + 3 && o.v < 1.5);
@@ -298,21 +302,23 @@ export class Traffic {
             else if (!H.length) { T.lock = c; c.hold = T; }
             // у светофора на зелёный едут вместе: встречные прямо и направо, а следом за передним — машина из его же полосы.
             // Тот, кто уже выехал на своё ребро, никому не мешает. Левый поворот в общий поток не входит
-            else if (T.sig && c.mv !== 'L' && H.every(o => o.rel === T || (o.mv !== 'L' && !o.hot && o.e.kind === e.kind && (o.e !== e || (o.st === 'turn' && o.lane === c.lane))))) { T.lock = c; c.hold = T; }
+            else if (T.sig && c.mv !== 'L' && H.every(o => o.rel === T || (o.mv !== 'L' && !o.hot && !o.em && o.e.kind === e.kind && (o.e !== e || (o.st === 'turn' && o.lane === c.lane))))) { T.lock = c; c.hold = T; }
             // хозяева застряли на подъезде — забираем
             else if ((c.idle || 0) > 12 && H.every(o => o.st === 'edge' && o.rel !== T && (o.idle || 0) > 8)) { for (const o of H) { o.hold = null; if (T.lock === o) T.lock = null; } T.lock = c; c.hold = T; }
             if (c.hold !== T && c.mv === 'L' && T.sig) { if (!(this.time - (T.leftSeen == null ? -9 : T.leftSeen) < 0.5)) T.leftT0 = this.time; T.leftSeen = this.time; }
           }
         }
         // занял перекрёсток, а сигнал сменился раньше, чем доехал до стоп-линии, — отпускаем и встаём
-        if (!hot && c.hold === T && this.signals && T.sig) { const sg = this.signals.state(T, e.kind); if (sg === 'r' ? c.s < sStop - 0.4 : sg === 'y' && !yGo()) { c.hold = null; if (T.lock === c) T.lock = null; } }
+        if (!fast && c.hold === T && this.signals && T.sig) { const sg = this.signals.state(T, e.kind); if (sg === 'r' ? c.s < sStop - 0.4 : sg === 'y' && !yGo()) { c.hold = null; if (T.lock === c) T.lock = null; } }
         if (c.hold !== T) { const d = sStop - c.s; vT = Math.min(vT, d > 0 ? Math.sqrt(2 * 3.6 * d) : 0); }
-        if (!straight) { const d = sOut - c.s, vt = hot ? 7 : 4.6; vT = Math.min(vT, Math.sqrt(vt * vt + 2 * (hot ? 5 : 3) * Math.max(0, d))); if (d < 26) turnSide = Math.sign(nx[0] * iz - nx[1] * ix) || 0; c.turnSide = turnSide; }
-      } else { vT = Math.min(vT, c.turn.straight ? (hot ? 13 : 8) : (hot ? 7 : 4.6)); if (!c.turn.straight) turnSide = c.turnSide || 0; }
+        if (!straight) { const d = sOut - c.s, vt = fast ? 7 : 4.6; vT = Math.min(vT, Math.sqrt(vt * vt + 2 * (fast ? 5 : 3) * Math.max(0, d))); if (d < 26) turnSide = Math.sign(nx[0] * iz - nx[1] * ix) || 0; c.turnSide = turnSide; }
+      } else { vT = Math.min(vT, c.turn.straight ? (fast ? 13 : 8) : (fast ? 7 : 4.6)); if (!c.turn.straight) turnSide = c.turnSide || 0; }
+      // цель с остановкой (автобус у остановки): плавно встать в точке цели
+      { const g = c.goal; if (g && g.brake && c.st === 'edge' && c.e === g.e && (g.from == null || c.from === g.from)) { const left = (c.from === g.e.a ? g.t : 1 - g.t) * g.e.len - c.s; if (left > -2) vT = Math.min(vT, left > 0.25 ? Math.sqrt(2 * 2.2 * left) : 0); } }
       // объезд стоящего такси (passPlan): сдать назад, уйти вбок, проехать мимо, вернуться в полосу
       const sees = player && !(this.ghost && !c.cop) && Math.abs((player.el || 0) - (c.y || 0)) < 3; let P = c.pass, pk = null; // такси на другом уровне (эстакада над нами или под нами) — не помеха
-      if (P && (c.st !== 'edge' || hot || !sees)) P = c.pass = null;
-      if (!P && sees && !hot && c.st === 'edge' && c.hold !== T && this.pStill > PASS.wait && (c.passCd = (c.passCd || 0) - dt) <= 0) { c.passCd = 0.4; P = c.pass = this.passPlan(c, player, sStop); }
+      if (P && (c.st !== 'edge' || fast || !sees)) P = c.pass = null;
+      if (!P && sees && !fast && c.st === 'edge' && c.hold !== T && this.pStill > PASS.wait && (c.passCd = (c.passCd || 0) - dt) <= 0) { c.passCd = 0.4; P = c.pass = this.passPlan(c, player, sStop); }
       if (P) {
         const A0 = nodes[c.from], sP = (player.x - A0.x) * c.fx + (player.z - A0.z) * c.fz, yP = -(player.x - A0.x) * c.fz + (player.z - A0.z) * c.fx, yb = this.off(e, c.lane);
         const ca = Math.abs(Math.cos(player.a - Math.atan2(c.fx, c.fz))), sa = Math.sqrt(Math.max(0, 1 - ca * ca)), hl = ca * player.len / 2 + sa * player.wid / 2, hw = ca * player.wid / 2 + sa * player.len / 2;
@@ -339,7 +345,7 @@ export class Traffic {
       }
       // препятствия впереди: другие машины, игрок, пешеходы. Патруль в погоне идёт по осевой — ему мешает только то, что прямо перед носом.
       // В объезде счёт точнее: мешает всё, с чем не разойтись бортами, зато подъезжаем ближе
-      let gap = 99; const lane = hot ? 1.15 : 1.75, PM = !!P && P.ph !== 'back', mg = PM ? 0.6 : 1.6;
+      let gap = 99; const lane = fast ? 1.15 : 1.75, PM = !!P && P.ph !== 'back', mg = PM ? 0.6 : 1.6;
       const chk = (ox, oz, ol, ow, oy = 0) => { if (Math.abs(oy - (c.y || 0)) > 3) return; const rx = ox - c.x, rz = oz - c.z, ah = rx * c.fx + rz * c.fz, sd = Math.abs(rx * c.fz - rz * c.fx); if (ah > 0.5 && ah < (fwy ? 40 : 18) && sd < (PM ? (c.wid + ow) / 2 + 0.3 : lane)) gap = Math.min(gap, ah - (c.len + ol) / 2); };
       // на изгибе шоссе впереди идущий по своей полосе виден не прямо по курсу — считаем по длине ребра
       const bend = e.pts.length > 2 && c.st === 'edge';
@@ -347,10 +353,11 @@ export class Traffic {
       let blockedByPlayer = false;
       if (sees) { const g0 = gap; if (pk) chk(player.x, player.z, pk.hl * 2, pk.hw * 2, player.el || 0); else chk(player.x, player.z, player.len, player.wid, player.el || 0); if (gap < g0 && gap < 6) blockedByPlayer = true; }
       if (peds && c.v > 0.2 && peds.crossingNear(c.x + c.fx * (c.len / 2 + 3), c.z + c.fz * (c.len / 2 + 3), 3.4)) gap = Math.min(gap, 0.5);
-      if (gap < (fwy ? 45 : 30)) vT = Math.min(vT, gap > mg ? Math.sqrt(2 * (hot ? 6 : 3.4) * (gap - mg)) : 0);
+      if (gap < (fwy ? 45 : 30)) vT = Math.min(vT, gap > mg ? Math.sqrt(2 * (fast ? 6 : 3.4) * (gap - mg)) : 0);
       if (c.bumped > 0 || c.halt) vT = 0; // halt — тормозит и стоит (за ней ехало такси с пассажиром)
       const v0 = c.v;
-      c.v += Math.max((hot ? -10 : -7) * dt, Math.min((hot ? 5.5 : 2.6) * dt, vT - c.v)); if (c.v < 0) c.v = 0;
+      c.v += Math.max((fast ? -10 : -7) * dt, Math.min((fast ? 5.5 : 2.6) * dt, vT - c.v)); if (c.v < 0) c.v = 0;
+      if (em) c.blockT = blockedByPlayer && c.v < 3 ? (c.blockT || 0) + dt : Math.max(0, (c.blockT || 0) - dt * 0.5); // скорая уткнулась в такси — сколько стоит
       if (c.sig) { const br = c.v < v0 - 0.35 * dt || c.v < 0.25 ? 1 : 0; c.sig.x += (br - c.sig.x) * Math.min(1, dt * 14); c.sig.y = turnSide > 0 ? 1 : 0; c.sig.z = turnSide < 0 ? 1 : 0; }
       // сигналит, если игрок долго мешает
       if (blockedByPlayer && c.v < 0.3 && !hot) { c.wait += dt; if (c.wait > 3.5 && c.honk <= 0) { this.events.push({ t: 'honk', x: c.x, z: c.z }); c.honk = 5 + R() * 4; } } else c.wait = Math.max(0, c.wait - dt * 2);
@@ -405,10 +412,10 @@ export class Traffic {
       c.mesh.position.set(c.x, c.y || 0, c.z); c.mesh.rotation.y = c.a;
       // мигалка: синий и красный огни вспыхивают по очереди, каждый — двумя короткими вспышками
       if (c.bar) {
-        if (c.bar.visible !== c.hot) c.bar.visible = c.hot;
-        if (c.hot) { const p = (this.time * 1.9) % 1, k = 1 + (U.uHdr.value - 1) * 0.85; c.bar.userData.mats.forEach((m, i) => { const q = i % 2 ? (p + 0.5) % 1 : p, on = q < 0.11 || (q > 0.19 && q < 0.3); m.opacity = on ? (i < 2 ? 1 : 0.24 + 0.4 * U.uNight.value) : (i < 2 ? 0.14 : 0); m.color.setHex(BAR[i % 2]).multiplyScalar(i < 2 ? k : 1); }); }
+        const lit = c.hot || !!c.em || !!c.flash; if (c.bar.visible !== lit) c.bar.visible = lit; // flash — скорая стоит на вызове с мигалкой
+        if (lit) { const p = (this.time * 1.9) % 1, k = 1 + (U.uHdr.value - 1) * 0.85, cols = c.bar.userData.cols || BAR; c.bar.userData.mats.forEach((m, i) => { const q = i % 2 ? (p + 0.5) % 1 : p, on = q < 0.11 || (q > 0.19 && q < 0.3); m.opacity = on ? (i < 2 ? 1 : 0.24 + 0.4 * U.uNight.value) : (i < 2 ? 0.14 : 0); m.color.setHex(cols[i % 2]).multiplyScalar(i < 2 ? k : 1); }); }
       }
-      if (player && !(this.ghost && !c.cop)) { const dx = c.x - player.x, dz = c.z - player.z; if (dx * dx + dz * dz < 900) { const r = c.wid * 0.5, o = c.len * 0.5 - r, sx = Math.sin(c.a), sz = Math.cos(c.a); for (const k of [-1, 0, 1]) this.dyn.push({ x: c.x + sx * o * k, z: c.z + sz * o * k, y: c.y || 0, r, owner: c }); } }
+      if (player && !(this.ghost && !c.cop)) { const dx = c.x - player.x, dz = c.z - player.z; if (dx * dx + dz * dz < 900) { const r = c.wid * 0.5, o = c.len * 0.5 - r, sx = Math.sin(c.a), sz = Math.cos(c.a), n = c.len > 6 ? Math.ceil(c.len / (c.wid * 0.9)) : 3; for (let i = 0; i < n; i++) { const k = i / (n - 1) * 2 - 1; this.dyn.push({ x: c.x + sx * o * k, z: c.z + sz * o * k, y: c.y || 0, r, owner: c }); } } } // автобус длинный — кругов больше
     }
   }
   // едет ли кто-то рядом с точкой (для пешеходов у перехода)

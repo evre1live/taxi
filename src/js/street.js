@@ -3,6 +3,7 @@ import { nodes, edges, armOffsets, surface, SW, PW, CURB, pois, ISLANDS, BRIDGES
 import { C, CAM, CF, CR } from './config.js';
 import { rng, shade, WET } from './geom.js';
 import { PROTO, halo, pool, GL } from './props.js';
+import { busStopNear } from './schedule.js';
 
 export const lamps = []; // позиции ламп (для мини-эффектов)
 
@@ -47,10 +48,10 @@ export function buildStreets(world) {
       for (let i = 0; i <= n; i++, k++) {
         const s = s0 + i * step;
         const p = P(s, side * (e.hw + 1.0));
-        const stopNear = nearStop(p[0], p[1], 6.8);
+        const bus = busStopNear(p[0], p[1]), stopNear = nearStop(p[0], p[1], 6.8) || bus; // у автобусной остановки — свободный путь к двери (этап 11.9)
         const m = k % 4;
         if (m === 0 || m === 2) { if (!stopNear) palmPit(world, p[0], p[1], R); }
-        else if (m === 1) lampAt(world, p[0], p[1], vx, vz);
+        else if (m === 1) { if (!bus) lampAt(world, p[0], p[1], vx, vz); }
         else if (!stopNear) {
           const b = world.at(p[0], p[1]).main, t = R();
           const ang = Math.atan2(-vx, -vz); // спиной к дороге

@@ -324,6 +324,6 @@ export function makeProtos() {
   PROTO.bollard = bollardProto(); PROTO.mooring = mooringProto();
   PROTO.ac = acProto(); PROTO.vent = ventProto(); PROTO.tank = tankProto(); PROTO.dish = dishProto();
   PROTO.lounger = [loungerProto(0xfff3dc), loungerProto(0xffb0b8), loungerProto(0x9fe0c0)];
-  PROTO.gull = gullProto();
+  PROTO.gull = gullProto(); PROTO.gull.rec = []; PROTO.gull.skip = true; // чайки не впекаются в квартал: их места забирает schedule.js (этап 11.9)
   return PROTO;
 }

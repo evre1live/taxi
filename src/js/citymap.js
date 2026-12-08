@@ -113,7 +113,7 @@ export class CityBake {
     if (!this.busy) return false;
     const [i, j, v] = this.queue.shift(), E = this.E, r = E.renderer, T = this.T, m = T / this.pxm;
     if (!this.rt) {
-      this.rt = new THREE.WebGLRenderTarget(T, T, { colorSpace: THREE.SRGBColorSpace, samples: 4 }); // цвет пишется сразу в sRGB: снимок как на экране
+      this.rt = new THREE.WebGLRenderTarget(T, T, { colorSpace: THREE.SRGBColorSpace, samples: this.ms === false ? 0 : 4 }); // цвет пишется сразу в sRGB: снимок как на экране; ms = false — без сглаживания
       this.cam = new THREE.OrthographicCamera(-m / 2, m / 2, m / 2, -m / 2, 5, 1500);
       this.buf = new Uint8Array(T * T * 4); this.img = new ImageData(T, T);
     }

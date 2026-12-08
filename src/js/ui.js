@@ -40,6 +40,7 @@ export const ICON = {
   gfx: sv('0 0 58 52', '<path d="M22 6l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM44 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f8e8d2"/>'),
   note: sv('0 0 58 52', '<path d="M20 40V10l28-6v30" fill="none" stroke="#f8e8d2" stroke-width="5" stroke-linejoin="round"/><ellipse cx="13" cy="41" rx="9" ry="7" fill="#f8e8d2"/><ellipse cx="41" cy="35" rx="9" ry="7" fill="#f8e8d2"/>'),
   gift: sv('0 0 48 48', '<path d="M6 19h36v8H6zM9 27h30v16H9z" fill="currentColor"/><path d="M24 19v24" stroke="#441c2c" stroke-width="4"/><path d="M24 18c-3-8-12-9-12-3 0 4 7 4 12 3zm0 0c3-8 12-9 12-3 0 4-7 4-12 3z" fill="none" stroke="currentColor" stroke-width="3.5"/>'),
+  bus: sv('0 0 48 48', '<path d="M10 8a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v28a3 3 0 0 1-3 3v4a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-4H20v4a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-4a3 3 0 0 1-3-3zm4 3v12h20V11zm1 18a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zm18 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" fill="currentColor" fill-rule="evenodd"/>'),
   flag: sv('0 0 48 48', '<path d="M10 45V5h4v3h24l-6 9 6 9H14v19z" fill="currentColor"/>'),
   riv_bianca: sv('0 0 46 46', '<circle cx="23" cy="23" r="21" fill="#441c2c" stroke="#c29bff" stroke-width="3"/><path d="M15 35V11h3v2h14l-4 6 4 6H18v10z" fill="#c29bff"/>'),
   riv_jorge: sv('0 0 46 46', '<circle cx="23" cy="23" r="21" fill="#441c2c" stroke="#62f0b4" stroke-width="3"/><path d="M15 35V11h3v2h14l-4 6 4 6H18v10z" fill="#62f0b4"/>'),
@@ -329,8 +330,8 @@ export class UI {
   }
   // значок полиции: '' — никого, 'near' — патруль рядом и всё видит, 'hot' — требуют остановиться или гонятся
   setCop(mode) { if (mode === this.copMode) return; this.copMode = mode; const e = this.el('cop'); e.classList.toggle('hide', !mode); e.classList.toggle('hot', mode === 'hot'); }
-  // плашка «остановитесь» или «погоня»: текст и полоска (сколько осталось)
-  wanted(text, k = 1) { const e = this.el('wanted'); if (!text) { if (this.wantedOn) { this.wantedOn = false; e.classList.add('hide'); } return; } if (!this.wantedOn) { this.wantedOn = true; e.classList.remove('hide'); } if (text !== this.wantedText) { this.wantedText = text; this.el('wn-t').textContent = text; } this.el('wn-b').style.transform = `scaleX(${Math.max(0, Math.min(1, k)).toFixed(3)})`; }
+  // плашка «остановитесь» или «погоня»: текст и полоска (сколько осталось); cls 'amb' — «скорая сзади» (этап 11.9)
+  wanted(text, k = 1, cls = '') { const e = this.el('wanted'); if (!text) { if (this.wantedOn) { this.wantedOn = false; e.classList.add('hide'); } return; } if (!this.wantedOn) { this.wantedOn = true; e.classList.remove('hide'); } e.classList.toggle('amb', cls === 'amb'); if (text !== this.wantedText) { this.wantedText = text; this.el('wn-t').textContent = text; } this.el('wn-b').style.transform = `scaleX(${Math.max(0, Math.min(1, k)).toFixed(3)})`; }
   hint(html) { const e = this.el('hint'); if (!html) { e.classList.add('hide'); return; } e.innerHTML = html; e.classList.remove('hide'); }
   // сценка-комикс (этап 11.8): панели появляются по одной. comicNext — следующая панель; false — сценка кончилась
   showComic(sc) { const w = this.el('cm-wrap'); w.innerHTML = stripHTML(sc); this.cmN = 0; this.cmP = [...w.querySelectorAll('.cm-p')]; this.comicNext(); }
@@ -342,6 +343,15 @@ export class UI {
     e.classList.remove('hide'); this.replyOn = true;
   }
   replyTime(k) { const b = this.el('rp-b'); if (b) b.style.transform = `scaleX(${Math.max(0, Math.min(1, k))})`; }
+  // табличка над местом в городе (табло автобусной остановки, этап 11.9): html — что написать, null — спрятать
+  tag(id, html, x, y) {
+    const T = this.tags || (this.tags = {}); let m = T[id];
+    if (!html) { if (m && m.on) { m.on = false; m.el.style.display = 'none'; } return; }
+    if (!m) { m = T[id] = { el: document.createElement('div'), html: null, on: false }; m.el.className = 'tag'; this.el('marks').appendChild(m.el); }
+    if (m.html !== html) { m.html = html; m.el.innerHTML = html; }
+    if (!m.on) { m.on = true; m.el.style.display = ''; }
+    m.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+  }
   // маркер на экране: kind = person | dest | arrow | target | arrowR | null
   mark(id, kind, x, y, rot = 0, bob = false) {
     let m = this.marks[id];
@@ -367,6 +377,7 @@ export class UI {
       ${c.next ? `<div class="cr-next">Уровень ${c.lvl + 1}: ${c.next}</div>` : ''}
       ${c.story ? `<div class="cr-story">${ICON.book}<span>${c.story.season === 2 ? 'Сезон 2' : 'Сюжет'}: <b>${c.story.done} из ${c.story.total}</b>${c.story.next ? (c.story.next.open ? ` · дальше — «${c.story.next.title}»` : ` · дальше — с уровня ${c.story.next.lvl}`) : ' · пройден'}</span></div>` : ''}
       ${c.shift ? `<div class="cr-shift">${ICON.clock}<span>Смена №${c.shift.n}: <b>$${c.shift.earned}</b> из $${c.shift.plan}${c.shift.done ? ' ✓' : ''} · до рассвета ${Math.floor(c.shift.left / 60)}:${String(c.shift.left % 60).padStart(2, '0')}${c.shift.fleet ? ` · автопарк: ${c.shift.fleet} ${c.shift.fleet === 1 ? 'машина' : 'машины'}, в копилке $${c.shift.bank}` : ''}</span></div>` : ''}
+      ${c.city ? `<div class="cr-city">${ICON.bus}<span>Город: ${c.city}</span></div>` : ''}
       ${c.rivals ? `<div class="cr-riv">${ICON.flag}<span>Таблица дня: ${c.rivals.map(q => q.id === 'me' ? `<b>Вы $${q.sum}</b>` : `<em style="color:${q.col}">${q.name}</em> $${q.sum}`).join(' · ')}</span></div>` : ''}
       ${c.regs && c.regs.length ? `<div class="cr-regs">${ICON.heart}<span>Постоянные: ${c.regs.map(q => `<b>${q.short}</b> <em>${heartsText(q.hearts)}</em>`).join(' · ')}</span></div>` : ''}
       ${D ? `<div class="cr-h">Задания на сегодня${D.streak ? `<span>дней подряд: ${D.streak}</span>` : ''}</div>

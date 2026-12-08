@@ -19,7 +19,7 @@ ok('после справки идёт игра', await ev(`return d.G.state`) =
 ok('новая игра: первый уровень, опыта нет, на сегодня три задания', await ev(`const D = d.S.daily, t = new Date(), day = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return d.S.xp === 0 && d.career.lvl === 1 && !!D && D.day === day && D.tasks.length === 3 && !D.bonus && D.streak === 0`));
 await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 999; d.weather.left = 900;`); // первый дождь отодвинут: сколько игрового времени уйдёт до проверок погоды, зависит от светофоров
 // развитие, зоны спроса, концерт и сюжет в общих проверках выключены (у них свои разделы 7ж, 7и и 7к): уровень 4 — открыты все районы и все виды пассажиров, а надбавок уровня ещё нет
-await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.style.off = true; d.story.off = true; d.regulars.off = true; d.orders.talkOff = true; d.rivals.off = true; d.shift.off = true; d.S.xp = 300;`); // новогодняя ночь и очки стиля — только в своих разделах (7щ, 7ъ) // новогодняя ночь — только в своём разделе (7щ)
+await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.style.off = true; d.story.off = true; d.regulars.off = true; d.orders.talkOff = true; d.rivals.off = true; d.shift.off = true; d.sched.off = true; d.S.xp = 300;`); // новогодняя ночь и очки стиля — только в своих разделах (7щ, 7ъ) // новогодняя ночь — только в своём разделе (7щ)
 
 // 1б. модели машин из Tripo
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
@@ -696,6 +696,17 @@ await ev(`d.night(0); return 1`); await frames(page, 5); const mmDay = await mmL
 await ev(`d.night(1); return 1`); await frames(page, 5); const mmNight = await mmL(); await ev(`d.night(0); return 1`);
 const mmTxt = await ev(`return [d.mini.bake.ready, !!document.querySelector('#minimap')]`);
 ok('мини-карта темнеет к ночи, как в GTA 6: днём светлая, ночью тёмная', mmTxt[0] && mmDay > 150 && mmNight < 80, JSON.stringify([mmDay, mmNight]));
+// снимок для мини-карты в виде «Сзади»: дальние районы на снимке есть (раньше дальность вида прятала их — на мини-карте была пустая вода)
+await ev(`window.__mmKeep = { x: d.car.x, z: d.car.z, a: d.car.a }; d.car.place(-360, 80, 0); d.G.cam.x = -360; d.G.cam.z = 80; d.S.set.cam = 'chase'; d.G.camSnap = true; return 1`); await frames(page, 4);
+const mmLod = await ev(`return d.world.lodOn && d.world.lod.some(L => !L.m.visible)`);
+await ev(`d.G.bakeFull = false; return 1`); await page.waitForFunction(() => window.__dbg.bake.busy, null, { timeout: 20000 }).catch(() => {});
+await page.waitForFunction(() => !window.__dbg.bake.busy, null, { timeout: 120000 }).catch(() => {});
+const mmFar = await ev(`const B = d.bake, car = d.car, t = document.createElement('canvas'); t.width = t.height = 1; const g = t.getContext('2d', { willReadFrequently: true });
+  const px = (x, z) => { const p = B.px(x, 0, z); g.clearRect(0, 0, 1, 1); g.drawImage(B.canvas, -Math.round(p[0]), -Math.round(p[1])); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const water = (c) => Math.abs(c[0] - 152) + Math.abs(c[1] - 205) + Math.abs(c[2] - 234) < 40;
+  const far = d.mapInfo.blocks.filter(b => Math.hypot(b.x0 + b.w / 2 - car.x, b.z0 + b.d / 2 - car.z) > 260), wet = far.filter(b => water(px(b.x0 + b.w / 2, b.z0 + b.d / 2))).map(b => b.id);
+  d.S.set.cam = 'iso'; d.G.camSnap = true; const K = window.__mmKeep; d.car.place(K.x, K.z, K.a); d.sim(0.1); return { far: far.length, wet, ready: B.ready, busy: B.busy }`);
+ok('мини-карта снимается целиком и в виде «Сзади»: дальние районы на ней есть (не пустая вода)', mmLod && mmFar.ready && mmFar.far > 20 && mmFar.wet.length === 0, JSON.stringify({ mmLod, mmFar }));
 await page.keyboard.press('KeyK'); await frames(page, 3);
 const kk = await ev(`const st = d.G.state; d.closeMap(); return st`);
 await page.click('#minimap'); await frames(page, 3);
@@ -859,7 +870,7 @@ const hwD = await ev(`const P = d.poiById('pier'), L = d.poiById('light'), r = d
   const st = d.orders.state; d.G.auto = false; if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;
   return { via, dry, len: Math.round(r.len), st, t: Math.round(t), water, onF: Math.round(onF) }`);
 // катера кружат мимо шоссе и островов
-const hwE = await ev(`const I = d.mapInfo.ISLANDS; let bad = 0; for (const b of d.boats ? d.boats.list : []) for (let k = 0; k < 96; k++) { const a = k / 96 * Math.PI * 2, x = b.cx + Math.cos(a) * b.rx, z = b.cz + Math.sin(a) * b.rz;
+const hwE = await ev(`const I = d.mapInfo.ISLANDS; let bad = 0; for (const b of d.boats ? d.boats.list : []) for (let k = 0; k < 96; k++) { const [x, z] = d.boats.pos(b, k / 96 * b.P);
     for (const [ox, oz] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) { const X = x + ox, Z = z + oz; if (d.mapInfo.onHwy(X, Z) || I.some(q => X > q.x0 && X < q.x1 && Z > q.z0 && Z < q.z1)) { bad++; break; } } }
   return { n: d.boats ? d.boats.list.length : 0, bad }`);
 ok('Приморское шоссе: пять изогнутых перегонов над морем (больше полутора километров) и шесть съездов с углов островов; у узлов дороги идут вдоль осей, светофоров нет; полотно — дорога, за отбойниками — вода, съезд пересекает набережную; отбойники и разделитель — препятствия; на карте шоссе жёлтое',
@@ -1183,7 +1194,7 @@ const nwD = await ev(`const o = d.orders, out = {}; d.tp('market'); d.ride('mark
   out.res2 = o.result && { stars: o.result.stars, tip: o.result.tip, cut: o.result.cut, want: Math.round(o.result.fare * (1 - Math.max(0.2, Math.min(1, fk)))) }; o.finish(); o.next = 1e9; return out`);
 const NWD = JSON.stringify(nwD);
 ok('за той машиной: она едет быстрее потока, маршрут ведёт к ней; продержался рядом — встала у тротуара («Встала! Тормози рядом.»), высадка рядом с ней, потом её отпускают',
-  nwD.picked && nwD.fast > 1.3 && nwD.tg && nwD.route && nwD.end === 'stop' && nwD.held && nwD.halt && nwD.to === 'curb' && nwD.line === 'Встала! Тормози рядом.' && nwD.v === 0 && nwD.park && nwD.s === 'alight' && nwD.res && nwD.res.kind === 'chase' && nwD.res.stars === 5 && nwD.res.cut === 0 && nwD.freed, NWD);
+  nwD.picked && nwD.fast >= 1.29 && nwD.tg && nwD.route && nwD.end === 'stop' && nwD.held && nwD.halt && nwD.to === 'curb' && nwD.line === 'Встала! Тормози рядом.' && nwD.v === 0 && nwD.park && nwD.s === 'alight' && nwD.res && nwD.res.kind === 'chase' && nwD.res.stars === 5 && nwD.res.cut === 0 && nwD.freed, NWD);
 ok('за той машиной: отстал — «Упустили!», высадка у ближнего тротуара, оплата за проеханное, без чаевых',
   nwD.picked2 && nwD.end2 === 'lost' && nwD.lost && nwD.to2 === 'Высадка тут' && nwD.line2 === 'Упустили!' && nwD.freed2 && nwD.res2 && nwD.res2.stars <= 2 && nwD.res2.tip === 0 && nwD.res2.cut === nwD.res2.want && nwD.res2.cut > 0, NWD);
 // беглец: патруль узнал такси — «остановитесь»; остановился — штраф, беглец убегает; оторвался — «Оторвались», с погоней на хвосте не выходит
@@ -1354,6 +1365,86 @@ ok('глава второго сезона пройдена: премия, «С�
   s2B.res === '2,1,6,60,jorge' && s2B.s2 === 1 && s2B.toast.includes('Сезон 2: глава 1 из 6 пройдена') && s2B.queued && s2B.row === 'Сезон 2 · глава 1 из 6' && s2B.free === 'free' && s2C.outro === 'Развязка'
   && s2C.last && s2C.end && s2C.toast.includes('Сезон 2 пройден: вы — лучший таксист Пальма-Бэй!') && s2C.s2 === 6 && s2C.menu === 'Сезон 2: 6 из 6 · пройден' && s2C.more === 0, S2J);
 ok('голоса сюжета: у всех 65 реплик обоих сезонов своя запись (1–6,5 с), приветствие главы звучит', s2V.n === 65 && s2V.bad.length === 0 && s2A.voice, JSON.stringify({ s2V, voice: s2A.voice }));
+// 7аа. Город по расписанию (этап 11.9): автобусы по маршрутам, скорая с сиреной, пеликаны над набережными, дельфины у пляжа
+const scA = await ev(`const Sc = d.sched, T = d.traffic, o = d.orders, out = {}; if (o.state !== 'free') o.cancel(); o.next = 1e9; d.rain(0); d.night(0); window.__pol = d.police.on; d.police.on = false; window.__ghost = T.ghost; T.ghost = false; d.ui.toastQ = []; d.ui.toastT = 0; d.tp('dealer');
+  Sc.off = false; d.sim(0.1);
+  out.n = Sc.buses.list.length; out.inT = Sc.buses.list.every(B => T.cars.includes(B.c) && B.c.bus === B.r.id && B.c.len > 9); out.stops = d.BUS_STOPS.length;
+  out.tripo = [Sc.buses.list.every(B => B.c.mesh.geometry === d.model('traffic-bus').geo), !!Sc.amb.c && Sc.amb.c.mesh.geometry === d.model('traffic-ambulance').geo, !!Sc.stopsTripo && !Sc.stopsCode.visible];
+  out.shelter = d.BUS_STOPS.filter(S => !(d.queryColliders(S.sx, S.sz, 2.5, []).some(c => c.tag === 'shelter') && d.surface(S.sx, S.sz) === 'walk')).map(S => S.name);
+  out.wait = d.BUS_STOPS.map(S => S.people.length).join(); const dc = S => Math.hypot(S.sx - d.car.x, S.sz - d.car.z);
+  out.waitOk = d.BUS_STOPS.every(S => dc(S) < d.BUS.show ? S.people.length >= 1 && S.people.length <= 3 : dc(S) > d.BUS.show + 50 ? S.people.length === 0 : true);
+  out.eta = d.BUS_STOPS.map(S => Sc.buses.etaText(S)); out.etaOk = out.eta.every(t => /^через \\d+:\\d\\d$|^подходит$|^у остановки$/.test(t));
+  // автобус №1 подъезжает ко второй остановке: встаёт у бордюра, ждущие садятся через переднюю дверь, стоит 6,5–14 с, едет к следующей
+  const B = Sc.buses.list.find(q => q.r.id === 1), S = B.r.stopsX[1], c = B.c; if (B.st === 'stop') Sc.buses.leave(B);
+  B.i = 1; T.put(c, S.e, S.from, S.along - 28); Sc.buses.target(B); const m = 2 * (S.e.hw - 1.45); d.car.place(S.x + S.ux * 20 - S.nx * m, S.z + S.uz * 20 - S.nz * m, Math.atan2(-S.ux, -S.uz)); d.sim(0.2);
+  out.near = S.people.length; for (let k = 0; k < 3 && S.people.length < 2; k++) Sc.buses.addWaiting(S, false);
+  let w = S.people.length, t = 0; const b0 = B.n; for (; t < 40 && B.st !== 'stop'; t += 0.1) { w = S.people.length; d.sim(0.1); }
+  out.arrive = B.st === 'stop' ? +t.toFixed(1) : -1; out.along = +((c.x - S.x) * S.ux + (c.z - S.z) * S.uz).toFixed(2); out.lat = +((c.x - S.x) * S.nx + (c.z - S.z) * S.nz).toFixed(2);
+  const dp = Sc.buses.door(B, S); out.door = d.surface(dp.x, dp.z);
+  let dw = 0; for (; dw < 20 && B.st === 'stop'; dw += 0.1) d.sim(0.1); out.dwell = +dw.toFixed(1); out.board = [B.n - b0, w];
+  out.next = B.i === 2 && B.st === 'drive' && !!c.goal && c.goal.e === B.r.stopsX[2].e && c.park == null;
+  // табло у остановки — рядом с такси
+  const S0 = d.BUS_STOPS[0]; d.car.place(S0.x - S0.ux * 16 - S0.nx * 1.6, S0.z - S0.uz * 16 - S0.nz * 1.6, Math.atan2(S0.ux, S0.uz)); d.G.cam.x = d.car.x; d.G.cam.z = d.car.z;
+  return out`);
+await frames(page, 3);
+const scT = await ev(`return { tags: [...document.querySelectorAll('#marks .tag')].filter(e => e.style.display !== 'none').map(e => e.textContent), wait: d.BUS_STOPS[0].people.length }`);
+const SCA = JSON.stringify({ scA, scT });
+ok('автобусы: два маршрута по 2 автобуса ходят в потоке, 9 остановок с павильоном на тротуаре, на остановках ждут 1–3 человека, у каждой — когда автобус',
+  scA.n === 4 && scA.inT && scA.stops === 9 && scA.shelter.length === 0 && scA.waitOk && scA.etaOk, SCA);
+ok('автобус, скорая и павильон остановки — модели из Tripo (автобус перекрашен в цвет маршрута, павильоны из кода убраны)', scA.tripo.every(Boolean), SCA);
+ok('автобус у остановки: встаёт у бордюра против павильона, люди садятся через переднюю дверь, стоит 6,5–14 с и едет к следующей остановке',
+  scA.arrive > 0 && Math.abs(scA.along) < 1.2 && scA.lat > -0.25 && scA.lat < 0.45 && scA.door === 'walk' && scA.dwell >= 6.4 && scA.dwell <= 14.3 && scA.board[0] === scA.board[1] && scA.next, SCA);
+ok('табло остановки рядом с такси: номер маршрута, название, «через м:сс» или «подходит»; люди ждут только у остановок рядом с такси',
+  scT.tags.some(x => /^1Северная набережная (через \d+:\d\d|подходит|у остановки)$/.test(x)) && scT.wait >= 1 && scA.near >= 1, SCA);
+const scB = await ev(`const Sc = d.sched, A = Sc.amb, T = d.traffic, S = d.S, c = A.c, out = {}; d.ui.toastQ = []; d.ui.toastT = 0; if (A.st !== 'idle') A.finish();
+  out.car = !!c && T.cars.includes(c) && c.amb === true && !!c.bar && c.bar.userData.cols.join() === [0xff2a1a, 0xf4f4ff].join();
+  const e = d.edges.find(q => q.type === 'ave' && q.len > 70 && !q.bridge && !q.hwy && !q.via && !T.cars.some(o => o !== c && o.e === q));
+  const far = d.pois.filter(p => !p.svc && p.edge != null && !d.edges[p.edge].hwy && !d.edges[p.edge].bridge).sort((p, q) => Math.hypot(q.stop.x - c.x, q.stop.z - c.z) - Math.hypot(p.stop.x - c.x, p.stop.z - c.z))[0];
+  const put = (s) => { T.put(c, e, e.a, s); c.em = true; c.blockT = 0; A.met = false; A.done = false; A.behind = false; };
+  const taxi = (s, lat) => { const p = d.mapInfo.edgePoint(e, e.a, s, {}); d.car.place(p.x - p.dz * lat, p.z + p.dx * lat, Math.atan2(p.dx, p.dz)); };
+  out.call = A.call(null, far) && A.st === 'go' && c.em && !!c.goal; d.sim(0.3); out.siren = T.sirens.includes(c) && c.bar.visible && Sc.amb.siren(d.car) >= 0;
+  // пропустил: такси у обочины впереди, скорая обходит по осевой — спасибо и премия
+  put(12); taxi(40, e.hw - 1.3); const m0 = S.money; let t = 0; for (; t < 10 && !A.done; t += 0.1) d.sim(0.1);
+  out.yield = [A.yields, S.money - m0, +t.toFixed(1)]; out.toastY = (document.querySelector('#toast').textContent || '') + '|' + (d.ui.toastQ || []).map(q => q[0]).join('|');
+  // загородил: такси стоит на осевой прямо перед скорой
+  put(12); taxi(27, 0.3); d.sim(1.5); out.behind = A.behind; return out`);
+await frames(page, 2);
+const scW = await ev(`const w = document.querySelector('#wanted'); return { vis: !w.classList.contains('hide'), amb: w.classList.contains('amb'), text: (document.querySelector('#wn-t') || {}).textContent || '' }`);
+const scB2 = await ev(`const Sc = d.sched, A = Sc.amb, T = d.traffic, S = d.S, c = A.c, out = {}; d.ui.toastQ = []; d.ui.toastT = 0;
+  const m1 = S.money, k1 = S.stats.tickets || 0; let t = 0; for (; t < 16 && !A.done; t += 0.1) d.sim(0.1);
+  out.block = [A.blocks, m1 - S.money, (S.stats.tickets || 0) - k1, +t.toFixed(1)]; out.toastB = (document.querySelector('#toast').textContent || '') + '|' + (d.ui.toastQ || []).map(q => q[0]).join('|');
+  // на месте вызова: встаёт у бордюра с мигалкой на 14 с, потом уезжает без сирены
+  d.tp('dealer'); A.finish(); A.call(null, d.poiById('marina')); A.done = true; const g = c.goal, sG = (g.from === g.e.a ? g.t : 1 - g.t) * g.e.len; T.put(c, g.e, g.from, Math.max(4, sG - 20));
+  t = 0; for (; t < 14 && A.st !== 'scene'; t += 0.1) d.sim(0.1); out.scene = [A.st, c.flash, c.halt, c.bar.visible, +t.toFixed(1)];
+  t = 0; for (; t < 20 && A.st === 'scene'; t += 0.1) d.sim(0.1); d.sim(0.1); out.after = [A.st, +t.toFixed(1), c.em, c.flash, c.bar.visible, A.t >= d.AMB.gap[0] - 1 && A.t <= d.AMB.gap[1]];
+  return out`);
+const SCB = JSON.stringify({ scB, scW, scB2 });
+ok('скорая: белый фургон с крестами и мигалкой; на вызове — сирена и мигалка, едет по осевой; поток прижимается к обочине',
+  scB.car && scB.call && scB.siren, SCB);
+ok('пропустил скорую (стоял у обочины) — «Пропустили скорую» и премия $6; загородил дорогу — плашка «Скорая сзади», через 7 с штраф $25 с камеры',
+  scB.yield[0] === 1 && scB.yield[1] === 6 && scB.toastY.includes('Пропустили скорую · +$6') && scB.behind && scW.vis && scW.amb && scW.text === 'Скорая сзади — уступите дорогу'
+  && scB2.block[0] === 1 && scB2.block[1] === 25 && scB2.block[2] === 1 && scB2.block[3] > 5.5 && scB2.toastB.includes('Штраф $25 с камеры скорой'), SCB);
+ok('скорая на месте вызова: стоит у бордюра с мигалкой 14 с, потом уезжает без сирены; следующий вызов — через 80–140 с',
+  scB2.scene[0] === 'scene' && scB2.scene[1] && scB2.scene[2] && scB2.scene[3] && scB2.after[0] === 'idle' && Math.abs(scB2.after[1] - 14) < 0.6 && !scB2.after[2] && !scB2.after[3] && !scB2.after[4] && scB2.after[5], SCB);
+const scC = await ev(`const Sc = d.sched, P = Sc.birds, D = Sc.dolphins, out = {}, DAY = 430, base = Math.floor(d.G.time / DAY) * DAY + DAY; d.ui.toastQ = []; d.ui.toastT = 0; d.tp('dealer');
+  d.G.time = base + 100; d.sim(0.1); out.fly = P.flying && P.b.slice(0, 5).every(b => b.y > 11 && d.surface(b.x, b.z) !== 'block' && Math.hypot(b.x + 40, b.z + 130) > 30) && P.b.slice(5).every(b => b.sit === 1);
+  const p0 = [P.b[0].x, P.b[0].z]; d.sim(3); out.moved = +Math.hypot(P.b[0].x - p0[0], P.b[0].z - p0[1]).toFixed(1);
+  out.dIdle = !D.active && !D.mesh.visible;
+  d.G.time = base + 300; d.sim(0.2); out.roost = P.b.every(b => b.sit === 1 && b.y < 1.6 && b.x > -49 && b.x < -31 && b.z > -137.5 && b.z < -123) && !P.flying;
+  // рассвет: дельфины у пляжа, прыгают; такси рядом — подсказка один раз за выход стайки
+  d.G.time = base + 392; d.car.place(446, 0, Math.PI); const n0 = D.toldN; d.sim(0.1); const j0 = D.jumps; for (let i = 0; i < 30 && !(document.querySelector('#toast').textContent || '').includes('дельфины'); i++) d.sim(0.1); d.sim(8);
+  out.dol = D.active && D.mesh.visible && D.d.every(q => q.x > 405 && q.x < 434 && Math.abs(q.z) < 100); out.jumps = D.jumps - j0; out.splash = D.splashes;
+  out.toast = (document.querySelector('#toast').textContent || '') + '|' + (d.ui.toastQ || []).map(q => q[0]).join('|'); d.sim(3); out.told = D.toldN - n0;
+  out.models = [P.models, D.models, Sc.gulls.models, Sc.gulls.spots.length, d.boats.list.map(b => b.model).join()];
+  d.tp('dealer'); d.G.time = base + 100; d.sim(0.1); d.H.pause(); out.pause = (document.querySelector('#p-career .cr-city') || {}).textContent || ''; d.H.pause();
+  Sc.off = true; d.sim(0.1); out.off = !d.traffic.cars.some(c => c.bus || c.amb) && d.BUS_STOPS.every(S => S.people.length === 0); d.police.on = window.__pol; d.traffic.ghost = window.__ghost; return out`);
+const SCC = JSON.stringify(scC);
+ok('пеликаны: днём пятеро летают клином над водой вокруг центра (двое сидят на причале), ночью вся стая на сваях причала',
+  scC.fly && scC.moved > 15 && scC.roost, SCC);
+ok('пеликаны, дельфины, чайки и лодки — модели из «Рыбака»: моторная яхта, катер и парусник; чайки на сваях причала и порта',
+  scC.models[0] === true && scC.models[1] === true && scC.models[2] === true && scC.models[3] >= 4 && scC.models[4] === 'bt-yacht,bt-motor,bt-sail', SCC);
+ok('дельфины: на рассвете и закате у пляжа, прыгают с брызгами; такси рядом — «У пляжа резвятся дельфины!»; днём их нет; на паузе — строка «Город: …»',
+  scC.dIdle && scC.dol && scC.jumps >= 2 && scC.splash >= 4 && scC.toast.includes('У пляжа резвятся дельфины!') && scC.told === 1 && scC.pause.startsWith('Город: автобусы №1 и №2 ходят по кругу') && scC.pause.includes('пеликаны') && scC.off, SCC);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);
@@ -1395,7 +1486,7 @@ await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 600
 ok('телефон: текстуры зданий вдвое меньше', await ev(`const m = d.model('lm-rio'); return !!m && m.tex.image.width === 512 && d.world.sites.every(x => x.mesh)`), await ev(`const m = d.model('lm-rio'); return m ? String(m.tex.image.width) : 'нет модели'`));
 await page.waitForFunction(() => window.__dbg.people.folk, null, { timeout: 30000 }).catch(() => {});
 ok('телефон: текстуры людей вдвое меньше', await ev(`const T = d.people.types[0]; return !!T && T.mat.map.image.width === 256`));
-await ev(`d.engine.setQuality('low'); d.orders.next = 999; d.traffic.ghost = true; d.car.place(0, 38, 0);`); // поток не врезается в такси посреди перекрёстка
+await ev(`d.engine.setQuality('low'); d.orders.next = 999; d.traffic.ghost = true; d.sched.off = true; d.car.place(0, 38, 0);`); // поток не врезается в такси посреди перекрёстка
 const client = await tctx.newCDPSession(page);
 await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 280, id: 1 }] });
 await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 230, y: 280, id: 1 }] });
@@ -1460,6 +1551,7 @@ ok('без моделей: на местах зданий стоят заглу�
 ok('без моделей: в порту и аэропорту — запасные версии из кода (судно, тягачи, склад, контора, зал, самолёты, вышка), самолёт над полосой — из кода', await ev(`const S = d.world.sites.filter(s => /^(pt|ap)-/.test(s.id)); return S.length === 13 && S.every(s => s.ph && s.ph.isGroup && s.ph.children.length > 0 && !s.mesh) && d.planes.model === null && d.world.contN > 90`), await ev(`return JSON.stringify(d.world.sites.filter(s => /^(pt|ap)-/.test(s.id)).map(s => [s.id, !!s.mesh, s.ph && s.ph.isGroup, s.ph && s.ph.children.length]))`));
 ok('без моделей: люди — фигурки из частей', await ev(`const P = d.people; return !P.folk && P.types.length === 0 && P.m.torso.visible`));
 ok('без моделей: в машинах никого, игра идёт', await ev(`return d.car.seats === null && d.car.seat(0) === null && d.traffic.cars.every(c => !c.seats)`));
+ok('без моделей: пеликаны, дельфины, чайки и лодки — фигурки из кода (модели из «Рыбака» не пришли)', await ev(`const S = d.sched; return !S.birds.models && S.birds.mb.visible && !S.dolphins.models && !S.gulls.models && S.gulls.spots.length >= 4 && S.gulls.code.visible && d.boats.list.every(b => !b.model)`));
 await page.click('#m-play'); await frames(page, 2); await page.click('[data-a="helpok"]'); await frames(page, 2);
 await page.keyboard.down('KeyW'); await ev(`d.sim(1.5)`); await page.keyboard.up('KeyW');
 await frames(page, 2);

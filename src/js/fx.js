@@ -298,7 +298,7 @@ function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + 
 // катера, кружащие по воде; оставляют расходящиеся кольца пены
 export class Boats {
   constructor(scene, water) {
-    this.uni = water.userData.uni.uWake.value; this.list = []; this.rings = []; this.t = 0;
+    this.scene = scene; this.uni = water.userData.uni.uWake.value; this.list = []; this.rings = []; this.t = 0;
     const M = carMaterials();
     const mk = (col) => {
       const b = new Batch();
@@ -313,17 +313,40 @@ export class Boats {
       const m = new THREE.Mesh(b.build(), M.sharedMat); m.castShadow = true; scene.add(m); return m;
     };
     // круги катеров — мимо шоссе (этап 10.2): к северу от него, между Новым городом и южным шоссе, у пляжа
-    this.list.push({ m: mk(0xfff6ea), cx: -40, cz: -212, rx: 95, rz: 11, sp: 0.075, ph: 0.3 });
-    this.list.push({ m: mk(0xff8fa8), cx: 0, cz: 348, rx: 118, rz: 5.5, sp: -0.055, ph: 2.1 });
-    this.list.push({ m: mk(0x8fd9bb), cx: 414, cz: 0, rx: 11, rz: 100, sp: 0.07, ph: 4 });
+    // Дорога — «стадион» (этап 11.9): две прямые и два полукруга радиуса r (на узком эллипсе длинная яхта вертелась бы на месте);
+    // ось — вдоль x или z; v — скорость, м/с; rx, rz — размах дороги; s — где лодка сейчас (м). Модели из «Рыбака» (useModels):
+    // моторная яхта, катер, парусник
+    const way = (o) => ({ ...o, rx: o.axis === 'x' ? o.L + o.r : o.r, rz: o.axis === 'x' ? o.r : o.L + o.r, P: 4 * o.L + 2 * Math.PI * o.r });
+    this.list.push({ m: mk(0xfff6ea), ...way({ cx: -40, cz: -212, axis: 'x', L: 84, r: 11, v: 6 }), s: 30, want: 'bt-yacht' });
+    this.list.push({ m: mk(0xff8fa8), ...way({ cx: 0, cz: 348, axis: 'x', L: 112, r: 5.5, v: 6.5 }), s: 260, want: 'bt-motor' });
+    this.list.push({ m: mk(0x8fd9bb), ...way({ cx: 410, cz: 0, axis: 'z', L: 92, r: 8, v: 4 }), s: 120, want: 'bt-sail' });
     this.k = 0;
+  }
+  // точка дороги-«стадиона» в s метрах от начала: [x, z, куда смотрит dx, dz]
+  pos(b, s) {
+    const L = b.L, r = b.r, P = b.P; s = ((s % P) + P) % P; let u, v, du, dv;
+    if (s < 2 * L) { u = -L + s; v = -r; du = 1; dv = 0; }
+    else if (s < 2 * L + Math.PI * r) { const a = (s - 2 * L) / r - Math.PI / 2; u = L + r * Math.cos(a); v = r * Math.sin(a); du = -Math.sin(a); dv = Math.cos(a); }
+    else if (s < 4 * L + Math.PI * r) { u = L - (s - 2 * L - Math.PI * r); v = r; du = -1; dv = 0; }
+    else { const a = (s - 4 * L - Math.PI * r) / r + Math.PI / 2; u = -L + r * Math.cos(a); v = r * Math.sin(a); du = -Math.sin(a); dv = Math.cos(a); }
+    return b.axis === 'z' ? [b.cx + v, b.cz + u, dv, du] : [b.cx + u, b.cz + v, du, dv];
+  }
+  // модели лодок из «Рыбака» (носом к +Z): get — models.js model; draft — осадка, м (на столько корпус в воде)
+  useModels(get) {
+    const DRAFT = { 'bt-yacht': 0.95, 'bt-motor': 0.5, 'bt-sail': 0.6 }; let n = 0;
+    for (const b of this.list) {
+      const m = get(b.want); if (!m || b.model) continue;
+      const mesh = new THREE.Mesh(m.geo, m.mat); mesh.castShadow = true; mesh.rotation.order = 'YXZ'; this.scene.add(mesh); this.scene.remove(b.m);
+      b.m = mesh; b.model = b.want; b.draft = DRAFT[b.want] || 0.5; n++;
+    }
+    return n;
   }
   update(dt) {
     this.t += dt;
     this.list.forEach((b, i) => {
-      b.ph += b.sp * dt; const x = b.cx + Math.cos(b.ph) * b.rx, z = b.cz + Math.sin(b.ph) * b.rz;
-      const dx = -Math.sin(b.ph) * b.rx * b.sp, dz = Math.cos(b.ph) * b.rz * b.sp;
-      b.m.position.set(x, Math.sin(this.t * 2 + i) * 0.05, z); b.m.rotation.y = Math.atan2(-dz, dx); b.m.rotation.z = Math.sin(this.t * 1.7 + i) * 0.04;
+      b.s += b.v * dt; const [x, z, dx, dz] = this.pos(b, b.s), bob = Math.sin(this.t * 2 + i) * 0.05;
+      if (b.model) { b.m.position.set(x, WATER_Y - b.draft + bob, z); b.m.rotation.y = Math.atan2(dx, dz); b.m.rotation.z = Math.sin(this.t * 1.7 + i) * 0.03; b.m.rotation.x = Math.sin(this.t * 1.3 + i * 2) * 0.012; }
+      else { b.m.position.set(x, bob, z); b.m.rotation.y = Math.atan2(-dz, dx); b.m.rotation.z = Math.sin(this.t * 1.7 + i) * 0.04; }
       b.x = x; b.z = z;
     });
     // кольца следа: по очереди за каждым катером
