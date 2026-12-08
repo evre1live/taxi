@@ -52,6 +52,7 @@ export class Orders {
   // машина, за которой едем (пока не встала и не упущена)
   chaseCar() { const o = this.order, ch = o && o.chase; return this.state === 'ride' && ch && !ch.end ? ch.car : null; }
   makeOffer() {
+    if (this.rush) { this.rushOffer(); return; }
     const R = this.R, car = this.car, seats = CARS[S.car].seats, lvl = levelOf(S.xp).lvl;
     // адреса открытых районов (career.js): чем выше уровень водителя, тем больше город
     const open = pois.filter(p => poiOpen(p.id, lvl));
@@ -106,6 +107,33 @@ export class Orders {
     if (this.rivals && !this.forceKind) { const rv = this.rivals.contest(this.offer, lvl, R); if (rv) this.offer.rival = rv.id; }
     this.set('offer'); this.h.sfx && this.h.sfx('offer');
   }
+  // «Безумная смена» (этап 12.2): пассажир у одного из ближних адресов, ехать недалеко; без сюжета, знакомых, соперников и спроса
+  rushOffer() {
+    const R = this.R, car = this.car, seats = CARS[S.car].seats, lvl = levelOf(S.xp).lvl, open = pois.filter(p => poiOpen(p.id, lvl));
+    const near = open.filter(p => p !== this.lastFrom).map(p => ({ p, d: Math.hypot(p.stop.x - car.x, p.stop.z - car.z) })).filter(q => q.d > 25).sort((a, b) => a.d - b.d).slice(0, 4);
+    if (!near.length) return;
+    const from = near[R.int(0, near.length - 1)].p, dd = this.rushDist || [180, 720];
+    let to = null; for (let k = 0; k < 40 && !to; k++) { const c = open[R.int(0, open.length - 1)], d = Math.hypot(c.stop.x - from.stop.x, c.stop.z - from.stop.z); if (c !== from && d > dd[0] && d < dd[1]) to = c; }
+    if (!to) to = open.find(p => p !== from);
+    const tr = poiTrip(from, to), len = tr.len, n = Math.min(seats, R() < 0.7 ? 1 : 2);
+    const fare = Math.round((5 + 12.5 * len * KM) * (1 + 0.2 * (n - 1)) * (this.rain ? 1.25 : 1) * (this.night ? NIGHT_K : 1));
+    this.offer = { from, to, len, n, lug: false, fare, rain: !!this.rain, night: !!this.night, hot: 1, kind: 'normal', sig: tr.sig, par: parTime(len, tr.sig), story: null, via: null, reg: null, rush: true };
+    this.set('offer'); this.h.sfx && this.h.sfx('offer');
+  }
+  // голосующий с тротуара (этап 12.2): заказ без приложения — куда скажет; person — тот, кто уже стоит у бордюра (сядет он же)
+  street(from, person, k = 1.15) {
+    if (this.state !== 'free' && this.state !== 'offer') return false;
+    const R = this.R, lvl = levelOf(S.xp).lvl, open = pois.filter(p => poiOpen(p.id, lvl));
+    let to = null; for (let i = 0; i < 40 && !to; i++) { const c = open[R.int(0, open.length - 1)], d = Math.hypot(c.stop.x - from.stop.x, c.stop.z - from.stop.z); if (d > 220 && d < 950) to = c; }
+    if (!to) to = open[0];
+    const tr = poiTrip(from, to), len = tr.len;
+    const fare = Math.round((5 + 12.5 * len * KM) * (this.rain ? 1.25 : 1) * (this.night ? NIGHT_K : 1) * k);
+    if (this.state === 'offer') this.offer = null;
+    this.offer = { from, to, len, n: 1, lug: false, fare, rain: !!this.rain, night: !!this.night, hot: 1, kind: 'normal', sig: tr.sig, par: parTime(len, tr.sig), story: null, via: null, reg: null, street: true, hailP: person };
+    this.state = 'offer'; // без карточки заказа: остановился — значит, взял
+    this.accept();
+    return true;
+  }
   // остановка по пути для «С заездом»: по прямой почти не в сторону, не у самого начала и не у конца; плечи — по дорогам
   viaFor(from, to, open) {
     const R = this.R, h = (p, q) => Math.hypot(p.stop.x - q.stop.x, p.stop.z - q.stop.z), d0 = h(from, to);
@@ -116,7 +144,7 @@ export class Orders {
   }
   accept() {
     if (this.state !== 'offer') return;
-    const o = this.order = { kind: 'normal', ...this.offer, time: 0, crashes: 0, scares: 0, jolts: 0, cargo: 5, said: {}, joltCd: 0, style: 0 }; this.offer = null; this.lastFrom = o.from; this.sayCd = 0; // style — очки езды со стилем за поездку
+    const o = this.order = { kind: 'normal', ...this.offer, time: 0, crashes: 0, scares: 0, jolts: 0, cargo: 5, said: {}, joltCd: 0, style: 0 }; this.offer = null; const hailP = o.hailP; delete o.hailP; this.lastFrom = o.from; this.sayCd = 0; // style — очки езды со стилем за поездку
     // за машиной: куда ехать, станет ясно в пути; с заездом — остановка ещё впереди
     if (o.kind === 'chase') { o.to = { ...CHASE_TO }; o.chase = { car: null, p: null, t: 0, T: 0, far: 0, d: 0, look: 0, need: this.R.range(CHASE.need[0], CHASE.need[1]), end: null, wait: 0 }; }
     if (o.via) o.viaDone = false;
@@ -127,7 +155,7 @@ export class Orders {
     this.pax = [];
     for (let i = 0; i < o.n; i++) {
       const k = i - (o.n - 1) / 2;
-      const p = this.people.add({ x: o.from.wait.x + ax * k * 0.75 + st.nx * (i % 2) * 0.5, z: o.from.wait.z + az * k * 0.75 + st.nz * (i % 2) * 0.5, y: CURB, a: Math.atan2(-st.nx, -st.nz), seed: this.R.int(1, 1e9), bag: i === 0 && o.lug ? 'suitcase' : (this.R() < 0.2 ? 'tote' : null),
+      const p = i === 0 && hailP ? hailP : this.people.add({ x: o.from.wait.x + ax * k * 0.75 + st.nx * (i % 2) * 0.5, z: o.from.wait.z + az * k * 0.75 + st.nz * (i % 2) * 0.5, y: CURB, a: Math.atan2(-st.nx, -st.nz), seed: this.R.int(1, 1e9), bag: i === 0 && o.lug ? 'suitcase' : (this.R() < 0.2 ? 'tote' : null),
         ...(i === 0 ? (o.story && o.story.look ? o.story.look : o.reg && REGS[o.reg] ? REGS[o.reg].look : kindLook(o.kind, this.R)) : o.kind === 'tourist' ? { hat: this.R() < 0.5 ? 'cap' : null, legs: this.R() < 0.5 ? 'shorts' : 'skirt' } : o.kind === 'santa' && i === 1 ? SNOW_LOOK : null) }); // с Дедом Морозом — Снегурочка
       if (p) { p.jobs = []; p.wave = 0; p.ride = { host: this.car, i: [2, 3, 1, 4, 5][this.pax.length] }; this.pax.push(p); } // в машине пассажиры сидят сзади, третий — рядом с водителем
     }
@@ -201,7 +229,7 @@ export class Orders {
     S.stats.rating = nextRating(was, r.stars); S.stats.rated = (S.stats.rated || 0) + 1;
     const line = this.say(r.good ? 'good' : 'bad', 0, true);
     const res = this.result = { fare: o.fare, tip: r.tip, bonus: r.bonus, cut: r.cut, total, stars: r.stars, rating: S.stats.rating, ratingWas: was, kind: o.kind, cargo: o.cargo, line: line ? line.text : '', from: o.from, to: o.to, len: o.len,
-      night: !!o.night, rain: !!o.rain, hot: o.hot || 1, clean: !o.crashes && !o.scares && !o.fined, dirt: dirtCut, pax: o.pax || null, style: sty, stylePts: o.style || 0, lost: !!o.lost }; // clean — без аварий, испуганных пешеходов и штрафов
+      night: !!o.night, rain: !!o.rain, street: !!o.street, rush: !!o.rush, fast: o.time <= o.par, hot: o.hot || 1, clean: !o.crashes && !o.scares && !o.fined, dirt: dirtCut, pax: o.pax || null, style: sty, stylePts: o.style || 0, lost: !!o.lost }; // clean — без аварий, испуганных пешеходов и штрафов
     // сюжет: довезённая глава засчитана (премия — если поездка не хуже трёх звёзд); обычная поездка приближает следующую главу
     if (this.story) { if (o.story) { res.story = this.story.complete(o.story.idx, r.stars, o.story.season || 1); if (res.story) { res.total += res.story.pay; res.chapter = res.story.pay; } } else this.story.trip(); }
     // постоянный клиент: сердечко за хорошую поездку, на пятом — подарок (этап 11.5); разговор — в итоге поездки

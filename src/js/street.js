@@ -2,6 +2,8 @@
 import { nodes, edges, armOffsets, surface, SW, PW, CURB, pois, ISLANDS, BRIDGES, addCircle, addRect, VX, HZ, corners, WATER_Y } from './map.js';
 import { C, CAM, CF, CR } from './config.js';
 import { rng, shade, WET } from './geom.js';
+import * as THREE from 'three';
+import { TEX, addKeepA } from './gfx.js';
 import { PROTO, halo, pool, GL } from './props.js';
 import { busStopNear } from './schedule.js';
 
@@ -145,4 +147,47 @@ export function buildWet(world) {
     const c = L.col, col = ((c >> 16 & 255) * dim << 16) | ((c >> 8 & 255) * dim << 8) | ((c & 255) * dim | 0);
     world.at(cx, cz).wet.quad([cx - ax - bx, y, cz - az - bz], [cx - ax + bx, y, cz - az + bz], [cx + ax + bx, y, cz + az + bz], [cx + ax - bx, y, cz + az - bz], [0, 0], [1, 0], [1, 1], [0, 1], col);
   }
+}
+
+// Отражения огней в асфальте для видов с перспективой (этап 12.2): «Сзади», «Следом», «Сверху» и фоторежим смотрят на огонь
+// с разных сторон и с разной высоты, поэтому полосу ставит шейдер, каждый кадр заново. Полоса лежит на земле от подножия огня
+// в сторону камеры — до точки зеркального отражения и столько же дальше (как в классике: там она от подножия до 2·d).
+// Точка отражения — там, где луч от камеры к отражению огня (огонь, опрокинутый под землю) пересекает землю.
+const WETP_VS = `attribute vec4 aL; attribute vec3 aQ; attribute vec3 aCol; uniform vec2 uFog; uniform float uFar; varying vec2 vUv; varying vec3 vCol;
+void main(){
+  vec2 B = aL.xy; float h = aL.z, g = aL.w;
+  vec2 tc = cameraPosition.xz - B; float dc = max(length(tc), 0.001); vec2 D = tc / dc, Rt = vec2(-D.y, D.x);
+  float cy = max(0.4, cameraPosition.y - g), dP = dc * h / (cy + h); // от подножия до точки отражения
+  float len = min(clamp(2.0 * dP * aQ.z, 3.0, 26.0), dc * 0.92);
+  vec2 p = B + D * (aQ.y * len) + Rt * (aQ.x * 0.5);
+  float f = (1.0 - smoothstep(uFog.x, uFog.y, dc)) * (1.0 - smoothstep(uFar * 0.5, uFar * 0.75, dc)); // дальние гаснут вместе с дымкой
+  vCol = aCol * f; vUv = vec2(sign(aQ.x) * 0.5 + 0.5, aQ.y);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p.x, g, p.y, 1.0);
+}`;
+const WETP_FS = `uniform sampler2D map; uniform vec3 uK; varying vec2 vUv; varying vec3 vCol;
+void main(){ gl_FragColor = vec4(uK * vCol, texture2D(map, vUv).a); }`;
+// wetMat — материал классических отражений: его цвет (сила по времени суток и дождю, world.setNight) — общий
+export function buildWetPersp(wetMat) {
+  const aL = [], aQ = [], aCol = [], idx = [];
+  for (const L of WET) {
+    const top = Math.min(L.y, 18); if (top < 0.6) continue;
+    const s = surface(L.x, L.z);
+    let g = 0.03, dim = 1, long = 1;
+    if (s === 'water') { g = WATER_Y + 0.04; dim = 0.8; long = 1.1; } // огонь над водой: отражение на её глади, длиннее и слабее
+    else if (s !== 'road') { g = CURB + 0.03; dim = 0.45; }       // у подножия плитка (вывески на стенах, фонари у бордюра)
+    const h = top - g; if (h < 0.5) continue;
+    dim *= 1 / (1 + Math.max(0, top - 5) / 7); // высокие огни отражаются слабее
+    const c = L.col, r = (c >> 16 & 255) * dim, gg = (c >> 8 & 255) * dim, b = (c & 255) * dim, wid = L.w * 1.5, n = aL.length / 4;
+    for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { aL.push(L.x, L.z, h, g); aQ.push(u * wid, v, long); aCol.push(r, gg, b); }
+    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(aL.length / 4 * 3), 3)); // место считает шейдер
+  geo.setAttribute('aL', new THREE.Float32BufferAttribute(aL, 4)); geo.setAttribute('aQ', new THREE.Float32BufferAttribute(aQ, 3));
+  geo.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(aCol), 3, true)); geo.setIndex(idx);
+  const mat = addKeepA(new THREE.ShaderMaterial({ vertexShader: WETP_VS, fragmentShader: WETP_FS, transparent: true, depthWrite: false, toneMapped: false,
+    uniforms: { map: { value: TEX.streak }, uK: { value: wetMat.color }, uFog: { value: new THREE.Vector2(1e6, 1e6 + 1) }, uFar: { value: 300 } } }));
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.visible = false; mesh.name = 'wetPersp';
+  mesh.userData.n = aL.length / 16;
+  return mesh;
 }

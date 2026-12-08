@@ -15,7 +15,7 @@ function fresh() {
   const up = {}; for (const c of CAR_ORDER) up[c] = { tires: 0, brakes: 0, engine: 0, susp: 0 };
   // топливо и вмятины — у каждой машины свои
   const fuel = {}, dents = {}, bat = {}, paint = {}, rims = {}, dirt = {}; for (const c of CAR_ORDER) { fuel[c] = CARS[c].tank; bat[c] = CARS[c].bat || 0; dents[c] = []; paint[c] = 'stock'; rims[c] = 'stock'; dirt[c] = 0; }
-  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, bat, paint, rims, dents, dirt, xp: 0, daily: null, story: { done: 0, s2: 0, seen: false }, regs: {}, fleet: [], fleetBank: 0, shiftN: 0, shiftBest: 0, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0, bonus: 0 }, set: { zoom: 1, cam: 'iso', arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
+  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, bat, paint, rims, dents, dirt, xp: 0, daily: null, story: { done: 0, s2: 0, seen: false }, regs: {}, fleet: [], fleetBank: 0, shiftN: 0, shiftBest: 0, ach: {}, flam: [], ramps: [], rushBest: null, stats: { night: 0, street: 0, washes: 0, photos: 0, raceWins: 0, raceBeat: {}, jumpBest: 0, driftBest: 0, chainBest: 0, trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0, bonus: 0 }, set: { zoom: 1, cam: 'iso', arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
 }
 export const S = fresh();
 export const refunds = []; // что вернули при загрузке за снятые с продажи машины: [{ id, name, sum }]
@@ -44,7 +44,13 @@ export function load() {
       S.paint[c] = d.paint && PAINTS.some(q => q.id === d.paint[c]) ? d.paint[c] : 'stock'; S.rims[c] = d.rims && RIMS.some(q => q.id === d.rims[c]) ? d.rims[c] : 'stock';
       S.dents[c] = Array.isArray(dn) ? dn.filter(q => q && [q.x, q.z, q.nx, q.nz, q.depth].every(Number.isFinite)).slice(0, 4).map(q => ({ x: q.x, z: q.z, nx: q.nx, nz: q.nz, depth: Math.max(0.05, Math.min(0.38, q.depth)) })) : [];
     }
-    for (const k of ['fines', 'tickets', 'escapes', 'bonus']) if (!Number.isFinite(S.stats[k])) S.stats[k] = 0;
+    for (const k of ['fines', 'tickets', 'escapes', 'bonus', 'night', 'street', 'washes', 'photos', 'raceWins', 'jumpBest', 'driftBest', 'chainBest']) if (!Number.isFinite(S.stats[k])) S.stats[k] = 0;
+    { const RB = S.stats.raceBeat; S.stats.raceBeat = {}; if (RB && typeof RB === 'object') for (const k in RB) if (/^[a-z]{2,12}$/.test(k) && RB[k]) S.stats.raceBeat[k] = 1; }
+    // этап 12.2: достижения (id → время), найденные фламинго и трамплины (номера), рекорд «Безумной смены»
+    S.ach = {}; if (d.ach && typeof d.ach === 'object') for (const k in d.ach) if (/^[a-zA-Z0-9]{2,16}$/.test(k) && Number.isFinite(d.ach[k])) S.ach[k] = d.ach[k];
+    S.flam = Array.isArray(d.flam) ? [...new Set(d.flam.filter(i => Number.isInteger(i) && i >= 0 && i < 64))] : [];
+    S.ramps = Array.isArray(d.ramps) ? [...new Set(d.ramps.filter(i => typeof i === 'string' && /^[a-z0-9]{2,12}$/.test(i)))] : [];
+    S.rushBest = d.rushBest && Number.isFinite(d.rushBest.n) && Number.isFinite(d.rushBest.sum) ? { n: Math.max(0, d.rushBest.n | 0), sum: Math.max(0, Math.round(d.rushBest.sum)) } : null;
     // опыт: в сохранениях до уровней его нет — засчитываем уже сделанные поездки (около 26 очков за каждую)
     S.xp = Number.isFinite(d.xp) ? Math.max(0, Math.round(d.xp)) : Math.round((S.stats.trips || 0) * 26);
     // задания дня: принимаем только целый набор, иначе career.js составит новый

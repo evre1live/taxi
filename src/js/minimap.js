@@ -111,6 +111,9 @@ export class Minimap {
       // соперники-таксисты (этап 11.6): точки цвета их фирм; кто едет к пассажиру — крупнее
       for (const r of extra.rivals || []) { const q = P(r.c.x, r.c.z), rr = (r.st === 'go' ? 8 + Math.sin(t * 6) * 1.5 : 6) / k; g.fillStyle = r.col; g.strokeStyle = '#3a1428'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], rr, 0, 7); g.fill(); g.stroke(); }
       // автобусы (этап 11.9): скруглённые квадратики цвета маршрута; скорая на вызове — белая точка с красным крестом, мигает
+      // этап 12.2: голосующий у тротуара — мятный кружок, ненайденные фламинго рядом — розовые точки
+      for (const f of extra.flams || []) { const q = P(f.x, f.z), rr = 4.5 / k; g.fillStyle = '#ff6fa8'; g.strokeStyle = '#3a1428'; g.lineWidth = 2 / k; g.beginPath(); g.arc(q[0], q[1], rr, 0, 7); g.fill(); g.stroke(); }
+      if (extra.hail) { const q = P(extra.hail.x, extra.hail.z), rr = (8 + Math.sin(t * 7) * 1.8) / k; g.fillStyle = '#62eeae'; g.strokeStyle = '#3a1428'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], rr, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#3a1428'; g.beginPath(); g.arc(q[0], q[1], rr * 0.35, 0, 7); g.fill(); }
       for (const B of extra.buses || []) { const q = P(B.c.x, B.c.z), rr = 5.5 / k; g.fillStyle = B.r.css; g.strokeStyle = '#3a1428'; g.lineWidth = 2.2 / k; g.beginPath(); g.rect(q[0] - rr, q[1] - rr, rr * 2, rr * 2); g.fill(); g.stroke(); }
       if (extra.amb) { const q = P(extra.amb.x, extra.amb.z), r = (8 + (extra.amb.em ? Math.sin(t * 9) * 1.5 : 0)) / k; g.fillStyle = '#fdfaf6'; g.strokeStyle = Math.floor(t * 4) % 2 && extra.amb.em ? '#ff3a2a' : '#3a1428'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke();
         g.fillStyle = '#e8322a'; g.fillRect(q[0] - r * 0.6, q[1] - r * 0.18, r * 1.2, r * 0.36); g.fillRect(q[0] - r * 0.18, q[1] - r * 0.6, r * 0.36, r * 1.2); }

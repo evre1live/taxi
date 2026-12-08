@@ -2,10 +2,15 @@
 import * as THREE from 'three';
 import { bakeAO } from './ao.js';
 import { bakeLights, lightList, LMP } from './lightmap.js';
-import { WET, STAMPS } from './geom.js';
+import { WET, STAMPS, rng } from './geom.js';
+import { Hail, HAIL } from './hail.js';
+import { Rush, RUSH } from './rush.js';
+import { Race, RACE } from './race.js';
+import { Flamingos, FLAM } from './collect.js';
+import { Achievements, ACH } from './ach.js';
 import { NY, NYE, Garlands, Fireworks, NySky, NyEve, NyShow } from './ny.js';
 import { Style, STYLE } from './style.js';
-import { RAMPS } from './ramps.js';
+import { RAMP_SPOTS, RAMP_N, buildRamps, RAMPS } from './ramps.js';
 import { Engine, NIGHT } from './engine.js';
 import { World } from './world.js';
 import { Atlas, makeTextures, glowTexture, streakTexture, TEX, U } from './gfx.js';
@@ -22,14 +27,14 @@ import { ConcertShow } from './concert.js';
 import { Story, STORY, STORY2 } from './story.js';
 import VOICE_MAN from '../../assets/audio/manifest.json';
 import { makeProtos } from './props.js';
-import { buildStreets, buildShores, buildWet } from './street.js';
+import { buildStreets, buildShores, buildWet, buildWetPersp } from './street.js';
 import { buildCity, houseLot } from './city.js';
 import { makeArt, laundromat, fishMarket, rioTheatre, buildPier, buildBridges } from './landmarks.js';
 import { buildAnhorBridges } from './district.js';
 import { buildPlan } from './landmarks2.js';
 import { CARS, CAR_ORDER, PAINTS, RIMS, lookOf, stockLook } from './vehicles.js';
 import { CAM, CF, CR, DEG, VIEW, CAM_MODES, CAM_NAMES } from './config.js';
-import { WATER_Y, pois, VX, poiById, routeTo, poiDistance, poiTrip, parTime, queryColliders, surfaceR, surface, nodes, edges, PLACE_DO, VBRIDGES, ISLANDS, ANHOR, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS } from './map.js';
+import { WATER_Y, pois, VX, poiById, routeTo, poiDistance, poiTrip, parTime, queryColliders, colliders, curbPoi, surfaceR, surface, nodes, edges, PLACE_DO, VBRIDGES, ISLANDS, ANHOR, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS } from './map.js';
 import { buildHighway, hwyShoreGaps, buildViaduct } from './highway.js';
 import { buildWest, westShoreGaps } from './westside.js';
 import { buildFar, Planes, AIRPLAN } from './portair.js';
@@ -102,10 +107,24 @@ async function boot() {
       for (const r of refunds.splice(0)) ui.toastLater(`${r.name} снята с продажи — $${r.sum} вернули на счёт`, 4.5, 'good');
     },
     helpok: () => { setState('play'); dayHello(); },
-    pause: () => { if (G.bench) { benchEnd(true); return; } if (G.state === 'comic') { comicEnd(); return; } if (G.state === 'map') closeMap(); else if (G.state === 'play') setState('pause'); else if (G.state === 'pause') setState('play'); else if (['settings', 'shop', 'garage'].includes(G.state)) H.back(); },
+    update: () => { save(); location.reload(); }, // кнопка «Обновить»: вышла новая версия игры (этап 12.2)
+    pause: () => { if (G.bench) { benchEnd(true); return; } if (G.state === 'ach') { H.achBack(); return; } if (G.state === 'comic') { comicEnd(); return; } if (G.state === 'map') closeMap(); else if (G.state === 'play') setState('pause'); else if (G.state === 'pause') setState('play'); else if (['settings', 'shop', 'garage'].includes(G.state)) H.back(); },
     resume: () => setState('play'), menu: () => setState('menu'),
+    // «Безумная смена» (этап 12.2): из меню или паузы; с пассажиром — после него
+    rush: () => {
+      if (rush.on) return;
+      if (orders.state === 'toPickup' || orders.state === 'ride' || orders.state === 'boarding' || orders.state === 'errand' || orders.state === 'alight') { ui.toast('Сначала довезите пассажира', 2.6); return; }
+      if (race.on) race.stop('rush');
+      ui.hideShift(); if (orders.state === 'offer') orders.decline(); if (orders.state === 'done') orders.finish();
+      if (G.state === 'menu' || G.state === 'settings') H.play(); else if (G.state !== 'play') setState('play');
+      if (G.state !== 'play' && G.state !== 'help') return;
+      rush.start(); ui.rush(true); orders.rush = true; orders.next = 0.4;
+    },
+    rushStop: () => { if (rush.on) rush.end(true); },
+    ach: () => { G.achRet = G.state; ui.renderAch(ach.list(achCount()), ach.count(), ACH.length, { flam: (S.flam || []).length, flamOf: FLAM.spots.length, ramps: (S.ramps || []).length, rampsOf: RAMP_N, rush: S.rushBest }); setState('ach'); },
+    achBack: () => setState(G.achRet === 'pause' ? 'pause' : 'menu'),
     // вкладка «Телефон» (этап 12.1): проверка скорости, установка на экран «Домой», перенос сохранения
-    bench: () => { const r = benchStart(); if (r !== 'ok') { G.phoneMsg = { bench: r === 'ride' ? 'сначала довезите пассажира' : r === 'route' ? 'нет дороги для проверки — отъедьте от края города' : '' }; ui.renderSettings(); } },
+    bench: () => { const r = benchStart(); if (r !== 'ok') { G.phoneMsg = { bench: r === 'game' ? 'сначала закончите смену на время или гонку' : r === 'ride' ? 'сначала довезите пассажира' : r === 'route' ? 'нет дороги для проверки — отъедьте от края города' : '' }; ui.renderSettings(); } },
     benchStop: () => { if (G.bench) benchEnd(true); },
     install: () => { const e = G.installEv; if (!e) return; G.installEv = null; try { e.prompt(); e.userChoice.then(c => { if (c && c.outcome === 'accepted') G.installed = true; if (G.state === 'settings') ui.renderSettings(); }).catch(() => {}); } catch (err) { /* браузер не дал */ } },
     saveCopy: () => { const code = saveCode(); const done = (ok) => { G.phoneMsg = { save: ok ? 'код скопирован — в установленной игре «Вставить»' : 'не вышло скопировать' }; ui.renderSettings(); };
@@ -142,7 +161,7 @@ async function boot() {
     replay: () => { if (G.state !== 'play' || !replay.offer) return; if (replay.start(car, replay.offer.at)) { ui.replayOffer(false); setState('replay'); } },
     replayExit: () => { if (G.state !== 'replay') return; replay.stop(car); setState('play'); },
     // мойка (этап 11.11): в детейлинге; цена — по грязи
-    wash: () => { const d = grime.get(S.car), price = washPrice(d); if (!price) return; if (S.money < price) { sound.play('deny'); return; } S.money -= price; grime.wash(S.car); grime.events.length = 0; car.setDirt(0); show.setDirt(S.car, 0); save(); sound.play('repair'); ui.setMoney(S.money); ui.renderGarage(); ui.toast('Машина сияет!', 2.6, 'good'); },
+    wash: () => { const d = grime.get(S.car), price = washPrice(d); if (!price) return; if (S.money < price) { sound.play('deny'); return; } S.money -= price; grime.wash(S.car); grime.events.length = 0; S.stats.washes = (S.stats.washes || 0) + 1; car.setDirt(0); show.setDirt(S.car, 0); save(); sound.play('repair'); ui.setMoney(S.money); ui.renderGarage(); ui.toast('Машина сияет!', 2.6, 'good'); },
     washInfo: () => { const d = grime.get(S.car); return { d, pct: Math.round(d * 100), price: washPrice(d), tips: Math.round(tipCut(d) * 100) }; },
     repairInfo: () => ({ n: car.dents.length, damage: car.damage, price: repairPrice(car.damage, car.dents.length, perks(career.lvl).repair), speed: Math.round(DMG.speed * car.damage * 100), tips: Math.round(DMG.tips * car.damage * 100) }),
     // развитие для интерфейса: уровень, шкала опыта, что откроет следующий уровень, задания дня
@@ -205,6 +224,7 @@ async function boot() {
   buildCity(world, { ...plan, M20: { ov: { ...plan.M20.ov, SW: laundromat(world, A) } }, M30: { ov: { SE: fishMarket(world, A), SW: houseLot('hs-blue', 0) } }, E01: { ov: { SE: rioTheatre(world, A), NE: houseLot('hs-coral', 1) } } }); // M30 SW и E01 NE — дома моделями из Tripo (этап 11.12)
   ui.loading(0.6, 'Сажаем пальмы…'); await frame();
   buildStreets(world); buildBusStops(world); // павильоны автобусных остановок (этап 11.9)
+  buildRamps(world); // ещё восемь трамплинов по городу (этап 12.2)
   const signals = new Signals(); signals.build(world); // светофоры: мачты — в общую геометрию, лампы и стоп-линии — живые сетки
   const anhor = VBRIDGES.map(B => [B.x - B.half - 0.3, B.x + B.half + 0.3]); // мосты через Анхор — разрывы в ограждении берегов
   const gaps = { MN: pier.gaps, ME: [[28, 48], [-45.2, -30.8]], EW: [[28, 48], [-45.2, -30.8]], MS: anhor, SN: anhor, ...shore };
@@ -214,6 +234,7 @@ async function boot() {
   ui.loading(0.72, 'Включаем неон…'); await frame();
   buildWet(world);
   world.finalize(); STAMPS.on = false;
+  const wetP = buildWetPersp(world.mats.wet); engine.scene.add(wetP); // отражения огней для видов с перспективой (этап 12.2)
   // Новый год: гирлянды на пальмах и ёлке, салют
   const garlands = NY.on ? new Garlands(engine.scene, STAMPS.list, NY.tree) : null;
   const fireworks = NY.on ? new Fireworks(engine.scene) : null, nySky = fireworks ? new NySky(fireworks, NY.tree) : null;
@@ -275,6 +296,7 @@ async function boot() {
   };
   const closeMap = () => {
     if (G.state !== 'map') return; mapStyle.set(false); if (G.mapUndo) { G.mapUndo(); G.mapUndo = null; } if (G.mapPost) { [engine.post.grade, engine.post.vig] = G.mapPost; G.mapPost = null; }
+    engine.mode = ''; // вид камеры — заново со следующего кадра: карта открывалась в изометрии, а прятала и вернула небо и отражения того вида, что был до неё
     const c = engine.ortho; c.near = 120; c.far = 520; c.updateProjectionMatrix(); mapv.close(); setState(G.mapRet === 'pause' ? 'pause' : 'play');
   };
   ui.loading(0.92, 'Готовим автосалон…'); await frame();
@@ -304,9 +326,12 @@ async function boot() {
     try { if (sprops.useModels(model)) world.hideProps(); } catch (e) { console.warn('мелочи улиц', e); } // скамейки, фонари, зонты… — модели вместо версий из кода
   });
   Promise.all([lateCars, siteRun(), siteRun(), folkLoad, faunaLoad]).then(() => { G.modelsDone = true; openVoice(); });
+  const GR = rng(20261208); // случайные числа новинок 12.2 (голосующие, гонки) — свои: от чисел заказов зависит, какие заказы придут
   const orders = new Orders(people, car, {
     onState: (st) => { if (st === 'offer') ui.showOffer(orders.offer, fmtKm(orders.offer.len)); else ui.hideOffer(); if (st === 'free') ui.hideDone(); },
     onPay: (r) => { // опыт за поездку, задания дня, новые уровни — и только потом карточка итога
+      if (r.night) S.stats.night = (S.stats.night || 0) + 1; if (r.street) S.stats.street = (S.stats.street || 0) + 1; // для достижений (этап 12.2)
+      if (r.rush && rush.on) { const add = rush.done(r, r.fast); ui.rushAdd(add); }
       { const pl = shift.trip(r); if (pl) { S.money += pl.pay; S.stats.bonus = (S.stats.bonus || 0) + pl.pay; save(); ui.setMoney(S.money); ui.toastLater(`План смены $${pl.plan} выполнен! +$${pl.pay}`, 3.4, 'good'); } } // этап 11.7
       rivals.earned(r.total); if (r.beat) ui.toastLater(`Обогнали: ${r.beat.name} не успел${r.beat.id === 'bianca' ? 'а' : ''} · +$${r.beat.sum}`, 3, 'good'); // соперники (этап 11.6)
       const g = career.trip(r); r.xp = g.xp; r.levels = g.levels; G.lastCareer = g;
@@ -329,6 +354,13 @@ async function boot() {
     onAsk: (A) => ui.showReply(A, !(input.touch || coarse)), // ответы пассажиру: кнопки (на клавиатуре — 1, 2, 3)
   });
   const regulars = new Regulars(); // постоянные клиенты (этап 11.5)
+  // этап 12.2: голосующие на тротуаре, «Безумная смена», ночные гонки, фламинго, достижения
+  const hail = new Hail(people, orders), rush = new Rush(), race = new Race(rivals, traffic), flams = new Flamingos(engine.scene), ach = new Achievements();
+  // счётчики для достижений — из сохранения и того, что видно сейчас
+  const achCount = () => ({ trips: S.stats.trips || 0, night: S.stats.night || 0, street: S.stats.street || 0, rushBest: S.rushBest ? S.rushBest.n : 0, raceWins: S.stats.raceWins || 0,
+    raceBeat: Object.keys(S.stats.raceBeat || {}).length, ramps: (S.ramps || []).length, jumpBest: S.stats.jumpBest || 0, driftBest: S.stats.driftBest || 0, chainBest: S.stats.chainBest || 0,
+    flam: (S.flam || []).length, hearts: Math.max(0, ...Object.values(S.regs || {}).map(r => r.hearts || 0)), fleet: (S.fleet || []).length, washes: S.stats.washes || 0, photos: S.stats.photos || 0,
+    km: S.stats.km || 0, s2: S.story ? S.story.s2 || 0 : 0 });
   orders.demand = demand; orders.concert = concert; orders.story = story; orders.nyEve = nyEve; orders.traffic = traffic; orders.regs = regulars; orders.rivals = rivals; // traffic — для «За той машиной!»
   // с какой стороны экрана источник звука: −1 слева … 1 справа
   const panOf = (x, z) => { const e = engine.camera.matrixWorld.elements; return clamp(((x - car.x) * e[0] + (z - car.z) * e[2]) / 30, -0.85, 0.85); };
@@ -423,7 +455,7 @@ async function boot() {
     input.enabled = st === 'play';
     sound.pause(st !== 'play');
     engine.viewport = null;
-    if (st === 'menu') { ui.renderMenu(); police.reset(); if (G.fueling) { if (G.fueling.key === 'bat') endFueling(); else { G.fueling = null; sound.pump(false); } } }
+    if (st === 'menu') { if (rush.on) rush.end(true); if (race.on) race.stop('menu'); hail.reset(); ui.renderMenu(); police.reset(); if (G.fueling) { if (G.fueling.key === 'bat') endFueling(); else { G.fueling = null; sound.pump(false); } } }
     if (st !== 'play') sound.siren(0);
     if (st === 'pause') ui.pauseInfo(orders.order && orders.state !== 'done' ? orders.order : null, orders.state === 'ride' ? 'До цели ' + fmtKm(orders.remain) : orders.state === 'toPickup' ? 'До пассажира ' + fmtKm(orders.remain) : '');
     engine.updateFrustum();
@@ -475,7 +507,7 @@ async function boot() {
       if (G.way) {
         G.wayT = (G.wayT || 0) - dt;
         if (G.wayT <= 0) { G.wayT = 0.4; G.wayRoute = routeTo(car.x, car.z, Math.sin(car.a), Math.cos(car.a), G.way.poi, car.deck); }
-        const w = G.way.poi.stop; if (Math.hypot(car.x - w.x, car.z - w.z) < 9) { clearWay(); ui.toastLater('Вы у точки на карте', 3, 'good'); sound.play('pump_ding'); }
+        const w = G.way.poi.stop; if (!G.way.race && Math.hypot(car.x - w.x, car.z - w.z) < 9) { clearWay(); ui.toastLater('Вы у точки на карте', 3, 'good'); sound.play('pump_ding'); }
       }
       if (G.fueling) car.update(dt, HOLD, traffic.dyn); // колонка работает — стоим на ручнике
       else if (G.auto) { if (orders.state === 'offer' && fk > 0.22) orders.accept(); car.update(dt, pilot.input(dt), traffic.dyn); }
@@ -486,7 +518,19 @@ async function boot() {
         for (const e of grime.events) if (e.t === 'dirty' && st === 'play') ui.toastLater('Машина грязная — чаевых меньше. Помыть можно в детейлинге', 4.2); grime.events.length = 0;
         const o = orders.order; if (orders.state === 'ride' && o && !o.dirtSaid && dr >= GRIME.warn) { o.dirtT = (o.dirtT || 0) + dt; if (o.dirtT > 2.5) { o.dirtSaid = true; ui.say(DIRTY_LINES[Math.floor(Math.random() * DIRTY_LINES.length)], 2.8); } } }
       // смена: на рассвете — итог (покажется, когда освободится место для карточки) (этап 11.7)
-      { const sr = shift.update(dt, G.time, career.lvl); if (sr) { G.shiftCard = sr; ui.setMoney(S.money); } }
+      { const sr = shift.update(dt, G.time, career.lvl); if (sr && !rush.on) { G.shiftCard = sr; ui.setMoney(S.money); } }
+      // этап 12.2: голосующий у тротуара, «Безумная смена», ночная гонка, фламинго, достижения
+      { const nightNow = (G.forceNight != null ? G.forceNight : nightAt(G.time)) > 0.6, freeNow = orders.state === 'free' || orders.state === 'offer';
+        if (!G.auto && !G.bench && !race.on) hail.update(dt, car, career.lvl, GR); else if (hail.p && race.on) hail.drop('race');
+        for (const e of hail.events) { if (e.t === 'spawn' && !S.stats.street && !G.hailTold) { G.hailTold = true; ui.toastLater('Впереди у тротуара голосуют — остановитесь рядом', 3.6, 'good'); } else if (e.t === 'board') { ui.toastLater('Пассажир с улицы: без приложения — тариф +15 %', 3.2, 'good'); sound.play(Math.random() < 0.5 ? 'hey_man' : 'hey_woman'); } } hail.events.length = 0;
+        if (rush.on) { rush.update(dt); orders.rush = true; if (orders.state === 'offer') orders.accept(); else if (orders.state === 'free' && orders.next > RUSH.gap) orders.next = RUSH.gap; }
+        for (const e of rush.events) rushEvent(e); rush.events.length = 0;
+        if (!G.auto && !G.bench && !rush.on) race.update(dt, car, { night: nightNow, lvl: career.lvl, free: freeNow, R: GR });
+        for (const e of race.events) raceEvent(e); race.events.length = 0;
+        flams.update(dt, car);
+        for (const e of flams.events) { S.money += e.pay; ui.setMoney(S.money); ui.toastLater(e.all ? `Все ${e.of} фламинго найдены! +$${e.pay}` : `Розовый фламинго: ${e.n} из ${e.of} · +$${e.pay}`, 3.4, 'good'); sound.play(e.all ? 'fanfare' : 'cash'); save(); } flams.events.length = 0;
+        G.achT = (G.achT || 0) - dt; if (G.achT <= 0) { G.achT = 1; S.stats.jumpBest = Math.max(S.stats.jumpBest || 0, Math.round(style.best.jump || 0)); S.stats.driftBest = Math.max(S.stats.driftBest || 0, Math.round((style.best.drift || 0) * 10) / 10); ach.check(achCount()); }
+        for (const e of ach.events) { ui.achPop(e.a.name, e.a.desc); sound.play('fanfare'); } ach.events.length = 0; }
       // соперники-таксисты: доехал до пассажира — если это наш заказ и посадки ещё не было, пассажир уходит к нему (этап 11.6)
       for (const e of rivals.update(dt, car, career.lvl)) { const r = e.r, of = orders.offer, o = orders.order;
         const mine = (orders.state === 'offer' && of && of.rival === r.id && of.from === r.poi) || (orders.state === 'toPickup' && o && o.rival === r.id && o.from === r.poi);
@@ -502,7 +546,7 @@ async function boot() {
       police.update(dt);
       style.update(dt, car, traffic.cars, !G.auto); // автопилот проверок трюков не делает
       if (car.impact > 2.2) { const k = clamp(car.impact / 9, 0.15, 1); sound.play('crash', k); G.shake = Math.max(G.shake, k * 0.5); if (car.hit) dfx.sparks(car.hit.x, car.hit.z, car.hit.nx, car.hit.nz, k, car.el || 0); if (car.impact > 3.2) { orders.crash(car.impact); if (car.impactTag === 'car') police.report('crash'); } }
-      for (const e of car.events) { if (e.t === 'takeoff') { if (e.v > 12) slowMo(0.45, 0.55); continue; } if (e.t === 'land') { sound.stunt('land', clamp(e.v / 8, 0.3, 1)); G.shake = Math.max(G.shake, clamp(e.v / 14, 0.15, 0.45)); if (!G.auto) style.jump(e); if (orders.order && orders.order.kind === 'fragile' && orders.state === 'ride') orders.spoil(e.v > 6 ? 2 : 1); continue; } if (e.t === 'curb') { sound.play('curb', clamp(e.v / 10, 0.3, 1)); if (e.v > 4.5) orders.jolt(e.v); } else if (e.t === 'rescue') { sound.play('splash'); ui.toast('Машину вытащили на дорогу'); } else if (e.t === 'dent') { S.dents[S.car] = car.dents.map(q => ({ x: q.x, z: q.z, nx: q.nx, nz: q.nz, depth: q.depth })); save(); if (car.damage > 0.6 && !G.dmgTold) { G.dmgTold = true; ui.toast('Машина побита: едет медленнее, чаевых меньше. Ремонт — в гараже', 4, 'bad'); } } } car.events.length = 0;
+      for (const e of car.events) { if (e.t === 'takeoff') { if (e.v > 12) slowMo(0.45, 0.55); if (e.ramp && !G.auto && !(S.ramps || []).includes(e.ramp)) { (S.ramps || (S.ramps = [])).push(e.ramp); S.money += 20; ui.setMoney(S.money); save(); ui.toastLater(`Новый трамплин: ${S.ramps.length} из ${RAMP_N} · +$20`, 3, 'good'); } continue; } if (e.t === 'land') { sound.stunt('land', clamp(e.v / 8, 0.3, 1)); G.shake = Math.max(G.shake, clamp(e.v / 14, 0.15, 0.45)); if (!G.auto) style.jump(e); if (orders.order && orders.order.kind === 'fragile' && orders.state === 'ride') orders.spoil(e.v > 6 ? 2 : 1); continue; } if (e.t === 'curb') { sound.play('curb', clamp(e.v / 10, 0.3, 1)); if (e.v > 4.5) orders.jolt(e.v); } else if (e.t === 'rescue') { sound.play('splash'); ui.toast('Машину вытащили на дорогу'); } else if (e.t === 'dent') { S.dents[S.car] = car.dents.map(q => ({ x: q.x, z: q.z, nx: q.nx, nz: q.nz, depth: q.depth })); save(); if (car.damage > 0.6 && !G.dmgTold) { G.dmgTold = true; ui.toast('Машина побита: едет медленнее, чаевых меньше. Ремонт — в гараже', 4, 'bad'); } } } car.events.length = 0;
       // топливо: уходит с дорогой и газом; кончилось — машина глохнет, а встала — её увозит буксир
       { const E = spec(); let f = S.fuel[S.car], bt = S.bat[S.car];
         if (G.fueling) { const F = G.fueling; F.t += dt; const k = Math.min(1, F.t / F.dur), v = F.from + (F.to - F.from) * k; if (F.key === 'bat') bt = S.bat[S.car] = v; else f = S.fuel[S.car] = v; if (k >= 1) endFueling(); }
@@ -570,7 +614,7 @@ async function boot() {
   function aimCamera(st, shx, dt) {
     const mode = st === 'photo' || st === 'replay' ? 'chase' : st === 'map' || !(st === 'play' || st === 'pause' || st === 'settings' || st === 'comic') ? 'iso' : (CAM_MODES.includes(S.set.cam) ? S.set.cam : 'iso');
     const far = engine.quality === 'high' ? 300 : engine.quality === 'mid' ? 230 : 170; // дальность вида «сзади»: дальше — дымка
-    if (mode !== engine.mode || (mode === 'chase' && engine.persp.far !== far)) { engine.setView(mode, far); if (world.mats) world.mats.wet.visible = mode === 'iso'; signals.faceCam(mode === 'iso' ? null : engine.camera); } // отражения огней в асфальте нарисованы под изометрию
+    if (mode !== engine.mode || (mode === 'chase' && engine.persp.far !== far)) { engine.setView(mode, far); if (world.mats) world.mats.wet.visible = mode === 'iso'; wetP.visible = mode !== 'iso'; signals.faceCam(mode === 'iso' ? null : engine.camera); } // отражения огней в асфальте нарисованы под изометрию
     VIEW.mode = mode;
     sprops.group.visible = st !== 'map'; // на карте мелочи не нужны
     if (st === 'map') { engine.look(mapv.x, mapv.z, mapv.zoom); setBasis(CAM.yaw); if (world.lodOn) { world.lodPass(null); for (const c of traffic.cars) if (c.mesh) c.mesh.visible = true; } return; }
@@ -600,17 +644,39 @@ async function boot() {
       engine.lookPersp(_e, _t, UP, 56 + 9 * sf, _sc, far >= 300 ? 120 : 92); setBasis(yaw); G.viewC = { x: car.x + Fx * 40, z: car.z + Fz * 40, r: 72 };
     }
     signals.faceCam(engine.camera);
+    { const f = engine.scene.fog, w = wetP.material.uniforms; w.uFog.value.set(f.near, f.far); w.uFar.value = engine.persp.far; } // отражения огней гаснут вместе с дымкой
     // дальнее прячется: куски города по слоям (world.lodPass), машины потока — дальше 0,55 дальности
     world.lodPass(engine.camera, engine.persp.far, engine.night);
     { const v = G.viewC || car; sprops.update(v.x, v.z, SPR.persp * engine.persp.far); } // мелочи улиц моделями — только ближние
     const cf = engine.persp.far * 0.55, cpx = engine.camera.position.x, cpz = engine.camera.position.z;
     for (const c of traffic.cars) if (c.mesh) c.mesh.visible = Math.hypot(c.x - cpx, c.z - cpz) < cf;
   }
+  // ---------- этап 12.2: события «Безумной смены» и ночной гонки ----------
+  function rushEvent(e) {
+    if (e.t === 'start') { ui.rush(true); ui.toastLater(`Безумная смена: ${RUSH.start / 60} минуты на часах, каждый пассажир — ещё секунды!`, 3.6, 'good'); sound.play('horn'); }
+    else if (e.t === 'end') {
+      orders.rush = false; if (orders.state !== 'free' && orders.state !== 'done') orders.cancel(); orders.next = 6; ui.rush(false);
+      ui.showRush(e); sound.play(e.rec ? 'fanfare' : 'whistle'); ui.setMoney(S.money);
+    }
+  }
+  function raceEvent(e) {
+    if (e.t === 'invite') { G.wayRace = G.way && !G.way.race ? G.way : null; G.way = { poi: e.start, race: true }; G.wayT = 0; ui.toastLater(`${e.r.name}: «Гонка до места «${e.fin.short}»? Жду у «${e.start.short}»!»`, 4.6, 'good'); sound.play('honk'); }
+    else if (e.t === 'start') { G.way = null; G.wayRoute = null; if (orders.state === 'offer') orders.decline(); G.raceNext = orders.next; orders.next = 1e9; ui.countdown('3'); sound.play('ui_click'); }
+    else if (e.t === 'count') { ui.countdown(String(e.n)); sound.play('ui_click'); }
+    else if (e.t === 'go') { ui.countdown('Марш!'); sound.play('horn'); G.way = { poi: race.fin, race: true }; G.wayT = 0; }
+    else if (e.t === 'end') {
+      if (e.win) { S.money += e.prize; S.stats.raceWins = (S.stats.raceWins || 0) + 1; (S.stats.raceBeat || (S.stats.raceBeat = {}))[e.r.id] = 1; ui.setMoney(S.money); save(); ui.toastLater(`Победа! ${e.r.name} позади · +$${e.prize}`, 3.8, 'good'); sound.play('fanfare'); }
+      else { ui.toastLater(`${e.r.name} у финиша ${e.r.id === 'jorge' ? 'первым' : 'первой'} — в другой раз!`, 3.6, 'bad'); sound.play('whistle'); }
+    }
+    else if (e.t === 'off') { if (e.why === 'late') ui.toastLater('Гонка не состоялась', 2.6); }
+    if (e.t === 'end' || e.t === 'off') { G.way = G.wayRace || null; G.wayRace = null; G.wayRoute = null; G.wayT = 0; if (G.raceNext != null) { orders.next = G.raceNext; G.raceNext = null; } } // заказы снова — как были до старта
+  }
   // ---------- проверка скорости (этап 12.1) ----------
   // автопилот везёт такси ~1 км по городу, камера по очереди во всех четырёх видах; в каждом: 1,2 с разгон, 3,8 с счёт кадров.
   // Потом всё как было: машина на месте, деньги, топливо, грязь, время суток; итог — во вкладке «Телефон»
   function benchStart() {
     if (G.bench) return 'busy';
+    if (rush.on || race.on) return 'game';
     if (orders.state === 'toPickup' || orders.state === 'ride') return 'ride';
     if (orders.state === 'offer') orders.decline();
     const back = { ret: G.ret, x: car.x, z: car.z, a: car.a, cam: S.set.cam || 'iso', auto: G.auto, next: orders.next, money: S.money, fuel: S.fuel[S.car], bat: S.bat[S.car], dirt: grime.get(S.car), time: G.time, stats: JSON.stringify(S.stats) };
@@ -738,7 +804,7 @@ async function boot() {
     } concert.events.length = 0;
     for (const e of style.events) if (st === 'play') {
       if (e.t === 'lost') { ui.stylePop(e.text, 0, 1, 'lost'); continue; }
-      ui.stylePop(e.text, e.pts, e.k, e.t); sound.stunt('chime', 1 + 0.1 * (e.k - 1) * 2);
+      ui.stylePop(e.text, e.pts, e.k, e.t); sound.stunt('chime', 1 + 0.1 * (e.k - 1) * 2); if (e.k > (S.stats.chainBest || 0)) S.stats.chainBest = e.k;
       if (replay.worthy(e)) replay.propose(G.time, e); // яркий трюк — можно посмотреть повтор (этап 11.11)
       if (e.t === 'near') { sound.stunt('whoosh'); G.shake = Math.max(G.shake, 0.18); slowMo(0.4, 0.35); }
       orders.stunt(e.pts);
@@ -769,7 +835,7 @@ async function boot() {
     }
     if (st !== 'pause') spinSites(world, dt * n, G.cam.x, G.cam.z);
     { const nav = st === 'play' && !orders.route && G.nav ? G.nav : null, way = st === 'play' && !orders.route && !nav && G.way ? G.way : null;
-      const ot = orders.target(), zp = (ot && ot.chase ? null : ot) || (nav ? nav.poi : null) || (way ? way.poi : null); // за машиной — без зоны, пока она едет
+      const ot = orders.target(), zp = (ot && ot.chase ? null : ot) || (nav ? nav.poi : null) || (way ? way.poi : null) || (hail.poi && (orders.state === 'free' || orders.state === 'offer') ? hail.poi : null); // за машиной — без зоны, пока она едет; голосующий — круг у бордюра (этап 12.2)
       if (zp !== G.zoneP) { G.zoneP = zp; fx.setZone(zp); }
       // цвет стрелок: к пассажиру и адресу — мятные, к заправке — янтарные, к своей точке на карте — сиреневые
       const tint = nav ? 0xffc24a : way ? WAY_COL : 0x62eeae; if (tint !== G.tint) { G.tint = tint; fx.setTint(tint); }
@@ -785,7 +851,7 @@ async function boot() {
       const t = orders.target(); mapv.draw({ t: G.time, car, route: orders.route || (G.nav && G.nav.route), routeCol: orders.route ? '#ff4fc4' : '#ffc24a', way: G.way && G.way.poi, wayRoute: G.wayRoute,
         target: t && t.stop, targetId: t && t.id, kind: orders.state === 'ride' ? 'dest' : 'pick', zone: demand.zone, lvl: career.lvl, night: engine.night });
     } else engine.render();
-    if (G.snap) { G.snap = false; try { canvas.toBlob((b) => { if (!b) return; photo.blob = b; photo.shots++; if (photo.url) URL.revokeObjectURL(photo.url); photo.url = URL.createObjectURL(b); ui.photoPreview(photo.url, !!(navigator.canShare && navigator.canShare({ files: [new File([b], 'p.png', { type: 'image/png' })] }))); }, 'image/png'); } catch (e) { console.warn('снимок', e); } } // фоторежим (этап 11.11)
+    if (G.snap) { G.snap = false; try { canvas.toBlob((b) => { if (!b) return; photo.blob = b; photo.shots++; S.stats.photos = (S.stats.photos || 0) + 1; if (photo.url) URL.revokeObjectURL(photo.url); photo.url = URL.createObjectURL(b); ui.photoPreview(photo.url, !!(navigator.canShare && navigator.canShare({ files: [new File([b], 'p.png', { type: 'image/png' })] }))); }, 'image/png'); } catch (e) { console.warn('снимок', e); } } // фоторежим (этап 11.11)
     window.__frames = (window.__frames || 0) + 1;
     // снимок города для мини-карты — по куску за кадр, после основного кадра (тени вернутся к своей коробке в следующем)
     // снимок — когда придут модели зданий и животных; на медленной сети не ждём дольше 20 с игры (тогда, с моделями, — ещё раз)
@@ -798,7 +864,7 @@ async function boot() {
     if (G.bench) benchTick(now);
     // автоподбор качества
     if (st === 'play' && S.set.quality === 'auto' && !G.fixedDt && !G.bench) autoQ(now); else if (G.aq) G.aq.last = now;
-    acc += dt; if (acc > 0.05 && (st === 'play' || st === 'pause')) { acc = 0; const t = orders.target(); mini.draw(car, orders.route, orders.state === 'toPickup' && t ? t.stop : null, orders.state === 'ride' && t ? t.stop : null, S.set.mapRot, G.time, { fuel: fuelStopsXZ, charge: chargeStopsXZ, low: energyLow() ? (spec().energy === 'ev' ? 'charge' : 'fuel') : '', cops: copCars, chase: orders.chaseCar(), rivals: rivals.list, amb: sched.amb.c && sched.amb.st !== 'idle' ? sched.amb.c : null, buses: sched.off ? null : sched.buses.list, fleet: traffic.cars.filter(c => c.fleet), nav: G.nav && !orders.route ? G.nav.route : null, way: G.way && G.way.poi, wayRoute: G.wayRoute, night: engine.night, dist: orders.route ? fmtKm(orders.remain) : G.nav && G.nav.route ? fmtKm(G.nav.route.len) : G.way && G.wayRoute ? fmtKm(G.wayRoute.len) : '', zone: demand.zone, viewF: VIEW.mode === 'iso' || (VIEW.mode === 'top' && S.set.mapRot) ? null : VIEW.f, gig: concert.on ? { x: gigPoi.stop.x, z: gigPoi.stop.z, show: concert.phase === 'show' } : null }); }
+    acc += dt; if (acc > 0.05 && (st === 'play' || st === 'pause')) { acc = 0; const t = orders.target(); mini.draw(car, orders.route, orders.state === 'toPickup' && t ? t.stop : null, orders.state === 'ride' && t ? t.stop : null, S.set.mapRot, G.time, { fuel: fuelStopsXZ, charge: chargeStopsXZ, low: energyLow() ? (spec().energy === 'ev' ? 'charge' : 'fuel') : '', cops: copCars, chase: orders.chaseCar(), rivals: rivals.list, amb: sched.amb.c && sched.amb.st !== 'idle' ? sched.amb.c : null, buses: sched.off ? null : sched.buses.list, fleet: traffic.cars.filter(c => c.fleet), hail: hail.p && (orders.state === 'free' || orders.state === 'offer') ? hail.p : null, flams: flams.near(car, G.flamNear || (G.flamNear = [])), nav: G.nav && !orders.route ? G.nav.route : null, way: G.way && G.way.poi, wayRoute: G.wayRoute, night: engine.night, dist: orders.route ? fmtKm(orders.remain) : G.nav && G.nav.route ? fmtKm(G.nav.route.len) : G.way && G.wayRoute ? fmtKm(G.wayRoute.len) : '', zone: demand.zone, viewF: VIEW.mode === 'iso' || (VIEW.mode === 'top' && S.set.mapRot) ? null : VIEW.f, gig: concert.on ? { x: gigPoi.stop.x, z: gigPoi.stop.z, show: concert.phase === 'show' } : null }); }
   }
   function hud(dt = 0) {
     const os = orders.state, o = orders.order;
@@ -827,6 +893,14 @@ async function boot() {
       else sub = `${o.via && !o.viaDone ? 'заезд: ' + o.via.short : o.to.short} · <b>${fmtKm(orders.remain)}</b>${tail}`;
     } else if (os === 'errand') { text = 'С заездом'; sub = 'пассажир вышел по делу — ждём'; }
     else if (os === 'alight' || (os === 'done' && !orders.paid)) text = 'Высадка';
+    // ночная гонка (этап 12.2): старт, отсчёт, до финиша — у вас и у соперника
+    if (race.on && (os === 'free' || os === 'offer')) {
+      const r = race.r; text = 'Гонка';
+      if (race.st === 'invite') sub = `старт у «${race.start.short}» · <b>${fmtKm(G.wayRoute ? G.wayRoute.len : Math.hypot(car.x - race.start.stop.x, car.z - race.start.stop.z))}</b> · <span class="riv" style="color:${r.col}">${r.name}</span>`;
+      else if (race.st === 'count') sub = 'на старте — отсчёт';
+      else { const f = race.fin.stop; sub = `до финиша <b>${fmtKm(G.wayRoute ? G.wayRoute.len : Math.hypot(car.x - f.x, car.z - f.z))}</b> · <span class="riv" style="color:${r.col}">${r.name} ${fmtKm(traffic.goalLeft(r.c))}</span>`; }
+    }
+    if (rush.on) ui.rushTime(rush.t, rush.n, rush.sum);
     const key = text + '|' + sub;
     if (key !== shownStatus) { shownStatus = key; ui.setStatus(text, sub); }
     if (os === 'offer') ui.offerTime(1 - orders.t / 14);
@@ -874,6 +948,11 @@ async function boot() {
     // концерт: нота над театром (над огоньком спроса, если он там же)
     if (concert.on && (os === 'free' || os === 'offer')) { const P = poiById(CONCERT.poi), up = demand.zone && demand.zone.pois.includes(P.id) ? 54 * ui.hs : 0; engine.project(P.wait.x, 3.4, P.wait.z, prj); const m = 40 * ui.hs;
       if (prj.x < m || prj.x > engine.width - m || prj.y < m + 60 * ui.hs || prj.y > engine.height - m) ui.mark('g', null); else ui.mark('g', 'gig', prj.x, prj.y - up, 0, true); } else ui.mark('g', null);
+    // этап 12.2: голосующий — рука над ним; ночная гонка — флажок над стартом, потом над финишем
+    { const p = hail.p && (os === 'free' || os === 'offer') ? hail.p : null; const m = 40 * ui.hs;
+      if (p) { engine.project(p.x, 2.9, p.z, prj); if (prj.x < m || prj.x > engine.width - m || prj.y < m + 60 * ui.hs || prj.y > engine.height - m) ui.mark('hl', null); else ui.mark('hl', 'hand', prj.x, prj.y, 0, true); } else ui.mark('hl', null);
+      const P = race.st === 'invite' ? race.start : race.st === 'go' ? race.fin : null;
+      if (P) { const w = P.wait || P.stop; engine.project(w.x, 3.6, w.z, prj); if (prj.x < m || prj.x > engine.width - m || prj.y < m + 60 * ui.hs || prj.y > engine.height - m) ui.mark('rc', null); else ui.mark('rc', 'flag', prj.x, prj.y, 0, true); } else ui.mark('rc', null); }
     if (nyEve.on && NY.tree && (os === 'free' || os === 'offer')) { engine.project(NY.tree.x, NY.tree.top + 1.5, NY.tree.z, prj); const m = 40 * ui.hs;
       if (prj.behind || prj.x < m || prj.x > engine.width - m || prj.y < m + 60 * ui.hs || prj.y > engine.height - m) ui.mark('n', null); else ui.mark('n', 'nytree', prj.x, prj.y, 0, true); } else ui.mark('n', null);
     // табло автобусных остановок рядом с такси: номер маршрута, остановка, когда автобус (этап 11.9)
@@ -901,7 +980,19 @@ async function boot() {
     orders.offer = { from: f, to: t, len, n, lug: lug || !!K.lug, kind, sig, via: v, fare: Math.round((5 + 12.5 * len * 0.0025) * (1 + 0.2 * (n - 1)) * (K.fareK || 1)), par }; orders.set('offer'); };
   const dbgTp = (id, back = 0) => { const st = poiById(id).stop; const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1; let a = st.ang; car.place(st.x - Math.sin(a) * back, st.z - Math.cos(a) * back, a); G.cam.x = car.x; G.cam.z = car.z; void ax; void az; };
   const dbgRide = (from, to, n = 1, lug = false, kind = 'normal', via = null) => { dbgOrder(from, to, n, lug, kind, via); orders.accept(); for (const p of orders.pax) { p.inCar = true; p.vis = false; p.dirty = true; } orders.set('ride'); orders.routeT = 0; orders.order.helloT = 0.6; orders.order.r0 = 0; };
-  window.__dbg = { LOD, lodPick, lodFrame, AQ, autoQ, applyQuality, BENCH, benchStart, benchEnd, installMode, saveCode, readSaveCode, photo, PHOTO, replay, REPLAY, grime, GRIME, tipCut, washPrice, atmos, MIST, RAYS, BOLT, mistAt, raysAt, WAKE, WATER_Y, sprops, STREET, SPR, sched, BUS, BUS_ROUTES, BUS_STOPS, AMB, BIRDS, DOLPHINS, ambFine, STORY2, COMICS, playComic, comicStep, comicEnd, shift, FLEET, planOf, fleetSync, rivals, RIVALS, RIV, regulars, REGS, REG_IDS, TASK_POOL, CHASE, style, STYLE, RAMPS, slowMo, VIEW, NY, NYE, nyEve, nyShow, nySky, garlands, fireworks, STAMPS, mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS, AIRPLAN }, boats, planes, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
+  // новая версия игры на сайте (этап 12.2): номер сборки — в ссылке на app.js; вернулись к игре (или прошло 10 минут) — сверяем
+  // со страницей на сайте; там новее — кнопка «Обновить». Иначе открытая вкладка так и показывает прошлую версию
+  const BUILD = (/[?&]v=([0-9a-f]{6,})/.exec((document.querySelector('script[src*="app.js"]') || {}).src || '') || [])[1] || '';
+  let verT = 0;
+  const verCheck = async (html) => {
+    if (!BUILD || G.newBuild) return G.newBuild || null;
+    if (html == null) { const now = Date.now(); if (now - verT < 60000) return null; verT = now; try { const r = await fetch('index.html', { cache: 'no-store' }); if (!r.ok) return null; html = await r.text(); } catch (e) { return null; } }
+    const m = /app\.js\?v=([0-9a-f]{6,})/.exec(html || ''); if (m && m[1] !== BUILD) { G.newBuild = m[1]; ui.newVersion(true); }
+    return G.newBuild || null;
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verCheck(); });
+  setInterval(() => { if (document.visibilityState === 'visible') verCheck(); }, 600000);
+  window.__dbg = { wetP, verCheck, BUILD, hud, hail, HAIL, rush, RUSH, race, RACE, flams, FLAM, ach, ACH, achCount, RAMP_SPOTS, RAMP_N, GR, colliders, curbPoi, LOD, lodPick, lodFrame, AQ, autoQ, applyQuality, BENCH, benchStart, benchEnd, installMode, saveCode, readSaveCode, photo, PHOTO, replay, REPLAY, grime, GRIME, tipCut, washPrice, atmos, MIST, RAYS, BOLT, mistAt, raysAt, WAKE, WATER_Y, sprops, STREET, SPR, sched, BUS, BUS_ROUTES, BUS_STOPS, AMB, BIRDS, DOLPHINS, ambFine, STORY2, COMICS, playComic, comicStep, comicEnd, shift, FLEET, planOf, fleetSync, rivals, RIVALS, RIV, regulars, REGS, REG_IDS, TASK_POOL, CHASE, style, STYLE, RAMPS, slowMo, VIEW, NY, NYE, nyEve, nyShow, nySky, garlands, fireworks, STAMPS, mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS, AIRPLAN }, boats, planes, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
   ui.loading(1, 'Поехали!'); await frame();
   setState('menu');
   requestAnimationFrame(loop);

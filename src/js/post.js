@@ -26,18 +26,22 @@ void main(){
 const FS_OUT = `precision highp float; varying vec2 vUv;
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom; uniform float uNight; uniform float uAspect; uniform float uVig; uniform float uGrade; uniform float uTime;
 uniform sampler2D tDepth; uniform float uRefl; uniform vec4 uHgt; uniform float uRefK; uniform float uRefMax; uniform vec3 uSky; uniform float uRain;
-uniform float uFlash; uniform float uMist; uniform vec3 uMistCol; uniform float uRays; uniform vec3 uRayCol; uniform vec3 uSunUV; uniform float uPersp; uniform float uDep; uniform vec4 uWX; uniform vec4 uWZ; uniform vec2 uRayDir; uniform float uFilter;
+uniform float uFlash; uniform float uMist; uniform vec3 uMistCol; uniform float uRays; uniform vec3 uRayCol; uniform vec3 uSunUV; uniform float uPersp; uniform float uDep; uniform vec2 uRayDir; uniform float uFilter;
+uniform mat4 uInvP; uniform mat4 uPm; uniform vec3 uUpV; uniform mat4 uInvVP; uniform vec3 uCamP;
 vec3 toS(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
 // высота точки кадра над землёй (по глубине): камера без перспективы, поэтому это простая линейная формула
 float hgt(vec2 uv){ return uHgt.x * (uv.x * 2.0 - 1.0) + uHgt.y * (uv.y * 2.0 - 1.0) + uHgt.z * (texture2D(tDepth, uv).r * 2.0 - 1.0) + uHgt.w; }
+// камера с перспективой (этап 12.2): точка кадра в пространстве камеры по глубине и обратно — на экран
+vec3 vpos(vec2 uv){ vec4 p = uInvP * vec4(uv * 2.0 - 1.0, texture2D(tDepth, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+vec2 vproj(vec3 v){ vec4 q = uPm * vec4(v, 1.0); return q.xy / q.w * 0.5 + 0.5; }
 void main(){
   vec4 sc = texture2D(tScene, vUv); vec3 c = sc.rgb;
   // Лужи. Мокрая земля помечена в альфе кадра (чем меньше альфа, тем сильнее зеркало). Отражение предмета высотой h лежит на
   // экране ровно под ним, на 2·h·cos(наклона) ниже, поэтому отражённый луч — это шаги вверх по столбцу кадра: где высота
   // увиденного сравнялась с высотой луча, там и взят цвет. Мимо всего — в луже небо.
-  if (uRefl > 0.5 && sc.a < 0.98 && sc.a > 0.1) {
+  if (uRefl > 0.5 && uRefl < 1.5 && sc.a < 0.98 && sc.a > 0.1) {
     float m = clamp((1.0 - sc.a) * 1.25, 0.0, 1.0), h0 = hgt(vUv);
     float lim = min(uRefMax, 0.997 - vUv.y), tp = 0.0, dp = 0.0, th = -1.0, best = 0.0;
     int tries = 0;
@@ -62,21 +66,53 @@ void main(){
     }
     c = mix(c, rf, m * 0.66);
   }
-  // Этап 11.10. Классическая камера: точка мира под пикселем — по глубине (камера без перспективы, формулы линейные).
-  if (uPersp < 0.5 && uDep > 0.5 && (uMist > 0.003 || uRays > 0.003)) {
-    vec4 nd = vec4(vUv * 2.0 - 1.0, texture2D(tDepth, vUv).r * 2.0 - 1.0, 1.0);
-    vec2 wp = vec2(dot(uWX, nd), dot(uWZ, nd)); float hh = dot(uHgt, nd);
+  // Лужи в видах с перспективой (этап 12.2): отражённый от земли луч идёт шагами в пространстве камеры; где он ушёл за то,
+  // что видно в кадре, — там отражение (место уточняется делением пополам). Небо в кадре луч проходит насквозь; ни во что
+  // не упёрся — в луже небо: то, что было в кадре на его пути, или цвет неба.
+  if (uRefl > 1.5 && sc.a < 0.98 && sc.a > 0.1) {
+    float m = clamp((1.0 - sc.a) * 1.25, 0.0, 1.0);
+    vec3 P = vpos(vUv), V = normalize(P), R = reflect(V, uUpV), Q = P, Qa = P;
+    // сила: плёнка воды (не лужа) отражает слабее, а у камеры, где на землю смотрят сверху, слабее, чем вдали (как у настоящей воды)
+    float fk = mix(0.62, 1.0, smoothstep(0.55, 0.85, m)) * mix(0.55, 1.0, pow(1.0 - abs(dot(V, uUpV)), 2.0));
+    float st = 0.12 + 0.03 * -P.z, hit = 0.0; vec2 huv = vUv, skv = vec2(-1.0);
+    for (int i = 0; i < 18; i++) {
+      Qa = Q; Q += R * st; st *= 1.2;
+      if (Q.z > -0.2) break;
+      vec2 uv = vproj(Q);
+      if (uv.x < 0.002 || uv.x > 0.998 || uv.y < 0.002 || uv.y > 0.998) break;
+      if (texture2D(tDepth, uv).r > 0.99999) { skv = uv; continue; }
+      float gap = vpos(uv).z - Q.z; // больше нуля — луч за тем, что видно в этой точке кадра
+      if (gap > 0.0 && gap < 0.35 + st * 2.0) {
+        vec3 a = Qa, b = Q;
+        for (int j = 0; j < 5; j++) { vec3 h2 = 0.5 * (a + b); if (vpos(vproj(h2)).z - h2.z > 0.0) b = h2; else a = h2; }
+        huv = vproj(b); hit = 1.0; break;
+      }
+    }
+    vec3 rf = uSky * (0.9 + 0.2 * hash(floor(gl_FragCoord.xy * 0.5)) * uRain);
+    float wob = sin(vUv.y * 170.0 + uTime * 5.0 + sin(vUv.x * 80.0 + uTime * 1.7) * 1.6) * 0.0011 * uRain;
+    if (hit > 0.5) {
+      float e = smoothstep(0.0, 0.06, huv.x) * smoothstep(1.0, 0.94, huv.x) * smoothstep(0.0, 0.04, huv.y) * smoothstep(1.0, 0.92, huv.y);
+      vec3 hc = texture2D(tScene, huv + vec2(wob, 0.0)).rgb * 0.5 + (texture2D(tScene, huv + vec2(wob, 0.005)).rgb + texture2D(tScene, huv + vec2(wob, -0.005)).rgb) * 0.25; // мокрый асфальт шершавый: отражение чуть размыто
+      rf = mix(rf, min(hc, vec3(3.5)) * 0.92, e);
+    } else if (skv.x >= 0.0) rf = mix(rf, min(texture2D(tScene, skv).rgb, vec3(3.5)) * 0.92, 0.8);
+    c = mix(c, rf, m * 0.66 * fk);
+  }
+  // Этап 11.10 (в видах с перспективой — с этапа 12.2): точка мира под пикселем — по глубине и обратной матрице камеры.
+  if (uDep > 0.5 && (uMist > 0.003 || uRays > 0.003)) {
+    float dz = texture2D(tDepth, vUv).r; vec4 w4 = uInvVP * vec4(vUv * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0);
+    bool sky = dz > 0.99999 || abs(w4.w) < 1e-6; vec3 W = sky ? vec3(0.0, 1000.0, 0.0) : w4.xyz / w4.w;
+    vec2 wp = W.xz; float hh = W.y, nearK = uPersp > 0.5 ? 0.8 * smoothstep(3.0, 32.0, distance(W, uCamP)) : 1.0; // у самой камеры дымки нет
     // утренний туман: лежит у земли и над водой (выше 7 м его нет), клочьями, медленно плывёт
-    if (uMist > 0.003) {
+    if (uMist > 0.003 && !sky) {
       float n = vn(wp * 0.021 + vec2(uTime * 0.012, uTime * 0.007)) * 0.62 + vn(wp * 0.057 - vec2(uTime * 0.02, 0.0)) * 0.38;
-      float m = uMist * (1.0 - smoothstep(0.3, 6.5, hh)) * (0.18 + 0.82 * smoothstep(0.3, 0.78, n));
+      float m = uMist * nearK * (1.0 - smoothstep(0.3, 6.5, hh)) * (0.18 + 0.82 * smoothstep(0.3, 0.78, n));
       c = mix(c, uMistCol, clamp(m * 0.62, 0.0, 0.6));
     }
     // низкое солнце: тёплый свет заливает кадр со стороны солнца (оно за краем кадра), сильнее на высоких местах — крышах и кронах
     if (uRays > 0.003) {
       vec2 pc = (vUv - 0.5) * vec2(uAspect, 1.0) * 2.0 / max(uAspect, 1.0);
       float lk = smoothstep(-0.35, 1.15, dot(pc, uRayDir));
-      c += uRayCol * uRays * lk * lk * (0.75 + 0.25 * smoothstep(0.0, 12.0, hh));
+      c += uRayCol * uRays * lk * lk * (0.75 + 0.25 * smoothstep(0.0, 12.0, hh)) * (uPersp > 0.5 ? 0.7 : 1.0);
     }
   }
   // Камера с перспективой: лучи от солнца сквозь просветы неба (по глубине: небо — дальняя плоскость), только когда солнце низко
@@ -134,7 +170,8 @@ export class Post {
       uniforms: { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.2 }, uNight: { value: 0 }, uAspect: { value: 1 }, uVig: { value: 0.16 }, uGrade: { value: 1 }, uTime: { value: 0 },
         tDepth: { value: null }, uRefl: { value: 0 }, uHgt: { value: new THREE.Vector4() }, uRefK: { value: 1 }, uRefMax: { value: 0.5 }, uSky: { value: new THREE.Color() }, uRain: U.uRain,
         uFlash: { value: 0 }, uMist: { value: 0 }, uMistCol: { value: new THREE.Color() }, uRays: { value: 0 }, uRayCol: { value: new THREE.Color() }, uSunUV: { value: new THREE.Vector3() }, uPersp: { value: 0 }, uDep: { value: 0 },
-        uWX: { value: new THREE.Vector4() }, uWZ: { value: new THREE.Vector4() }, uRayDir: { value: new THREE.Vector2(1, 0) }, uFilter: { value: 0 } } });
+        uRayDir: { value: new THREE.Vector2(1, 0) }, uFilter: { value: 0 },
+        uInvP: { value: new THREE.Matrix4() }, uPm: { value: new THREE.Matrix4() }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uInvVP: { value: new THREE.Matrix4() }, uCamP: { value: new THREE.Vector3() } } });
     this.fx = { flash: 0, mist: 0, mistCol: new THREE.Color(), rays: 0, rayCol: new THREE.Color(), sun: new THREE.Vector3(0, 1, 0), filter: 0 }; // свет и жизнь в кадре (этап 11.10) — заполняет main.js
     this.depthOk = true; // буфер кадра с читаемой глубиной — для отражений в лужах
     this.rt = null; this.chain = [];
@@ -178,18 +215,20 @@ export class Post {
     for (let i = 1; i < C.length; i++) this.pass(this.mDown, C[i - 1], C[i], 1, 1);
     for (let i = C.length - 1; i > 0; i--) this.pass(this.mUp, C[i], C[i - 1], 0.5, 0.5);
     const u = this.mOut.uniforms; u.tScene.value = this.rt.texture; u.tBloom.value = C[0].texture; u.uBloom.value = this.bloom * (1 + 0.4 * night); u.uNight.value = night; u.uAspect.value = w / h; u.uVig.value = this.vig * (1 + 0.8 * night); // ночью огни светятся шире, края кадра темнее u.uGrade.value = this.grade; u.uTime.value = time || 0;
-    // отражения в лужах: высота точки по глубине и шаг луча — из матриц камеры
-    const rf = this.rt.depthTexture && U.uWetQ.value > 1.5 && U.uWet.value > 0.003 && camera.isOrthographicCamera;
-    u.uRefl.value = rf ? 1 : 0; u.tDepth.value = this.rt.depthTexture || null;
-    if (rf) { const e = _m.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse).elements; u.uHgt.value.set(e[1], e[5], e[9], e[13]);
-      const k = (camera.top - camera.bottom) / camera.zoom / Math.max(0.2, camera.matrixWorld.elements[5]) / 2; u.uRefK.value = k; u.uRefMax.value = 15 / k;
-      const rn = U.uRain.value, L = (a, b) => a + (b - a) * night; u.uSky.value.setRGB(L(0.40 + (0.29 - 0.40) * rn, 0.035), L(0.40 + (0.35 - 0.40) * rn, 0.026), L(0.43 + (0.44 - 0.43) * rn, 0.07)); }
-    // этап 11.10: вспышка, туман, лучи
-    const F = this.fx, ortho = !!camera.isOrthographicCamera;
-    u.uFlash.value = F.flash; u.uFilter.value = F.filter || 0; u.uMist.value = ortho ? F.mist : 0; u.uMistCol.value.copy(F.mistCol); u.uRays.value = F.rays; u.uRayCol.value.copy(F.rayCol);
+    // отражения в лужах: в классике высота точки по глубине и шаг луча — из матриц камеры (uRefl = 1);
+    // в видах с перспективой (этап 12.2) луч идёт в пространстве камеры: нужны её проекция и «вверх» мира в её осях (uRefl = 2)
+    const ortho = !!camera.isOrthographicCamera, rf = this.rt.depthTexture && U.uWetQ.value > 1.5 && U.uWet.value > 0.003;
+    u.uRefl.value = rf ? (ortho ? 1 : 2) : 0; u.tDepth.value = this.rt.depthTexture || null;
+    if (rf) { const rn = U.uRain.value, L = (a, b) => a + (b - a) * night; u.uSky.value.setRGB(L(0.40 + (0.29 - 0.40) * rn, 0.035), L(0.40 + (0.35 - 0.40) * rn, 0.026), L(0.43 + (0.44 - 0.43) * rn, 0.07)); }
+    if (rf && ortho) { const e = _m.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse).elements; u.uHgt.value.set(e[1], e[5], e[9], e[13]);
+      const k = (camera.top - camera.bottom) / camera.zoom / Math.max(0.2, camera.matrixWorld.elements[5]) / 2; u.uRefK.value = k; u.uRefMax.value = 15 / k; }
+    if (rf && !ortho) { u.uInvP.value.copy(camera.projectionMatrixInverse); u.uPm.value.copy(camera.projectionMatrix); u.uUpV.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse); }
+    // этап 11.10: вспышка, туман, лучи; с этапа 12.2 туман и тёплый свет низкого солнца — и в видах с перспективой
+    const F = this.fx;
+    u.uFlash.value = F.flash; u.uFilter.value = F.filter || 0; u.uMist.value = F.mist; u.uMistCol.value.copy(F.mistCol); u.uRays.value = F.rays; u.uRayCol.value.copy(F.rayCol);
     u.uPersp.value = ortho ? 0 : 1; u.uDep.value = this.rt.depthTexture ? 1 : 0; u.tDepth.value = this.rt.depthTexture || null;
-    if (ortho && this.rt.depthTexture && (F.mist > 0.003 || F.rays > 0.003)) { const e = _m.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse).elements;
-      u.uWX.value.set(e[0], e[4], e[8], e[12]); u.uHgt.value.set(e[1], e[5], e[9], e[13]); u.uWZ.value.set(e[2], e[6], e[10], e[14]); _q.copy(F.sun).transformDirection(camera.matrixWorldInverse); { const l = Math.hypot(_q.x, _q.y) || 1; u.uRayDir.value.set(_q.x / l, _q.y / l); } } // направление на солнце в кадре
+    if (this.rt.depthTexture && (F.mist > 0.003 || F.rays > 0.003)) { u.uInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.uCamP.value.setFromMatrixPosition(camera.matrixWorld);
+      _q.copy(F.sun).transformDirection(camera.matrixWorldInverse); { const l = Math.hypot(_q.x, _q.y) || 1; u.uRayDir.value.set(_q.x / l, _q.y / l); } } // направление на солнце в кадре
     if (!ortho && F.rays > 0.003) { _p.copy(camera.position).addScaledVector(F.sun, 1000); _q.copy(_p).applyMatrix4(camera.matrixWorldInverse); _p.project(camera);
       u.uSunUV.value.set(_p.x * 0.5 + 0.5, _p.y * 0.5 + 0.5, _q.z < 0 ? 1 : 0); } else u.uSunUV.value.z = 0;
     r.setRenderTarget(null);

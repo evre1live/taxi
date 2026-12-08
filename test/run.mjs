@@ -19,7 +19,7 @@ ok('после справки идёт игра', await ev(`return d.G.state`) =
 ok('новая игра: первый уровень, опыта нет, на сегодня три задания', await ev(`const D = d.S.daily, t = new Date(), day = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return d.S.xp === 0 && d.career.lvl === 1 && !!D && D.day === day && D.tasks.length === 3 && !D.bonus && D.streak === 0`));
 await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 999; d.weather.left = 900;`); // первый дождь отодвинут: сколько игрового времени уйдёт до проверок погоды, зависит от светофоров
 // развитие, зоны спроса, концерт и сюжет в общих проверках выключены (у них свои разделы 7ж, 7и и 7к): уровень 4 — открыты все районы и все виды пассажиров, а надбавок уровня ещё нет
-await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.style.off = true; d.story.off = true; d.regulars.off = true; d.orders.talkOff = true; d.rivals.off = true; d.shift.off = true; d.sched.off = true; d.S.xp = 300;`); // новогодняя ночь и очки стиля — только в своих разделах (7щ, 7ъ) // новогодняя ночь — только в своём разделе (7щ)
+await ev(`d.hail.off = true; d.race.off = true; d.flams.off = true; d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.style.off = true; d.story.off = true; d.regulars.off = true; d.orders.talkOff = true; d.rivals.off = true; d.shift.off = true; d.sched.off = true; d.S.xp = 300;`); // новогодняя ночь и очки стиля — только в своих разделах (7щ, 7ъ) // новогодняя ночь — только в своём разделе (7щ)
 
 // 1б. модели машин из Tripo
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
@@ -41,11 +41,12 @@ await page.waitForFunction(() => { const s = window.__dbg.sound; return s.bank &
 ok('записи звука раскодированы', await ev(`const s = d.sound; return s.ctx.state === 'running' && s.bank.duration > 8 && Math.abs(s.shift) < 0.08 && ['engine_idle', 'engine_run', 'skid', 'amb_day'].every(k => s.L[k])`), await ev(`return 'сдвиг ' + d.sound.shift.toFixed(4) + ', метка ' + (d.sound.syncPeak || 0).toFixed(2)`));
 ok('короткие звуки играют записью', await ev(`const s = d.sound; return ['ui_click', 'offer', 'cash', 'door_open', 'trunk_close', 'crash_heavy', 'horn', 'honk', 'hey_man', 'splash'].every(n => s.one(n, 0.01)) && s.one('honk', 0.01, 1, -0.6) && !s.one('такого нет')`));
 await page.waitForFunction(() => { const s = window.__dbg.sound; return s.mel && !s.mel.paused && s.mel.currentTime > 0.3; }, null, { timeout: 30000 }).catch(() => {});
-ok('за рулём играет радио', await ev(`const s = d.sound; return s.recMusic && s.scene === 'drive' && s.track === 'radio_day_1' && !s.viaBlob && !s.mel.paused && s.mel.currentTime > 0.3`), await ev(`const s = d.sound; return s.track + ' ' + (s.mel ? s.mel.currentTime.toFixed(1) : '-')`));
+ok('за рулём играет радио', await ev(`const s = d.sound; return s.recMusic && s.scene === 'drive' && /^radio_day_\\d$/.test(s.track) && !s.viaBlob && !s.mel.paused && s.mel.currentTime > 0.3`), await ev(`const s = d.sound; return s.track + ' ' + (s.mel ? s.mel.currentTime.toFixed(1) : '-')`));
 // конец записи: плавный уход и следующая тема
-await ev(`const s = d.sound; s.mel.currentTime = s.tm.end - 1.1;`);
-await page.waitForFunction(() => { const s = window.__dbg.sound; return s.track === 'radio_day_2' && !s.mel.paused && s.mel.currentTime > 0.2; }, null, { timeout: 15000 }).catch(() => {});
-ok('радио само переходит к следующей теме', await ev(`const s = d.sound; return s.track === 'radio_day_2' && !s.mel.paused && s.mel.currentTime > 0.2 && s.mel.currentTime < 8`), await ev(`const s = d.sound; return s.track + ' ' + s.mel.currentTime.toFixed(1)`));
+// (какая тема играет сейчас, зависит от того, как долго грузилась страница: сверяем со следующей за ней)
+await ev(`const s = d.sound; window.__rt = s.track; s.mel.currentTime = s.tm.end - 1.1;`);
+await page.waitForFunction(() => { const s = window.__dbg.sound; return s.track !== window.__rt && /^radio_day_/.test(s.track) && !s.mel.paused && s.mel.currentTime > 0.2; }, null, { timeout: 15000 }).catch(() => {});
+ok('радио само переходит к следующей теме', await ev(`const s = d.sound; return s.track !== window.__rt && /^radio_day_/.test(s.track) && !s.mel.paused && s.mel.currentTime > 0.2 && s.mel.currentTime < 8`), await ev(`const s = d.sound; return s.track + ' ' + s.mel.currentTime.toFixed(1)`));
 ok('и закрываются', await ev(`const c = d.car; return !c.doors[0].visible && !c.lid.visible && c.cutU.uBoxOn.value.x === 0`));
 
 // 2. клавиатура: газ и руль
@@ -811,7 +812,7 @@ ok('у входа — что там делают; детейлинг: ремон
   && byId.service.hint.includes('улучшения') && byId.service.head === 'Автосервис «Турбо»' && byId.service.items === 'tires,brakes,engine,susp' && byId.service.note.includes('детейлинг')
   && byId.garage.items === 'tires,brakes,engine,susp' && byId.garage.head === 'Гараж «У Рауля»'
   && byId.dealer2.st === 'shop' && byId.dealer2.head === 'Автосалон «Модерн»' && byId.dealer2.hint.includes('продажа машин')
-  && pm.st === 'garage' && pm.head === 'Улучшения' && pm.items === 'tires,brakes,engine,susp,repair,look' && pm.menu === 'play,settings', JSON.stringify({ pe, pm }));
+  && pm.st === 'garage' && pm.head === 'Улучшения' && pm.items === 'tires,brakes,engine,susp,repair,look' && pm.menu === 'play,rush,ach,settings', JSON.stringify({ pe, pm }));
 // 7т. Новый город: остров к югу за каналом Анхор, три моста, сквер, парк с колесом обозрения, стадион, базар; район с 4-го уровня
 const ng = await ev(`const M = d.mapInfo, I = M.ISLANDS, S = I.find(q => q.id === 'S'), A = M.ANHOR, sf = (x, z) => M.surface(x, z);
   const br = M.VBRIDGES.map(B => { const e = d.edges[B.edge], a = d.nodes[e.a], b = d.nodes[e.b]; return { i: B.i, bridge: e.bridge, from: a.j, to: b.j, x: a.x === b.x && a.x === B.x }; });
@@ -974,9 +975,10 @@ const faA = await ev(`const N = d.nodes, sf = d.surface, M = d.mapInfo, P = M.PO
     far: far ? [far.lvl, far.pois.join()] : null, surf: [sf(-380, -320), sf(-320, -296), sf(-310, -268), sf(-400, AP.RW.z), sf(-400, A.curbZ + 15), sf(-500, A.z0 + 5)].join(),
     port_c: [tp.cont || 0, tp.crane || 0, tp.truck || 0, tp.mast || 0], air_c: [ta.fence || 0, ta.car || 0, ta.b || 0], ms: d.G.farMs }`);
 // поток: машины, пущенные на мостики, доезжают до тупиков, разворачиваются и возвращаются; не стоят и не бывают в воде
+// машины соперников (c.rival) едут по своим делам — через мосты в город; здесь проверяется обычный поток
 const faB = await ev(`const T = d.traffic, N = d.nodes, E = d.edges, far = E.filter(e => e.far || e.spur), dead = new Set(N.filter(n => n.out.length === 1 && far.some(e => e.a === n.id || e.b === n.id)).map(n => n.id));
   const starts = [['PN', 'PW'], ['PN', 'PE'], ['AN', 'AW'], ['AN', 'AE']].map(([a, b]) => { const A = N.find(n => n.name === a), B = N.find(n => n.name === b); return E.find(e => (e.a === A.id && e.b === B.id) || (e.b === A.id && e.a === B.id)) ? [A, B] : null; });
-  const cars = T.cars.filter(c => !c.cop && Math.hypot(c.x - d.car.x, c.z - d.car.z) > 80).slice(0, 4), turned = new Set(); let water = 0, maxIdle = 0, idleAt = null, back = 0;
+  const cars = T.cars.filter(c => !c.cop && !c.rival && Math.hypot(c.x - d.car.x, c.z - d.car.z) > 80).slice(0, 4), turned = new Set(); let water = 0, maxIdle = 0, idleAt = null, back = 0;
   cars.forEach((c, i) => { const [A, B] = starts[i]; const e = E.find(q => (q.a === A.id && q.b === B.id) || (q.b === A.id && q.a === B.id)); if (T.lock === c) T.lock = null; for (const n of N) if (n.lock === c) n.lock = null;
     Object.assign(c, { e, from: A.id, to: B.id, s: 8, st: 'edge', next: null, turn: null, hold: null, lane: 0, nextLane: 0, v: 0, shift: 0, pass: null, idle: 0, wait: 0, flip: false }); T.place(c); c.a = Math.atan2(c.fx, c.fz); c.mesh.rotation.y = c.a; });
   for (let i = 0; i < 900; i++) { d.sim(0.1); for (const c of cars) { if (c.st === 'turn' && dead.has(c.to)) turned.add(c); if (turned.has(c) && c.st === 'edge' && dead.has(c.from)) back++; if (d.surface(c.x, c.z) === 'water') water++; if ((c.idle || 0) > maxIdle) { maxIdle = c.idle; idleAt = [Math.round(c.x), Math.round(c.z)]; } } }
@@ -1116,7 +1118,7 @@ const stA = await ev(`const S = d.style; S.off = false; S.events.length = 0; S.c
 // трамплин в порту: разгон вдоль причала, подъём, полёт, посадка — очки за прыжок
 await ev(`d.S.set.cam = 'iso'; d.G.camSnap = true; d.style.events.length = 0; window.__inp = { thr: 1, steer: 0, hand: false, abs: null }; d.input.poll = () => window.__inp; const r = d.RAMPS[0]; window.__dn = d.car.dents.length; d.car.place(r.x - r.fx * 34, r.z - r.fz * 34, r.a); d.car.vx = r.fx * 16; d.car.vz = r.fz * 16; d.G.cam.x = d.car.x; d.G.cam.z = d.car.z;`);
 await frames(page, 2);
-const stB = await ev(`const c = d.car, S = d.style, r = d.RAMPS[0]; let up = false, fly = 0, top = 0, landX = null; const j0 = S.count.jump;
+const stB = await ev(`const c = d.car, S = d.style, r = d.RAMPS.find(q => q.id === 'port'); let up = false, fly = 0, top = 0, landX = null; const j0 = S.count.jump;
   for (let i = 0; i < 120; i++) { d.sim(1 / 30); if (c.ramp) up = true; if (c.fly) { fly++; top = Math.max(top, c.air); } if (landX == null && S.count.jump > j0) landX = c.x - r.x; }
   const e = S.events.find(q => q.t === 'jump'); window.__inp.thr = 0; window.__inp.hand = true; d.sim(1.5);
   return { ramps: d.RAMPS.length, up, fly, top: +top.toFixed(2), jump: e ? [e.text, e.pts] : null, best: Math.round(S.best.jump), dents: c.dents.length - window.__dn, land: landX && Math.round(landX), told: !!d.G.rampTold }`);
@@ -1135,7 +1137,7 @@ const stE1 = await ev(slide(true)), stE0 = await ev(slide(false));
 await ev(`window.__inp = { thr: 0, steer: 0, hand: true, abs: null }; d.sim(1); d.style.off = true; d.style.events.length = 0; d.G.slowT = 0; d.G.ts = 1; d.car.place(4.8, 16, 0); d.G.cam.x = 4.8; d.G.cam.z = 16;`);
 const STJ = JSON.stringify({ stA, stB, stC, stD, stE1, stE0 });
 ok('езда со стилем: дрифт засчитан по времени заноса, проезд впритирку — по зазору и скорости; задел или прошёл далеко — не в счёт; подряд — цепочка ×1,5', !!stA.drift && stA.drift[0] === 'Дрифт 1,2 с' && stA.drift[1] && stA.drift[2] === 1 && !!stA.near && stA.near[0] === 'Впритирку!' && stA.near[1] === 1.5 && stA.near[2] && stA.extra === 0, STJ);
-ok('трамплин в порту: машина въезжает по наклону, летит выше 2 м и дальше 10 м, садится без вмятин; очки за прыжок, подсказка у трамплина', stB.ramps === 1 && stB.up && stB.fly > 15 && stB.top > 2 && !!stB.jump && /^Прыжок \d+ м$/.test(stB.jump[0]) && stB.best >= 10 && stB.best <= 30 && stB.dents === 0 && stB.told, STJ);
+ok('трамплин в порту: машина въезжает по наклону, летит выше 2 м и дальше 10 м, садится без вмятин; очки за прыжок, подсказка у трамплина', stB.ramps === 9 && stB.up && stB.fly > 15 && stB.top > 2 && !!stB.jump && /^Прыжок \d+ м$/.test(stB.jump[0]) && stB.best >= 10 && stB.best <= 30 && stB.dents === 0 && stB.told, STJ);
 ok('надбавка за стиль: пассажиру-любителю +50 % за 110 очков, строка «За стиль» на карточке; VIP — это рывок, без надбавки', stC.pts === 110 && stC.bonus === stC.want && stC.bonus > 0 && stC.sum && stC.row && stC.vipJolt === 1 && stC.vipBonus === 0 && stC.vipPts === 0, STJ);
 ok('трюк на экране: надпись с очками, звон и «вжух», мир на миг замедляется', stD.on && stD.text === 'Впритирку!' && stD.pts === '+12' && stD.chime >= 1 && stD.whoosh >= 1 && stD.slow, STJ);
 ok('занос после ручника тянется газом: боком несёт заметно дольше, чем без помощи', stE1[0] > stE0[0] * 1.3 && stE1[1] > 0.3, STJ);
@@ -1522,8 +1524,8 @@ ok('модели — полные, как до этапа 12.1 (владелец
 const fpA = await ev(`d.H.setting('fps', true); d.S.set.fps = true; return 1`); await frames(page, 2); await page.waitForTimeout(700); await frames(page, 2);
 const fpB = await ev(`const e = document.querySelector('#fps'), out = { on: !e.classList.contains('hide'), txt: e.textContent }; d.S.set.fps = false; d.H.setting('fps', false); out.off = e.classList.contains('hide');
   // автоподбор — как до 12.1: 110 медленных кадров (по 50 мс) — уровнем ниже; чёткость кадра не меняется
-  const E = d.engine, aq0 = d.G.autoQ, sq = d.S.set.quality; d.S.set.quality = 'auto'; d.applyQuality(); out.q0 = E.quality; d.G.aq = null; let t = 1e6; for (let i = 0; i < 175; i++) { t += 50; d.autoQ(t); }
-  out.q1 = E.quality; out.scale = E.scale; d.G.autoQ = aq0; d.S.set.quality = sq; d.applyQuality(); d.G.aq = null; out.back = E.quality === out.q0; return out`);
+  const E = d.engine, aq0 = d.G.autoQ, sq = d.S.set.quality, qb = E.quality; d.S.set.quality = 'auto'; d.applyQuality(); out.q0 = E.quality; d.G.aq = null; let t = 1e6; for (let i = 0; i < 175; i++) { t += 50; d.autoQ(t); }
+  out.q1 = E.quality; out.scale = E.scale; d.G.autoQ = aq0; d.S.set.quality = sq; d.applyQuality(); d.G.aq = null; out.back = E.quality === qb; return out`);
 ok('счётчик кадров: включается во вкладке «Телефон» (цифра, уровень графики) и прячется; автоподбор — как до 12.1: долго мало кадров — уровнем ниже, чёткость кадра не трогает',
   fpB.on && /^\d+ к\/с · /.test(fpB.txt) && fpB.off && fpB.q1 !== fpB.q0 && fpB.scale === 1 && fpB.back, JSON.stringify(fpB));
 // проверка скорости — из настроек; в проверках короче (0,3 с разгон, 0,7 с счёт на вид)
@@ -1548,6 +1550,66 @@ const pwA = await page.evaluate(async () => {
 ok('на экран «Домой»: у страницы есть описание приложения (имя, значки, весь экран) и хранилище файлов игры (sw.js с отпечатками моделей; в проверках не включается); код сохранения переносит игру, чужой текст не принимается',
   Array.isArray(pwA.man) && pwA.man[0] === 'Такси — Пальма-Бэй' && pwA.man[2] === 'fullscreen' && pwA.man[4] === 3 && pwA.man[5] && pwA.png && pwA.sw > 200 && pwA.swV && pwA.links.every(Boolean) && pwA.mode === 'other' && !pwA.ctl && pwA.code && pwA.bad && pwA.apply && pwA.rows === 4 && pwA.btns && pwA.back === 'pause', JSON.stringify(pwA));
 if ((await ev(`return d.G.state`)) === 'pause') await ev(`d.H.resume()`);
+// 7ае. Новое в городе (этап 12.2): голосующие на тротуаре, «Безумная смена», ночные гонки, трамплины, фламинго, награды
+const hlA = await ev(`const H = d.hail, o = d.orders, c = d.car; if (o.state !== 'free') o.cancel(); o.next = 1e9; H.reset(); d.police.on = false; d.tp('market'); c.place(c.x, c.z, c.a); d.sim(0.2);
+  let ok = false; for (let i = 0; i < 12 && !ok; i++) { ok = H.spawn(c, d.GR); if (!ok) { c.a += 0.6; } }
+  const out = { spawned: ok && !!H.p, wave: H.p && H.p.wave, zone: false }; if (!H.p) return out;
+  const p0 = H.p, st = H.poi.stop; d.sim(0.1); out.mini = !!H.p;
+  c.place(st.x, st.z, Math.atan2(H.poi.tdx || 0, H.poi.tdz || 1)); d.sim(0.4);
+  out.st = o.state; out.street = !!(o.order && o.order.street); out.same = o.pax[0] === p0; out.kmFare = o.order && +(o.order.fare / Math.max(1, (5 + 12.5 * o.order.len * 0.0025))).toFixed(2);
+  if (!o.order) return out; const s0 = d.S.stats.street || 0; o.order.time = o.order.par * 0.6; o.pay(); out.res = { street: o.result.street, n: (d.S.stats.street || 0) - s0 }; o.finish(); o.next = 1e9; return out`);
+ok('голосующие на тротуаре: впереди у бордюра человек машет рукой; остановился рядом — сел он же, без приложения (тариф ×1,15), поездка засчитана «с улицы»',
+  hlA.spawned && hlA.wave === 1 && hlA.mini && ['toPickup', 'boarding'].includes(hlA.st) && hlA.street && hlA.same && hlA.res && hlA.res.street && hlA.res.n === 1, JSON.stringify(hlA));
+const rsA = await ev(`const o = d.orders, R = d.rush; if (o.state !== 'free') o.cancel(); const m0 = d.S.money; d.S.rushBest = null; d.H.rush(); const out = { on: R.on, t0: R.t, pill: !document.querySelector('#rushp').classList.contains('hide') };
+  d.sim(0.8); out.st = o.state; out.rushOrder = !!(o.order && o.order.rush); if (!o.order) return out;
+  const t1 = R.t; o.order.time = o.order.par * 0.5; o.pay(); out.add = +(R.t - t1).toFixed(1); out.n = R.n; o.finish(); d.sim(0.8); out.next = o.state;
+  R.t = 0.05; d.sim(0.3); out.end = !R.on; out.rushFlag = o.rush; out.best = d.S.rushBest; out.card = !document.querySelector('#shiftc').classList.contains('hide') && document.querySelector('#sc-h').textContent; out.pillOff = document.querySelector('#rushp').classList.contains('hide');
+  d.ui.hideShift(); if (o.state !== 'free') o.cancel(); o.next = 1e9; return out`);
+ok('«Безумная смена»: две минуты на часах, заказ рядом приходит и принимается сам; довёз — плюс секунды; время вышло — итог с рекордом',
+  rsA.on && rsA.t0 === 120 && rsA.pill && ['toPickup', 'offer'].includes(rsA.st) && rsA.rushOrder && rsA.add >= 10 && rsA.add <= 28 && rsA.n === 1 && ['toPickup', 'offer'].includes(rsA.next) && rsA.end && !rsA.rushFlag && rsA.best && rsA.best.n === 1 && /Безумная смена/.test(rsA.card) && rsA.pillOff, JSON.stringify(rsA));
+const rcA = await ev(`const R = d.race, o = d.orders, c = d.car; if (o.state !== 'free') o.cancel(); o.next = 1e9; d.tp('market'); d.sim(0.2); R.stop('reset'); d.sim(0.05); R.events.length = 0;
+  const ok1 = R.invite(c, { lvl: 9, R: d.GR }); d.sim(0.1); const out = { inv: ok1 && R.st === 'invite', way: !!(d.G.way && d.G.way.race && d.G.way.poi === R.start), rival: R.r && R.r.id, rst: R.r && R.r.st };
+  if (!ok1) return out; const rv = R.r, k0 = rv.c.k, s = R.start.stop; c.place(s.x, s.z, s.ang || 0); d.sim(0.3); out.count = R.st; out.halt = rv.c.halt;
+  d.sim(3.3); out.go = R.st; out.k = +rv.c.k.toFixed(2); out.goal = !!rv.c.goal; out.wayFin = !!(d.G.way && d.G.way.poi === R.fin); d.hud(); out.status = document.querySelector('#st-text').textContent;
+  const m0 = d.S.money, f = R.fin.stop; c.place(f.x, f.z, f.ang || 0); d.sim(0.2); out.win = d.S.money - m0; out.wins = d.S.stats.raceWins; out.beat = !!d.S.stats.raceBeat[rv.id]; out.back = R.st; out.kBack = rv.c.k === k0; out.rstBack = rv.st; out.wayOff = !d.G.way || !d.G.way.race; return out`);
+ok('ночная гонка: соперник зовёт — стрелки к старту; встал — отсчёт, соперник ждёт рядом; «Марш!» — он едет к финишу быстрее потока; первым у финиша — премия $80, соперник снова обычный',
+  rcA.inv && rcA.way && rcA.rst === 'race' && rcA.count === 'count' && rcA.halt && rcA.go === 'go' && rcA.k === 1.55 && rcA.goal && rcA.wayFin && rcA.status === 'Гонка' && rcA.win === 80 && rcA.wins >= 1 && rcA.beat && rcA.back === 'idle' && rcA.kBack && rcA.rstBack === 'roam' && rcA.wayOff, JSON.stringify(rcA));
+const flA = await ev(`const F = d.flams, c = d.car, m0 = d.S.money, n0 = F.found; F.off = false; d.S.flam = d.S.flam.filter(i => i !== 5); const [x, z] = d.FLAM.spots[5]; c.place(x, z, 0); d.sim(0.15); F.off = true;
+  const out = { got: d.S.flam.includes(5), pay: d.S.money - m0, n: F.found, spots: d.FLAM.spots.length };
+  // все места: на земле, где можно проехать, не в стенах
+  const buf = []; out.free = d.FLAM.spots.every(([x, z]) => d.surface(x, z) !== 'water' && !d.queryColliders(x, z, 1.2, buf).some(o => o.t === 1 ? Math.hypot(x - o.x, z - o.z) < o.r + 1 : o.t === 0 ? x > o.x0 - 1 && x < o.x1 + 1 && z > o.z0 - 1 && z < o.z1 + 1 : false)); return out`);
+const rpA2 = await ev(`const c = d.car, out = { n: d.RAMPS.length, ids: d.RAMPS.map(r => r.id).join(',') }; const r = d.RAMPS.find(q => q.id === 'lake'); d.S.ramps = (d.S.ramps || []).filter(i => i !== 'lake'); const m0 = d.S.money;
+  c.place(r.x - r.fx * 28, r.z - r.fz * 28, r.a); window.__inp = { thr: 1, steer: 0, hand: false, abs: null }; d.input.poll = () => window.__inp; let fly = false;
+  for (let i = 0; i < 150 && !d.S.ramps.includes('lake'); i++) { d.sim(1 / 30); if (c.fly) fly = true; }
+  window.__inp = { thr: 0, steer: 0, hand: true, abs: null }; d.sim(1.5); out.fly = fly; out.got = d.S.ramps.includes('lake'); out.pay = d.S.money - m0; return out`);
+ok('трамплины и фламинго: трамплинов 9 (в порту и ещё восемь по городу), первый прыжок с каждого — +$20; 30 розовых фламинго на проезжих местах, подобрал — +$15',
+  flA.got && flA.pay === 15 && flA.spots === 30 && flA.free && rpA2.n === 9 && rpA2.fly && rpA2.got && rpA2.pay === 20, JSON.stringify([flA, rpA2]));
+const acA = await ev(`d.G.achT = 0; d.sim(0.1); const A = d.ach, out = { race1: !!d.S.ach.race1, trip1: !!d.S.ach.trip1 }; d.H.pause(); d.H.ach(); out.st = d.G.state; out.cards = document.querySelectorAll('#ach-list .ach').length; out.done = document.querySelectorAll('#ach-list .ach.done').length; out.cnt = A.count();
+  out.x = document.querySelector('#ach-x').textContent; d.H.achBack(); out.back = d.G.state; d.H.resume(); return out`);
+ok('награды: 21 цель с прогрессом (поездки, ночь, улица, смена на время, гонки, трамплины, трюки, фламинго…); открытая — плашка с кубком; экран «Награды» из паузы и меню',
+  acA.race1 && acA.trip1 && acA.st === 'ach' && acA.cards === 21 && acA.done === acA.cnt && acA.done >= 2 && /Фламинго: \d+ из 30/.test(acA.x) && /Трамплины: \d+ из 9/.test(acA.x) && acA.back === 'pause', JSON.stringify(acA));
+// виды с перспективой (владелец 8 декабря: «в других режимах камеры, кроме классического, отключены визуальные эффекты»)
+await ev(`window.__pf = { q: d.S.set.quality, cam: d.S.set.cam, t: d.G.time }; d.S.set.quality = 'high'; d.H.setting('quality', 'high'); d.rain(1); d.night(1); d.S.set.cam = 'chase'; d.G.camSnap = true; d.sim(0.3);`); await frames(page, 3);
+const pfA = await ev(`const u = d.engine.post.mOut.uniforms; return { post: d.engine.post.on, refl: u.uRefl.value, wetP: d.wetP.visible, iso: d.world.mats.wet.visible, n: d.wetP.userData.n }`);
+await ev(`d.S.set.cam = 'iso'; d.G.camSnap = true; d.sim(0.1);`); await frames(page, 3);
+const pfB = await ev(`const u = d.engine.post.mOut.uniforms; return { refl: u.uRefl.value, wetP: d.wetP.visible, iso: d.world.mats.wet.visible }`);
+await ev(`d.rain(0); d.night(null); d.G.time = 412; d.S.set.cam = 'follow'; d.G.camSnap = true; d.sim(0.2);`); await frames(page, 3);
+const pfC = await ev(`const u = d.engine.post.mOut.uniforms; return { mist: +u.uMist.value.toFixed(2), rays: +u.uRays.value.toFixed(2), persp: u.uPersp.value }`);
+await ev(`const k = window.__pf; d.rain(null); d.G.time = k.t; d.S.set.cam = k.cam; d.G.camSnap = true; d.S.set.quality = k.q; d.H.setting('quality', k.q); d.sim(0.1);`); await frames(page, 2);
+ok('виды «Сзади», «Следом», «Сверху» — с эффектами классики: в дождь лужи отражают город, огни отражаются в асфальте, утром дымка и тёплый свет низкого солнца',
+  (!pfA.post || pfA.refl === 2) && pfA.wetP && !pfA.iso && pfA.n > 300 && (!pfA.post || pfB.refl === 1) && !pfB.wetP && pfB.iso && (!pfA.post || (pfC.mist > 0.2 && pfC.rays > 0.2 && pfC.persp === 1)), JSON.stringify([pfA, pfB, pfC]));
+// пауза при карточке заказа: карточка не закрывает меню паузы
+await ev(`const o = d.orders; if (o.state !== 'free') o.cancel(); o.next = 0.01; d.sim(0.3); d.H.pause();`); await frames(page, 2);
+const paA = await ev(`const r = document.querySelector('#s-pause [data-a="resume"]').getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2), b = e && e.closest('[data-a]');
+  const out = { offer: d.orders.state, st: d.G.state, hit: b && b.dataset.a, tl: getComputedStyle(document.querySelector('#hud .tl')).visibility }; d.H.pause(); out.back = d.G.state; out.tl2 = getComputedStyle(document.querySelector('#hud .tl')).visibility;
+  if (d.orders.state === 'offer') d.orders.decline(); d.orders.next = 1e9; return out`);
+ok('пауза с карточкой заказа: карточка прячется, «Продолжить» нажимается; после паузы карточка на месте',
+  paA.offer === 'offer' && paA.st === 'pause' && paA.hit === 'resume' && paA.tl === 'hidden' && paA.back === 'play' && paA.tl2 === 'visible', JSON.stringify(paA));
+// новая версия игры на сайте: номер сборки другой — кнопка «Обновить»
+const nvA = await ev(`return (async () => { const out = { build: d.BUILD.length >= 6, same: await d.verCheck('<script src="app.js?v=' + d.BUILD + '"></script>') }; out.hid = document.querySelector('#newv').classList.contains('hide');
+  out.nv = await d.verCheck('<script src="app.js?v=00000000ff"></script>'); out.shown = !document.querySelector('#newv').classList.contains('hide'); d.G.newBuild = null; d.ui.newVersion(false); return out; })()`);
+ok('новая версия на сайте: игра сверяет номер сборки и показывает кнопку «Обновить»', nvA.build && nvA.same === null && nvA.hid && nvA.nv === '00000000ff' && nvA.shown, JSON.stringify(nvA));
+await ev(`d.police.on = true; delete d.input.poll; d.hail.reset(); d.race.stop('reset'); d.sim(0.05); d.orders.next = 1e9;`);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);
@@ -1589,7 +1651,7 @@ await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 600
 ok('телефон: текстуры зданий вдвое меньше', await ev(`const m = d.model('lm-rio'); return !!m && m.tex.image.width === 512 && d.world.sites.every(x => x.mesh)`), await ev(`const m = d.model('lm-rio'); return m ? String(m.tex.image.width) : 'нет модели'`));
 await page.waitForFunction(() => window.__dbg.people.folk, null, { timeout: 30000 }).catch(() => {});
 ok('телефон: текстуры людей вдвое меньше', await ev(`const T = d.people.types[0]; return !!T && T.mat.map.image.width === 256`));
-await ev(`d.engine.setQuality('low'); d.orders.next = 999; d.traffic.ghost = true; d.sched.off = true; d.car.place(0, 38, 0);`); // поток не врезается в такси посреди перекрёстка
+await ev(`d.hail.off = true; d.race.off = true; d.flams.off = true; d.engine.setQuality('low'); d.orders.next = 999; d.traffic.ghost = true; d.sched.off = true; d.car.place(0, 38, 0);`); // поток не врезается в такси посреди перекрёстка
 const client = await tctx.newCDPSession(page);
 await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 280, id: 1 }] });
 await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 230, y: 280, id: 1 }] });

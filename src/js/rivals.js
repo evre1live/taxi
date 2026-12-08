@@ -79,6 +79,7 @@ export class Rivals {
     const out = [], D = this.day();
     for (const r of this.list) {
       if (lvl >= RIV.lvl) D[r.id] = Math.min(RIV.max * 4, (D[r.id] || 0) + RIV.earn * dt); // соперники зарабатывают и где-то ещё
+      if (r.st === 'race') continue; // ночная гонка (этап 12.2): соперником правит race.js
       if (r.st === 'go') { r.t += dt; if (this.at(r)) out.push({ t: 'at', r }); else if (r.t > 150) this.free(r); }
       else if (r.st === 'pick') { r.t -= dt; if (r.t <= 0) this.free(r); }
       else if (r.st === 'cruise') { r.t += dt; if (this.at(r) || r.t > 120) this.free(r); }
@@ -96,5 +97,5 @@ export class Rivals {
   }
   // ехал к пассажиру, а тот уже сел к водителю (или заказ пропал) — едет дальше как все
   giveUp(poi) { for (const r of this.list) if (r.st === 'go' && r.poi === poi) this.free(r); }
-  reset() { for (const r of this.list) if (r.st !== 'roam') this.free(r); }
+  reset() { for (const r of this.list) if (r.st !== 'roam' && r.st !== 'race') this.free(r); }
 }

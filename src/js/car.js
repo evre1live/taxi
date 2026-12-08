@@ -302,7 +302,7 @@ export class PlayerCar {
       this.ramp = null; this.airPitch = 0;
       if (top && along > 2.5) { // слетела с верхнего края вперёд
         this.fly = true; this.vy = along * (r.h / r.l) * 1.15 + 1.0; this.air = r.h; this.flyT = 0; this.flyX = this.x; this.flyZ = this.z; this.flyTop = r.h;
-        this.events.push({ t: 'takeoff', v: along });
+        this.events.push({ t: 'takeoff', v: along, ramp: r.id || '' });
       } else this.air = 0;
     }
   }

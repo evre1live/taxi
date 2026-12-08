@@ -40,6 +40,9 @@ export const ICON = {
   hot: sv('0 0 46 46', '<circle cx="23" cy="23" r="21" fill="#441c2c" stroke="#ffc24a" stroke-width="3"/><path d="M24 7c1.6 7 9 10 9 19a10 10 0 0 1-20 0c0-4.6 2.3-7 3.8-10 .8 3 2.3 4.6 3.8 4.6C21.4 16 21.4 11.6 24 7z" fill="#ffc24a"/>'),
   rain: sv('0 0 58 52', '<path d="M16 30a10 10 0 0 1 2-20 13 13 0 0 1 25 3 9 9 0 0 1 1 17z" fill="#f8e8d2"/><path d="M19 36l-3 9M30 36l-3 9M41 36l-3 9" stroke="#f8e8d2" stroke-width="4" stroke-linecap="round"/>'),
   map: sv('0 0 58 52', '<path d="M4 14l14-6 16 6 0 32-16-6-14 6zM18 8v32M34 46l16-6V26" fill="none" stroke="#f8e8d2" stroke-width="4" stroke-linejoin="round"/><path d="M44 2c-5 0-8 4-8 8 0 6 8 13 8 13s8-7 8-13c0-4-3-8-8-8z" fill="#f8e8d2"/><circle cx="44" cy="10" r="3" fill="#34142c"/>'),
+  hand: sv('0 0 48 48', '<circle cx="24" cy="24" r="22" fill="#62eeae"/><path d="M17 33V19a2.4 2.4 0 014.8 0v8-12a2.4 2.4 0 014.8 0v12-10a2.4 2.4 0 014.8 0v12-6a2.4 2.4 0 014.8 0v9c0 6-4 10-10 10h-1c-4 0-6-2-8-5l-4-6a2.3 2.3 0 013.6-2.8z" fill="#3a1728"/>'),
+  cup: sv('0 0 48 48', '<path d="M12 6h24v8a12 12 0 01-24 0zM12 9H5c0 7 3 11 8 12M36 9h7c0 7-3 11-8 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M12 6h24v8a12 12 0 01-24 0z" fill="currentColor"/><path d="M20 28h8v7h-8zM14 40h20v4H14z" fill="currentColor"/>'),
+  stopw: sv('0 0 48 48', '<circle cx="24" cy="27" r="16" fill="none" stroke="currentColor" stroke-width="5"/><path d="M24 27V17M19 4h10M24 4v6" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>'),
   phone: sv('0 0 58 52', '<rect x="17" y="2" width="24" height="48" rx="5" fill="#f8e8d2"/><rect x="21" y="8" width="16" height="32" rx="2" fill="#3a1728"/><circle cx="29" cy="45" r="2.4" fill="#3a1728"/>'),
   gfx: sv('0 0 58 52', '<path d="M22 6l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM44 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f8e8d2"/>'),
   note: sv('0 0 58 52', '<path d="M20 40V10l28-6v30" fill="none" stroke="#f8e8d2" stroke-width="5" stroke-linejoin="round"/><ellipse cx="13" cy="41" rx="9" ry="7" fill="#f8e8d2"/><ellipse cx="41" cy="35" rx="9" ry="7" fill="#f8e8d2"/>'),
@@ -150,6 +153,9 @@ export class UI {
   <div class="pill" id="toast"></div>
   <div id="stylepop"><b id="sp-t"></b><i id="sp-k"></i></div>
   <div class="fps hide" id="fps"></div>
+  <div class="rushp hide" id="rushp">${ICON.stopw}<b id="rs-t">2:00</b><span id="rs-n">0 пасс.</span><span id="rs-sum">$0</span><i id="rs-add"></i><button class="rs-x" data-a="rushStop" aria-label="Закончить смену">×</button></div>
+  <div class="cd hide" id="cd"></div>
+  <div class="achp hide" id="achp">${ICON.cup}<div><b id="ap-n"></b><span id="ap-d"></span></div></div>
   <div class="bench hide" id="bench"><b>Проверка скорости</b><span id="bn-v"></span><div class="bn-bar"><i id="bn-fill"></i></div><button class="pill" data-a="benchStop">Отмена</button></div>
   <button class="pill rp-offer hide" id="rp-offer" data-a="replay">${ICON.play}<span>Повтор</span><i class="key">R</i></button>
   <div class="say hide" id="say"><span id="say-t"></span></div>
@@ -167,6 +173,7 @@ export class UI {
   <div class="menu-col">
     <div class="logo">ТАКСИ<div class="chk">${'<i></i>'.repeat(12)}</div><small>Пальма-Бэй · 1984</small></div>
     <button class="btn mint" data-a="play" id="m-play">Играть</button>
+    <div class="btn2"><button class="btn" data-a="rush">${ICON.stopw}На время</button><button class="btn" data-a="ach">${ICON.cup}Награды</button></div>
     <button class="btn" data-a="settings">Настройки</button>
     <div class="menu-note">Машины, улучшения и ремонт — на местах в городе: автосалон, автосервис, детейлинг</div>
     <div class="menu-stats" id="m-stats"></div>
@@ -188,7 +195,7 @@ export class UI {
 </div>
 <div class="screen" id="s-pause">
   <div class="panel pausebox"><h2>${ICON.pause}Пауза</h2>
-    <button class="btn mint" data-a="resume">Продолжить</button><button class="btn" data-a="map">Карта</button><button class="btn" data-a="photo">Фото</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="menu">В главное меню</button></div>
+    <button class="btn mint" data-a="resume">Продолжить</button><button class="btn" data-a="map">Карта</button><button class="btn" data-a="photo">Фото</button><div class="btn2"><button class="btn" data-a="rush">${ICON.stopw}На время</button><button class="btn" data-a="ach">${ICON.cup}Награды</button></div><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="menu">В главное меню</button></div>
   <div class="panel career" id="p-career"></div>
   <div class="panel curr hide" id="curr">${ICON.route}<div><b>Текущий заказ</b><span id="cu-route"></span><em id="cu-dist"></em></div></div>
 </div>
@@ -198,6 +205,11 @@ export class UI {
   <div class="ph-prev hide" id="ph-prev"><img id="ph-img" alt="Снимок"><div class="ph-act"><a class="btn mint" id="ph-save" download="palma-bay.png">Сохранить</a><button class="btn hide" data-a="photoShare" id="ph-share">Поделиться</button><button class="btn" data-a="photoBack">Ещё снимок</button></div></div>
 </div>
 <div class="screen" id="s-replay"><div class="rp-bar t"></div><div class="rp-bar b"></div><div class="rp-tag"><i></i>ПОВТОР</div><button class="pill rp-x" data-a="replayExit">Выйти</button></div>
+<div class="screen" id="s-ach">
+  <div class="set-h"><button class="back" data-a="achBack" aria-label="Назад">${ICON.back}</button><i class="bar"></i>Награды<span class="ach-sum" id="ach-sum"></span></div>
+  <div class="ach-x" id="ach-x"></div>
+  <div class="ach-list" id="ach-list"></div>
+</div>
 <div class="screen" id="s-set">
   <div id="preview"></div>
   <div class="set-h"><button class="back" data-a="back" aria-label="Назад">${ICON.back}</button><i class="bar"></i>Настройки</div>
@@ -220,7 +232,8 @@ export class UI {
   <div class="panel g-det"><h4 class="it" id="g-title"></h4><div class="pic" id="g-pic"></div><div class="look hide" id="g-look"></div><div class="lv" id="g-lv"></div><div class="dots" id="g-dots"></div><div class="cl"></div><div class="st" id="g-stat"></div><div class="pc" id="g-pct"></div><button class="btn mint" id="g-btn"></button></div>
 </div>
 <div class="screen" id="s-comic"><div class="cm-wrap" id="cm-wrap"></div></div>
-<div class="screen" id="s-help"><div class="panel helpbox"><h2>Как играть</h2><div id="help-body"></div><button class="btn mint" data-a="helpok">Поехали</button></div></div>`;
+<div class="screen" id="s-help"><div class="panel helpbox"><h2>Как играть</h2><div id="help-body"></div><button class="btn mint" data-a="helpok">Поехали</button></div></div>
+<div class="newv hide" id="newv"><span>Вышла новая версия игры</span><button data-a="update">Обновить</button></div>`;
     this.el = id => root.querySelector('#' + id);
     root.addEventListener('click', e => {
       const b = e.target.closest('[data-a]'); if (b) { H.click && H.click(); this.act(b.dataset.a); return; }
@@ -254,9 +267,11 @@ export class UI {
   screen(name) {
     this.cur = name;
     for (const s of this.root.querySelectorAll('.screen')) s.classList.toggle('on', s.id === 's-' + name);
-    this.el('hud').classList.toggle('hide', !!name && name !== 'pause' && name !== 'help'); this.root.classList.toggle('scr', !!name);
+    this.el('hud').classList.toggle('hide', !!name && name !== 'pause' && name !== 'help'); this.root.classList.toggle('scr', !!name); this.root.classList.toggle('paused', name === 'pause'); // в паузе карточки заказа над меню не висят (этап 12.2)
     if (name === 'menu') this.renderMenu(); if (name === 'settings' || name === 'set') this.renderSettings(); if (name === 'shop') this.renderShop(); if (name === 'garage') this.renderGarage();
   }
+  // новая версия игры на сайте (этап 12.2): кнопка «Обновить» вверху экрана
+  newVersion(on) { this.el('newv').classList.toggle('hide', !on); }
   loading(p, txt) { this.el('l-bar').style.width = Math.round(p * 100) + '%'; if (txt) this.el('l-txt').textContent = txt; }
   // --- HUD
   setStatus(text, sub) { this.el('st-text').textContent = text; const s = this.el('st-sub'); if (sub) { s.innerHTML = sub; s.classList.remove('hide'); } else s.classList.add('hide'); }
@@ -463,6 +478,34 @@ export class UI {
       sl.onpointerdown = (e) => { sl.setPointerCapture(e.pointerId); set(e); sl.onpointermove = set; };
       sl.onpointerup = sl.onpointercancel = () => { sl.onpointermove = null; };
     }
+  }
+  // этап 12.2: «Безумная смена» — часы, пассажиры, деньги; «+N с» за пассажира; итог — в карточке смены
+  rush(on) { this.el('rushp').classList.toggle('hide', !on); }
+  rushTime(t, n, sum) {
+    const s = Math.max(0, Math.ceil(t)), txt = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (txt !== this.rsT) { this.rsT = txt; this.el('rs-t').textContent = txt; this.el('rushp').classList.toggle('low', s <= 15); }
+    const nn = `${n} пасс.`, ss = '$' + sum; if (nn !== this.rsN) { this.rsN = nn; this.el('rs-n').textContent = nn; } if (ss !== this.rsS) { this.rsS = ss; this.el('rs-sum').textContent = ss; }
+  }
+  rushAdd(sec) { const e = this.el('rs-add'); e.textContent = '+' + sec + ' с'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+  showRush(e) {
+    const row = (t, v, cls = '') => `<div class="r2${cls ? ' ' + cls : ''}"><span>${t}</span><span>${v}</span></div>`, b = e.best;
+    this.el('sc-h').textContent = e.quit ? 'Смена на время прервана' : 'Безумная смена: время вышло';
+    this.el('sc-body').innerHTML = row('Пассажиров', e.n) + row('Заработано', '$' + e.sum) + (b ? row('Рекорд', `${b.n} пасс. · $${b.sum}`, 'best') : '')
+      + `<div class="sc-plan${e.rec ? ' ok' : ''}">${e.rec ? 'Новый рекорд!' : e.quit ? 'Рекорд не засчитан' : 'Рекорд не побит — ещё раз?'}</div><button class="btn mint sc-again" data-a="rush">${ICON.stopw}Ещё раз</button>`;
+    this.el('offer').classList.add('hide'); this.el('done').classList.add('hide');
+    const c = this.el('shiftc'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL(); this.shiftT = 14;
+  }
+  // отсчёт ночной гонки: крупно в середине экрана
+  countdown(t) { const e = this.el('cd'); e.textContent = t; e.classList.remove('hide'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(this.cdT); this.cdT = setTimeout(() => e.classList.add('hide'), t.length > 2 ? 1300 : 950); }
+  // достижение открыто: плашка с кубком
+  achPop(name, desc) { this.el('ap-n').textContent = 'Награда: ' + name; this.el('ap-d').textContent = desc; const e = this.el('achp'); e.classList.remove('hide'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(this.apT); this.apT = setTimeout(() => e.classList.add('hide'), 4200); }
+  // экран наград: список с прогрессом; вверху — фламинго, трамплины и рекорд смены
+  renderAch(list, got, total, x) {
+    this.el('ach-sum').textContent = `${got} из ${total}`;
+    this.el('ach-x').innerHTML = `<span class="fl">Фламинго: <b>${x.flam} из ${x.flamOf}</b></span><span>Трамплины: <b>${x.ramps} из ${x.rampsOf}</b></span><span>Смена на время: <b>${x.rush ? `${x.rush.n} пасс. · $${x.rush.sum}` : '—'}</b></span>`;
+    const fmt = (v, a) => (a.unit === 'км' || a.unit === 'с' ? String(Math.round(v * 10) / 10).replace('.', ',') : Math.round(v)) + (a.unit && a.unit !== '×' ? ' ' + a.unit : '');
+    this.el('ach-list').innerHTML = list.map(({ a, have, done }) => `<div class="ach${done ? ' done' : ''}"><i class="ic">${ICON.cup}</i><div class="tx"><b>${a.name}</b><span>${a.desc}</span>
+      <div class="pb"><i style="width:${Math.round(Math.min(1, have / a.need) * 100)}%"></i></div><em>${done ? 'получено' : `${a.unit === '×' ? '×' : ''}${fmt(have, a)} из ${a.unit === '×' ? '×' : ''}${fmt(a.need, a)}`}</em></div></div>`).join('');
   }
   // счётчик кадров (этап 12.1): цифра, уровень графики, чёткость; цвет — хорошо, терпимо, мало
   showFps(on) { this.el('fps').classList.toggle('hide', !on); }
