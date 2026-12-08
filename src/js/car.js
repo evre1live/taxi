@@ -58,7 +58,8 @@ export class PlayerCar {
     this.x = 0; this.z = 0; this.a = 0; this.vx = 0; this.vz = 0; this.speed = 0; this.vf = 0; this.vl = 0;
     this.steer = 0; this.roll = 0; this.pitch = 0; this.rollV = 0; this.pitchV = 0; this.bump = 0; this.bumpV = 0;
     this.locked = false; this.impact = 0; this.skid = 0; this.onWalk = false;
-    this.air = 0; this.fly = false; this.vy = 0; this.ramp = null; this.airPitch = 0; this.slideK = 0; // трамплины (этап 11.3): высота над землёй, полёт, вертикальная скорость this.wheelSpin = 0; this.wheelSpinR = 0;
+    this.wheelSpin = 0; this.wheelSpinR = 0;
+    this.air = 0; this.fly = false; this.vy = 0; this.ramp = null; this.airPitch = 0; this.slideK = 0; // трамплины (этап 11.3): высота над землёй, полёт, вертикальная скорость; slideK — занос после ручника
     this.doorOpen = [0, 0]; this.doorTarget = [0, 0]; this.lidOpen = 0; this.lidTarget = 0;
     this.id = null; this.spec = null; this.up = { tires: 0, brakes: 0, engine: 0, susp: 0 };
     this.events = [];

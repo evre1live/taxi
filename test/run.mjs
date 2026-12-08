@@ -1124,6 +1124,10 @@ ok('трамплин в порту: машина въезжает по накл�
 ok('надбавка за стиль: пассажиру-любителю +50 % за 110 очков, строка «За стиль» на карточке; VIP — это рывок, без надбавки', stC.pts === 110 && stC.bonus === stC.want && stC.bonus > 0 && stC.sum && stC.row && stC.vipJolt === 1 && stC.vipBonus === 0 && stC.vipPts === 0, STJ);
 ok('трюк на экране: надпись с очками, звон и «вжух», мир на миг замедляется', stD.on && stD.text === 'Впритирку!' && stD.pts === '+12' && stD.chime >= 1 && stD.whoosh >= 1 && stD.slow, STJ);
 ok('занос после ручника тянется газом: боком несёт заметно дольше, чем без помощи', stE1[0] > stE0[0] * 1.3 && stE1[1] > 0.3, STJ);
+// после правок 11.3: комментарий посреди строки отрезал код (заказ не убирался из предложения, колёса не крутились, колпак сидел в голове)
+const stF = await ev(`const o = d.orders; if (o.state !== 'free') o.cancel(); d.order('market', 'club', 1, false, 'normal'); o.accept(); const r = { offer: o.offer === null, from: o.lastFrom && o.lastFrom.id, spin: Number.isFinite(d.car.wheelSpin) && Number.isFinite(d.car.wheelSpinR) }; o.cancel(); o.next = 1e9;
+  const g = d.people.m.santa.geometry; g.computeBoundingBox(); r.hat = +g.boundingBox.min.y.toFixed(2); return r`);
+ok('заказ после посадки уходит из предложения, колёса крутятся, колпак — на голове, а не в ней', stF.offer && stF.from === 'market' && stF.spin && stF.hat > -0.01, JSON.stringify(stF));
 await ev(`delete d.input.poll; return 1`);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);

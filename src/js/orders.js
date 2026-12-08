@@ -67,7 +67,7 @@ export class Orders {
   }
   accept() {
     if (this.state !== 'offer') return;
-    const o = this.order = { kind: 'normal', ...this.offer, time: 0, crashes: 0, scares: 0, jolts: 0, cargo: 5, said: {}, joltCd: 0, style: 0 }; // style — очки езды со стилем за поездку this.offer = null; this.lastFrom = o.from; this.sayCd = 0;
+    const o = this.order = { kind: 'normal', ...this.offer, time: 0, crashes: 0, scares: 0, jolts: 0, cargo: 5, said: {}, joltCd: 0, style: 0 }; this.offer = null; this.lastFrom = o.from; this.sayCd = 0; // style — очки езды со стилем за поездку
     // пассажиры ждут у бордюра
     const st = o.from.stop, [ax, az] = stopAlong(st);
     this.pax = [];
