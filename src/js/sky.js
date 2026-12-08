@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const VS = `varying vec3 vDir;
 void main() { vDir = normalize((modelMatrix * vec4(position, 1.0)).xyz - cameraPosition); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }`; // всегда на дальней плоскости: ничего не заслоняет
-const FS = `uniform vec3 uZen; uniform vec3 uHor; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uNight; uniform float uTime;
+const FS = `uniform vec3 uZen; uniform vec3 uHor; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uNight; uniform float uTime; uniform float uFlash; uniform vec4 uBolt;
 varying vec3 vDir;
 float h1(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void main() {
@@ -18,6 +18,14 @@ void main() {
     vec3 q = floor(d * 260.0); float r = h1(q);
     float tw = 0.6 + 0.4 * sin(uTime * 2.0 + r * 40.0);
     c += vec3(0.85, 0.9, 1.0) * step(0.9965, r) * smoothstep(0.35, 0.8, uNight) * smoothstep(0.04, 0.3, h) * tw * 0.9;
+  }
+  // молния (этап 11.10): во вспышку светлеет всё небо, выше — сильнее; сама молния — ломаная от тучи к горизонту
+  c += vec3(0.55, 0.6, 0.8) * uFlash * (0.3 + 0.7 * smoothstep(0.0, 0.5, h));
+  if (uBolt.w > 0.5 && h > -0.01 && h < 0.42) {
+    float da = mod(atan(d.x, d.z) - uBolt.x + 3.14159265, 6.2831853) - 3.14159265, y = h / 0.42, zz = 0.0, amp = 0.06;
+    for (int i = 0; i < 4; i++) { float fi = float(i), n = 3.0 + fi * 4.0, t = y * n, a = h1(vec3(floor(t), uBolt.z, fi)), b = h1(vec3(floor(t) + 1.0, uBolt.z, fi)); zz += (mix(a, b, fract(t)) - 0.5) * amp; amp *= 0.5; }
+    float w = 0.0024 + 0.0036 * (1.0 - y), core = smoothstep(w, 0.0, abs(da - zz)), glow = exp(-abs(da - zz) / (w * 7.0));
+    c += vec3(0.82, 0.88, 1.0) * (core * 7.0 + glow * 0.6) * uBolt.y;
   }
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
@@ -32,7 +40,7 @@ function mix3(out, arr, n) { const t = n < 0.5 ? n * 2 : n * 2 - 1; _a.setHex(n 
 
 export class Sky {
   constructor() {
-    this.uni = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uTime: { value: 0 } };
+    this.uni = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector4() } };
     const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: this.uni, side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), m);
     this.mesh.name = 'sky'; this.mesh.frustumCulled = false; this.mesh.renderOrder = -1000; this.mesh.visible = false;
@@ -46,5 +54,7 @@ export class Sky {
     u.uSun.value.copy(sunDir); u.uNight.value = n;
     u.uSunCol.value.setRGB(1.0, 0.78 - 0.25 * Math.min(1, n * 2), 0.55 - 0.3 * Math.min(1, n * 2)).lerp(_a.setRGB(0.75, 0.82, 1.0), Math.max(0, n - 0.5) * 2).multiplyScalar(1 - 0.85 * rain);
   }
+  // молния в небе: b — atmos.bolt (направление, сила) или null
+  bolt(b) { const v = this.uni.uBolt.value; if (b) v.set(b.az, b.k, b.seed % 997, 1); else v.w = 0; }
   update(camera, time) { this.mesh.position.copy(camera.position); this.mesh.scale.setScalar(camera.far * 0.9); this.mesh.updateMatrixWorld(); this.uni.uTime.value = time; }
 }

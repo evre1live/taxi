@@ -91,6 +91,7 @@ export class Engine {
     U.uBill.value = iso ? 0 : 1;
     this.sky.mesh.visible = mode === 'chase';
     const f = this.scene.fog;
+    this.viewFar = far; this.mistK = -1; // туман пересчитает setMist
     if (mode === 'chase') { f.near = far * 0.36; f.far = far * 0.94; } else { f.near = 1e6; f.far = 1e6 + 1; }
     if (this.persp.far !== far) { this.persp.far = far; this.persp.updateProjectionMatrix(); }
     this.shadowDirty = true;
@@ -126,7 +127,22 @@ export class Engine {
       g(this.sun.color, 1 - 0.55 * r, 0.6 * r); g(this.fill.color, 1 - 0.2 * r, 0.5 * r); g(this.hemi.color, 1 - 0.06 * r, 0.55 * r); g(this.hemi.groundColor, 1 - 0.1 * r, 0.5 * r);
     }
     this.sun.shadow.intensity = 1 - 0.6 * r;
-    this.sky.set(n, r, this.sunDir); this.scene.fog.color.copy(this.sky.hor); // небо и дымка у горизонта (вид «сзади»)
+    this.sky.set(n, r, this.sunDir); this.scene.fog.color.copy(this.sky.hor); this.mistK = -1; // небо и дымка у горизонта (вид «сзади»); утренний туман перекрасит заново
+  }
+  // молния (этап 11.10): на миг город заливает холодный свет — рассеянный и боковой; ночью вспышка заметнее
+  setFlash(f) {
+    const k = f * (0.7 + 2.6 * this.night);
+    this.hemi.intensity = PI * (1 + 3.2 * k); this.fill.intensity = PI * (1 + 5.5 * k);
+    this.sky.uni.uFlash.value = f;
+  }
+  // утренний туман (этап 11.10) в видах с перспективой: туман сцены ближе и светлее; в классике его рисует обработка кадра
+  setMist(m, col) {
+    if (this.mode === 'iso') return;
+    if (Math.abs(m - this.mistK) < 0.002) return; this.mistK = m;
+    const f = this.scene.fog, far = this.viewFar || this.persp.far;
+    if (this.mode === 'chase') { f.near = far * (0.36 - 0.3 * m); f.far = far * (0.94 - 0.5 * m); }
+    else if (m > 0.01) { f.near = far * (0.62 - 0.45 * m); f.far = far * (1.6 - 0.75 * m); } else { f.near = 1e6; f.far = 1e6 + 1; }
+    f.color.copy(this.sky.hor).lerp(col, m);
   }
   // сила дождя 0…1: свет пересчитывается, когда она заметно изменилась
   setWeather(r) { if (Math.abs(r - (this.rain || 0)) > 0.004 || (r === 0 && this.rain)) { this.rain = r; this.setNight(this.night); return true; } return false; }

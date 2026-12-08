@@ -296,6 +296,9 @@ export class RouteFx {
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r); g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h); g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath(); }
 
 // катера, кружащие по воде; оставляют расходящиеся кольца пены
+// пена за лодками (этап 11.10): n сечений; step — секунд хода между сечениями; w0 — полуширина у кормы, spread — на сколько шире на метр;
+// len — полкорпуса (от середины до кормы) у моделей и у лодки из кода
+export const WAKE = { n: 26, step: 0.16, w0: 0.7, spread: 0.16, len: { 'bt-yacht': 6.4, 'bt-motor': 3.0, 'bt-sail': 4.4, code: 3.3 } };
 export class Boats {
   constructor(scene, water) {
     this.scene = scene; this.uni = water.userData.uni.uWake.value; this.list = []; this.rings = []; this.t = 0;
@@ -321,6 +324,23 @@ export class Boats {
     this.list.push({ m: mk(0xff8fa8), ...way({ cx: 0, cz: 348, axis: 'x', L: 112, r: 5.5, v: 6.5 }), s: 260, want: 'bt-motor' });
     this.list.push({ m: mk(0x8fd9bb), ...way({ cx: 410, cz: 0, axis: 'z', L: 92, r: 8, v: 4 }), s: 120, want: 'bt-sail' });
     this.k = 0;
+    // пена за кормой (этап 11.10): лента по пройденной дороге, расширяется и тает; по краям — «усы» волны, в середине — бурун
+    const N = WAKE.n, nb = this.list.length, pos = new Float32Array(nb * (N + 1) * 2 * 3), uv = new Float32Array(nb * (N + 1) * 2 * 2), idx = [];
+    for (let b = 0; b < nb; b++) for (let k = 0; k <= N; k++) { const o = (b * (N + 1) + k) * 2; uv.set([k / N, 0, k / N, 1], o * 2); if (k < N) idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+    const wm = new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uNight: U.uNight },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; uniform float uNight; varying vec2 vUv;
+float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1.0, 0.0)), f.x), mix(hs(i + vec2(0.0, 1.0)), hs(i + vec2(1.0, 1.0)), f.x), f.y); }
+void main(){
+  float e = 1.0 - abs(vUv.y * 2.0 - 1.0), n = vn(vec2(vUv.x * 22.0 - uTime * 1.4, vUv.y * 7.0)) * 0.6 + vn(vec2(vUv.x * 55.0 - uTime * 2.3, vUv.y * 15.0)) * 0.4;
+  float foam = (smoothstep(0.3, 0.0, e) * 0.6 * (1.0 - vUv.x) + smoothstep(0.45, 1.0, e) * (1.0 - vUv.x) * 0.95) * smoothstep(0.3, 0.72, n + 0.3 * (1.0 - vUv.x));
+  float a = foam * pow(1.0 - vUv.x, 1.6) * smoothstep(0.0, 0.06, vUv.x + 0.02) * 0.8;
+  gl_FragColor = vec4(mix(vec3(0.96, 0.98, 1.0), vec3(0.3, 0.34, 0.48), uNight), a);
+  #include <colorspace_fragment>
+}`, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    this.wake = new THREE.Mesh(g, wm); this.wake.frustumCulled = false; this.wake.renderOrder = 3; this.wake.name = 'wake'; scene.add(this.wake);
   }
   // точка дороги-«стадиона» в s метрах от начала: [x, z, куда смотрит dx, dz]
   pos(b, s) {
@@ -349,6 +369,16 @@ export class Boats {
       else { b.m.position.set(x, bob, z); b.m.rotation.y = Math.atan2(-dz, dx); b.m.rotation.z = Math.sin(this.t * 1.7 + i) * 0.04; }
       b.x = x; b.z = z;
     });
+    // пена: сечения ленты по дороге за кормой (корма — полкорпуса позади), шаг — по скорости
+    { const A = this.wake.geometry.attributes.position, P = A.array, N = WAKE.n;
+      this.list.forEach((b, bi) => {
+        const half = (WAKE.len[b.model || 'code'] || 3.3), step = b.v * WAKE.step;
+        for (let k = 0; k <= N; k++) {
+          const [x, z, dx, dz] = this.pos(b, b.s - half - k * step), w = WAKE.w0 + k * step * WAKE.spread, o = ((bi * (N + 1) + k) * 2) * 3;
+          P[o] = x - dz * w; P[o + 1] = WATER_Y + 0.04; P[o + 2] = z + dx * w; P[o + 3] = x + dz * w; P[o + 4] = WATER_Y + 0.04; P[o + 5] = z - dx * w;
+        }
+      });
+      A.needsUpdate = true; }
     // кольца следа: по очереди за каждым катером
     if (this.t - (this.last || 0) > 0.55) { this.last = this.t; const b = this.list[this.k % this.list.length]; this.rings[this.k % 4] = { x: b.x, z: b.z, t: this.t }; this.k++; }
     for (let i = 0; i < 4; i++) { const r = this.rings[i], u = this.uni[i]; if (!r) { u.w = 0; continue; } const age = this.t - r.t; u.set(r.x, r.z, 1.2 + age * 3.2, Math.max(0, 0.75 - age * 0.34)); }

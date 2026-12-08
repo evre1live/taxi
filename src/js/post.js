@@ -26,8 +26,10 @@ void main(){
 const FS_OUT = `precision highp float; varying vec2 vUv;
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom; uniform float uNight; uniform float uAspect; uniform float uVig; uniform float uGrade; uniform float uTime;
 uniform sampler2D tDepth; uniform float uRefl; uniform vec4 uHgt; uniform float uRefK; uniform float uRefMax; uniform vec3 uSky; uniform float uRain;
+uniform float uFlash; uniform float uMist; uniform vec3 uMistCol; uniform float uRays; uniform vec3 uRayCol; uniform vec3 uSunUV; uniform float uPersp; uniform float uDep; uniform vec4 uWX; uniform vec4 uWZ; uniform vec2 uRayDir;
 vec3 toS(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
 // высота точки кадра над землёй (по глубине): камера без перспективы, поэтому это простая линейная формула
 float hgt(vec2 uv){ return uHgt.x * (uv.x * 2.0 - 1.0) + uHgt.y * (uv.y * 2.0 - 1.0) + uHgt.z * (texture2D(tDepth, uv).r * 2.0 - 1.0) + uHgt.w; }
 void main(){
@@ -60,6 +62,31 @@ void main(){
     }
     c = mix(c, rf, m * 0.66);
   }
+  // Этап 11.10. Классическая камера: точка мира под пикселем — по глубине (камера без перспективы, формулы линейные).
+  if (uPersp < 0.5 && uDep > 0.5 && (uMist > 0.003 || uRays > 0.003)) {
+    vec4 nd = vec4(vUv * 2.0 - 1.0, texture2D(tDepth, vUv).r * 2.0 - 1.0, 1.0);
+    vec2 wp = vec2(dot(uWX, nd), dot(uWZ, nd)); float hh = dot(uHgt, nd);
+    // утренний туман: лежит у земли и над водой (выше 7 м его нет), клочьями, медленно плывёт
+    if (uMist > 0.003) {
+      float n = vn(wp * 0.021 + vec2(uTime * 0.012, uTime * 0.007)) * 0.62 + vn(wp * 0.057 - vec2(uTime * 0.02, 0.0)) * 0.38;
+      float m = uMist * (1.0 - smoothstep(0.3, 6.5, hh)) * (0.18 + 0.82 * smoothstep(0.3, 0.78, n));
+      c = mix(c, uMistCol, clamp(m * 0.62, 0.0, 0.6));
+    }
+    // низкое солнце: тёплый свет заливает кадр со стороны солнца (оно за краем кадра), сильнее на высоких местах — крышах и кронах
+    if (uRays > 0.003) {
+      vec2 pc = (vUv - 0.5) * vec2(uAspect, 1.0) * 2.0 / max(uAspect, 1.0);
+      float lk = smoothstep(-0.35, 1.15, dot(pc, uRayDir));
+      c += uRayCol * uRays * lk * lk * (0.75 + 0.25 * smoothstep(0.0, 12.0, hh));
+    }
+  }
+  // Камера с перспективой: лучи от солнца сквозь просветы неба (по глубине: небо — дальняя плоскость), только когда солнце низко
+  if (uPersp > 0.5 && uDep > 0.5 && uRays > 0.003 && uSunUV.z > 0.5) {
+    vec2 dv = uSunUV.xy - vUv; float acc = 0.0;
+    for (int i = 0; i < 18; i++) { vec2 p = vUv + dv * (float(i) / 18.0) * 0.92; acc += step(0.99999, texture2D(tDepth, clamp(p, 0.001, 0.999)).r) * step(abs(p.x - 0.5), 0.5) * step(abs(p.y - 0.5), 0.5); }
+    float dl = length(dv * vec2(uAspect, 1.0));
+    c += uRayCol * uRays * ((acc / 18.0) * exp(-dl * 2.2) * 5.0 + exp(-dl * 7.0) * 1.2);
+  }
+  c *= 1.0 + 0.45 * uFlash; // молния: на миг весь кадр светлее (сам свет сцены уже вспыхнул — engine.setFlash)
   vec3 b = texture2D(tBloom, vUv).rgb;
   c += b * uBloom;
   // плечо: всё, что ярче 0,8, плавно подходит к белому, а не срезается
@@ -96,7 +123,10 @@ export class Post {
     this.mUp = mk(FS_UP, { uGain: { value: 1 } }, true);
     this.mOut = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS_OUT, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
       uniforms: { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.2 }, uNight: { value: 0 }, uAspect: { value: 1 }, uVig: { value: 0.16 }, uGrade: { value: 1 }, uTime: { value: 0 },
-        tDepth: { value: null }, uRefl: { value: 0 }, uHgt: { value: new THREE.Vector4() }, uRefK: { value: 1 }, uRefMax: { value: 0.5 }, uSky: { value: new THREE.Color() }, uRain: U.uRain } });
+        tDepth: { value: null }, uRefl: { value: 0 }, uHgt: { value: new THREE.Vector4() }, uRefK: { value: 1 }, uRefMax: { value: 0.5 }, uSky: { value: new THREE.Color() }, uRain: U.uRain,
+        uFlash: { value: 0 }, uMist: { value: 0 }, uMistCol: { value: new THREE.Color() }, uRays: { value: 0 }, uRayCol: { value: new THREE.Color() }, uSunUV: { value: new THREE.Vector3() }, uPersp: { value: 0 }, uDep: { value: 0 },
+        uWX: { value: new THREE.Vector4() }, uWZ: { value: new THREE.Vector4() }, uRayDir: { value: new THREE.Vector2(1, 0) } } });
+    this.fx = { flash: 0, mist: 0, mistCol: new THREE.Color(), rays: 0, rayCol: new THREE.Color(), sun: new THREE.Vector3(0, 1, 0) }; // свет и жизнь в кадре (этап 11.10) — заполняет main.js
     this.depthOk = true; // буфер кадра с читаемой глубиной — для отражений в лужах
     this.rt = null; this.chain = [];
   }
@@ -145,10 +175,18 @@ export class Post {
     if (rf) { const e = _m.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse).elements; u.uHgt.value.set(e[1], e[5], e[9], e[13]);
       const k = (camera.top - camera.bottom) / camera.zoom / Math.max(0.2, camera.matrixWorld.elements[5]) / 2; u.uRefK.value = k; u.uRefMax.value = 15 / k;
       const rn = U.uRain.value, L = (a, b) => a + (b - a) * night; u.uSky.value.setRGB(L(0.40 + (0.29 - 0.40) * rn, 0.035), L(0.40 + (0.35 - 0.40) * rn, 0.026), L(0.43 + (0.44 - 0.43) * rn, 0.07)); }
+    // этап 11.10: вспышка, туман, лучи
+    const F = this.fx, ortho = !!camera.isOrthographicCamera;
+    u.uFlash.value = F.flash; u.uMist.value = ortho ? F.mist : 0; u.uMistCol.value.copy(F.mistCol); u.uRays.value = F.rays; u.uRayCol.value.copy(F.rayCol);
+    u.uPersp.value = ortho ? 0 : 1; u.uDep.value = this.rt.depthTexture ? 1 : 0; u.tDepth.value = this.rt.depthTexture || null;
+    if (ortho && this.rt.depthTexture && (F.mist > 0.003 || F.rays > 0.003)) { const e = _m.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse).elements;
+      u.uWX.value.set(e[0], e[4], e[8], e[12]); u.uHgt.value.set(e[1], e[5], e[9], e[13]); u.uWZ.value.set(e[2], e[6], e[10], e[14]); _q.copy(F.sun).transformDirection(camera.matrixWorldInverse); { const l = Math.hypot(_q.x, _q.y) || 1; u.uRayDir.value.set(_q.x / l, _q.y / l); } } // направление на солнце в кадре
+    if (!ortho && F.rays > 0.003) { _p.copy(camera.position).addScaledVector(F.sun, 1000); _q.copy(_p).applyMatrix4(camera.matrixWorldInverse); _p.project(camera);
+      u.uSunUV.value.set(_p.x * 0.5 + 0.5, _p.y * 0.5 + 0.5, _q.z < 0 ? 1 : 0); } else u.uSunUV.value.z = 0;
     r.setRenderTarget(null);
     if (vp) { const y = H - vp.y - vp.h; r.setScissorTest(true); r.setViewport(vp.x, y, vp.w, vp.h); r.setScissor(vp.x, y, vp.w, vp.h); } else { r.setScissorTest(false); r.setViewport(0, 0, W, H); }
     this.tri.material = this.mOut; r.render(this.tri, this.cam);
     r.autoClear = ac; r.shadowMap.autoUpdate = sm; r.shadowMap.needsUpdate = nu;
   }
 }
-const _m = new THREE.Matrix4();
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Vector3();

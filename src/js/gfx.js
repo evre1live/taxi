@@ -54,7 +54,7 @@ function patchCommon(sh, sway) {
   sh.uniforms.uTime = U.uTime; sh.uniforms.uNight = U.uNight; sh.uniforms.uWind = U.uWind; sh.uniforms.uHdr = U.uHdr;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec2 aFx;\nuniform float uTime;\nuniform float uWind;\nvarying float vGlow;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (sway ? 'if(aFx.y>0.0){ vec4 wp0 = modelMatrix * vec4(position,1.0); float ph = uTime*1.7 + wp0.x*0.23 + wp0.z*0.19; transformed.x += (sin(ph)+0.35*sin(ph*2.3+1.0))*aFx.y*0.42*uWind; transformed.z += cos(ph*0.83)*aFx.y*0.30*uWind; transformed.y += sin(ph*1.31)*aFx.y*0.10*uWind; }\n' : ''));
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (sway ? 'if(aFx.y>0.0){ vec4 wp0 = modelMatrix * vec4(position,1.0); float ph = uTime*1.7 + wp0.x*0.23 + wp0.z*0.19; transformed.x += (sin(ph)+0.35*sin(ph*2.3+1.0))*aFx.y*0.42*uWind; transformed.z += cos(ph*0.83)*aFx.y*0.30*uWind; transformed.y += sin(ph*1.31)*aFx.y*0.10*uWind; transformed.x += aFx.y*0.32*max(uWind-1.0,0.0); }\n' : ''));
 }
 
 // основной материал: цвет по вершинам (sRGB в байтах), свечение окон/неона, покачивание листвы
