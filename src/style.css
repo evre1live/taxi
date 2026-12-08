@@ -56,6 +56,20 @@ svg{display:block}
 .offer .kind.k-flight{color:#8fd0ff}.offer .kind.k-flight b{background:#8fd0ff}.offer .kind.k-cargo{color:#ffc27a}.offer .kind.k-cargo b{background:#ffc27a}
 .offer .kind.k-multi{color:#b8f07a}.offer .kind.k-multi b{background:#b8f07a}.offer .kind.k-chase{color:#ff8fa0}.offer .kind.k-chase b{background:#ff8fa0}
 .offer .kind.k-fugitive{color:#c8b0ff}.offer .kind.k-fugitive b{background:#c8b0ff}
+.offer .kind.k-reg{color:#ff9fc0}.offer .kind.k-reg b{background:#ff9fc0}.offer .kind .hearts{color:#ff7aa8;letter-spacing:.08em}
+/* ответы пассажиру (этап 11.5): кнопки внизу по центру, полоска — сколько осталось думать */
+#reply{position:absolute;left:50%;bottom:calc(var(--h)*92);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--h)*10);max-width:calc(var(--h)*980);z-index:3}
+#reply.hide{display:none}
+#reply .rp{display:flex;align-items:center;gap:calc(var(--h)*9);padding:calc(var(--h)*12) calc(var(--h)*20);border-radius:calc(var(--h)*16);border:calc(var(--h)*3) solid #ff9fc0;background:rgba(52,20,44,.92);color:var(--cream);font:inherit;font-size:calc(var(--h)*24);font-weight:600;cursor:pointer;pointer-events:auto;box-shadow:0 calc(var(--h)*4) 0 rgba(20,6,18,.45)}
+#reply .rp:active{transform:translateY(calc(var(--h)*2))}
+#reply .rp kbd{font:inherit;font-weight:700;color:#3a1728;background:#ff9fc0;border-radius:calc(var(--h)*7);padding:0 calc(var(--h)*8)}
+#reply .rpbar{flex-basis:100%;height:calc(var(--h)*6);border-radius:calc(var(--h)*3);background:rgba(52,20,44,.6);overflow:hidden}
+#reply .rpbar b{display:block;height:100%;background:#ff9fc0;transform-origin:left;transform:scaleX(1)}
+.touch #reply{bottom:calc(var(--h)*30)}
+.done .r2.mood span+span{color:var(--mint)}.done .r2.mood.neg span+span{color:#ff9a8a}
+.done .r2.reg span+span{color:#ff7aa8;letter-spacing:.06em}.done .r2.reg.up span+span{text-shadow:0 0 calc(var(--h)*8) rgba(255,122,168,.7)}
+.cr-regs{display:flex;align-items:center;gap:calc(var(--h)*8);margin-top:calc(var(--h)*8);font-size:calc(var(--h)*20);color:var(--dim)}
+.cr-regs svg{width:calc(var(--h)*20);height:calc(var(--h)*20);color:#ff7aa8;flex:none}.cr-regs b{color:var(--cream);font-weight:600}.cr-regs em{font-style:normal;color:#ff7aa8;letter-spacing:.04em}
 .offer .kind.k-story{color:#c9b4ff}.offer .kind.k-story b{background:#c9b4ff}
 .btn-accept{display:block;margin:calc(var(--h)*13) auto 0;width:calc(var(--h)*230);height:calc(var(--h)*52);border-radius:calc(var(--h)*13)!important;background:var(--mint)!important;color:#3a1728!important;font-weight:700!important;font-size:calc(var(--h)*29)!important;position:relative;overflow:hidden}
 .btn-accept i{position:absolute;left:0;bottom:0;height:calc(var(--h)*5);background:rgba(58,23,40,.45);width:100%;transform-origin:left}

@@ -16,6 +16,7 @@ export class Input {
       if (k === 'KeyH') this.fire('horn');
       if (k === 'KeyM') this.fire('mute');
       if (k === 'KeyC') this.fire('cam'); // сменить вид камеры
+      { const m = /^(?:Digit|Numpad)([1-3])$/.exec(k); if (m) { this.replyN = +m[1]; this.fire('reply'); } } // ответ пассажиру: 1–3 (этап 11.5)
       if (k === 'KeyK' || k === 'Tab') { this.fire('map'); if (k === 'Tab') e.preventDefault(); } // карта
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(k)) e.preventDefault();
     });

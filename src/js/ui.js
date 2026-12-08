@@ -2,6 +2,7 @@
 import { CARS, CAR_ORDER, PAINTS, RIMS } from './vehicles.js';
 import { S, UPG, UPG_ORDER } from './save.js';
 import { KINDS, fmtRating } from './talk.js';
+import { REGS, heartsText } from './regulars.js';
 import { taskProgress } from './career.js';
 
 const sv = (vb, body, cls = '') => `<svg viewBox="${vb}" class="${cls}" aria-hidden="true">${body}</svg>`;
@@ -38,6 +39,7 @@ export const ICON = {
   gfx: sv('0 0 58 52', '<path d="M22 6l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM44 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f8e8d2"/>'),
   note: sv('0 0 58 52', '<path d="M20 40V10l28-6v30" fill="none" stroke="#f8e8d2" stroke-width="5" stroke-linejoin="round"/><ellipse cx="13" cy="41" rx="9" ry="7" fill="#f8e8d2"/><ellipse cx="41" cy="35" rx="9" ry="7" fill="#f8e8d2"/>'),
   gift: sv('0 0 48 48', '<path d="M6 19h36v8H6zM9 27h30v16H9z" fill="currentColor"/><path d="M24 19v24" stroke="#441c2c" stroke-width="4"/><path d="M24 18c-3-8-12-9-12-3 0 4 7 4 12 3zm0 0c3-8 12-9 12-3 0 4-7 4-12 3z" fill="none" stroke="currentColor" stroke-width="3.5"/>'),
+  heart: sv('0 0 48 48', '<path d="M24 43S5 31 5 17.5C5 10.6 10.4 6 16.3 6c3.6 0 6.2 1.9 7.7 4.4C25.5 7.9 28.1 6 31.7 6 37.6 6 43 10.6 43 17.5 43 31 24 43 24 43z" fill="currentColor"/>'),
   plane: sv('0 0 48 48', '<path d="M45 22c0-2-2-3.5-4.5-3.5H30L19.5 4h-5l5.5 14.5H10L6 13.5H2.5L5.5 24 2.5 34.5H6l4-5h10L14.5 44h5L30 29.5h10.5c2.5 0 4.5-1.5 4.5-3.5z" fill="currentColor"/>'),
   crate: sv('0 0 48 48', '<rect x="5" y="9" width="38" height="31" rx="3" fill="currentColor"/><path d="M5 19.5h38M5 29.5h38M11 19.5l26 10" fill="none" stroke="#441c2c" stroke-width="3.4"/>'),
   stops: sv('0 0 48 48', '<path d="M34 3c-6 0-10.5 4.5-10.5 10.5C23.5 21 34 31 34 31s10.5-10 10.5-17.5C44.5 7.5 40 3 34 3z" fill="currentColor"/><circle cx="34" cy="13.5" r="3.8" fill="#441c2c"/><circle cx="11" cy="37" r="7" fill="currentColor"/><path d="M16 31l3.5-4M22 24l3.5-4" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>'),
@@ -69,7 +71,7 @@ const PIC = {
   engine: sv('0 0 230 230', '<ellipse cx="115" cy="208" rx="86" ry="11" fill="rgba(0,0,0,.3)"/><rect x="40" y="86" width="150" height="96" rx="12" fill="#9aa3a8"/><rect x="56" y="52" width="118" height="44" rx="8" fill="#e8452f"/><g fill="#3a2f3a"><rect x="68" y="34" width="14" height="24" rx="4"/><rect x="96" y="34" width="14" height="24" rx="4"/><rect x="124" y="34" width="14" height="24" rx="4"/><rect x="152" y="34" width="14" height="24" rx="4"/></g><circle cx="78" cy="140" r="24" fill="#3a2f3a"/><circle cx="78" cy="140" r="12" fill="#cfd6da"/><circle cx="152" cy="150" r="16" fill="#3a2f3a"/><path d="M78 116l74 18M78 164l74 2" stroke="#2a2230" stroke-width="7"/><rect x="186" y="110" width="26" height="30" rx="6" fill="#6d7880"/>'),
   susp: sv('0 0 230 230', '<ellipse cx="115" cy="210" rx="60" ry="10" fill="rgba(0,0,0,.3)"/><rect x="100" y="14" width="30" height="40" rx="8" fill="#6d7880"/><rect x="104" y="170" width="22" height="36" rx="8" fill="#6d7880"/><rect x="108" y="50" width="14" height="124" fill="#cfd6da"/><g fill="none" stroke="#62eeae" stroke-width="13" stroke-linecap="round"><path d="M72 62h86M72 90h86M72 118h86M72 146h86M72 174h86"/></g><g stroke="#3fc48c" stroke-width="8"><path d="M158 62L72 90M158 90L72 118M158 118L72 146M158 146L72 174"/></g>'),
 };
-const KIND_ICON = { rush: 'clock', tourist: 'camera', vip: 'star', fragile: 'box', gig: 'note', after: 'note', santa: 'gift', nyto: 'tree', nyfrom: 'tree', flight: 'plane', cargo: 'crate', multi: 'stops', chase: 'aim', fugitive: 'mask' };
+const KIND_ICON = { reg: 'heart', rush: 'clock', tourist: 'camera', vip: 'star', fragile: 'box', gig: 'note', after: 'note', santa: 'gift', nyto: 'tree', nyfrom: 'tree', flight: 'plane', cargo: 'crate', multi: 'stops', chase: 'aim', fugitive: 'mask' };
 const KIND_HINT = { rush: 'вовремя — +30%', tourist: 'плавно — чаевые ×2', vip: 'без ударов и рывков', fragile: 'за удары — вычет', gig: 'к «Рио» · тариф ×1,3', after: 'компания · тариф ×1,6', santa: 'подарки · тариф ×1,5', nyto: 'к ёлке · тариф ×1,3', nyfrom: 'с праздника · тариф ×1,6',
   flight: 'успеть к рейсу — +50%', cargo: 'ящик · за удары — вычет', multi: 'остановка по пути', chase: 'не упусти · тариф ×2', fugitive: 'прячься от патрулей · ×2,5' };
 // как зовётся строка надбавки или вычета на карточке итога у разных заказов
@@ -101,6 +103,8 @@ export class UI {
       <div class="r2 hide" id="dn-extra-r"><span id="dn-extra-t"></span><span id="dn-extra"></span></div>
       <div class="r2"><span>Чаевые</span><span id="dn-tip"></span></div>
       <div class="r2 hide" id="dn-style"><span>За стиль</span><span id="dn-style-v"></span></div>
+      <div class="r2 mood hide" id="dn-mood"><span>Разговор</span><span id="dn-mood-v"></span></div>
+      <div class="r2 reg hide" id="dn-reg"><span id="dn-reg-t"></span><span id="dn-reg-v"></span></div>
       <div class="r2 sty hide" id="dn-story"><span id="dn-story-t"></span><span id="dn-story-v"></span></div>
       <div class="line"></div>
       <div class="total" id="dn-total"></div>
@@ -119,6 +123,7 @@ export class UI {
   <div class="pill" id="toast"></div>
   <div id="stylepop"><b id="sp-t"></b><i id="sp-k"></i></div>
   <div class="say hide" id="say"><span id="say-t"></span></div>
+  <div class="hide" id="reply"></div>
   <div class="pill hide" id="hint"></div>
   <div id="marks"></div>
   <div id="touch">
@@ -185,6 +190,7 @@ export class UI {
       const t = e.target.closest('[data-tab]'); if (t) { H.click && H.click(); this.tab = t.dataset.tab; this.renderSettings(); }
     });
     this.el('of-btn').addEventListener('click', () => H.accept());
+    this.el('reply').addEventListener('click', e => { const b = e.target.closest('.rp'); if (b && H.reply) H.reply(+b.dataset.i); }); // ответ пассажиру (этап 11.5)
     this.el('btn-pause').addEventListener('click', () => H.pause());
     this.el('btn-cam').addEventListener('click', () => H.cam()); // классика → следом → сзади → сверху
     this.el('minimap').addEventListener('click', () => H.map && H.map()); // мини-карта открывает карту на весь экран
@@ -222,6 +228,7 @@ export class UI {
     const K = KINDS[o.kind], kd = this.el('of-kind'), ch = o.story;
     this.el('of-head').textContent = ch ? `Сюжет · глава ${ch.idx + 1} из ${ch.total}` : 'Новый заказ';
     if (ch) { kd.className = 'kind k-story'; kd.innerHTML = `${ICON.book}<b>${ch.title}</b><span>${ch.tag}</span>`; }
+    else if (o.reg && REGS[o.reg]) { const G = REGS[o.reg], h = this.H.hearts ? this.H.hearts(o.reg) : 0; kd.className = 'kind k-reg'; kd.innerHTML = `${ICON.heart}<b>${G.name}</b><span class="hearts">${heartsText(h)}</span>`; }
     else if (K && K.name) { kd.className = 'kind k-' + o.kind; kd.innerHTML = `${ICON[KIND_ICON[o.kind]]}<b>${K.name}</b><span>${KIND_HINT[o.kind]}</span>`; } else kd.className = 'kind hide';
     const c = this.el('offer'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL();
   }
@@ -235,6 +242,8 @@ export class UI {
     // оценка пассажира: звёзды, его слова, надбавка за скорость или вычет за груз, рейтинг водителя
     const st = r.stars || 5; this.el('dn-stars').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= st ? '' : 'off'}">${ICON.star}</i>`).join('');
     const q = this.el('dn-quote'); if (r.line) { q.textContent = '«' + r.line + '»'; q.classList.remove('hide'); } else q.classList.add('hide');
+    const md = this.el('dn-mood'); if (r.mood) { md.classList.remove('hide'); this.el('dn-mood-v').textContent = r.mood > 0 ? `+${Math.round(12 * r.mood)}% чаевых` : `−${Math.round(-12 * r.mood)}% чаевых`; md.classList.toggle('neg', r.mood < 0); } else md.classList.add('hide'); // разговор (этап 11.5)
+    const rg = this.el('dn-reg'); if (r.reg) { rg.classList.remove('hide'); this.el('dn-reg-t').textContent = r.reg.short; this.el('dn-reg-v').textContent = heartsText(r.reg.hearts) + (r.reg.gift ? ` · подарок +$${r.reg.gift}` : ''); rg.classList.toggle('up', r.reg.d > 0); } else rg.classList.add('hide');
     const sy = this.el('dn-style'); if (r.style > 0) { sy.classList.remove('hide'); this.el('dn-style-v').textContent = '+$' + r.style; } else sy.classList.add('hide'); // надбавка за езду со стилем (этап 11.3)
     const ex = this.el('dn-extra-r');
     if (r.bonus) { ex.classList.remove('hide'); this.el('dn-extra-t').textContent = BONUS_T[r.kind] || 'За скорость'; this.el('dn-extra').textContent = '+$' + r.bonus; }
@@ -296,6 +305,13 @@ export class UI {
   // плашка «остановитесь» или «погоня»: текст и полоска (сколько осталось)
   wanted(text, k = 1) { const e = this.el('wanted'); if (!text) { if (this.wantedOn) { this.wantedOn = false; e.classList.add('hide'); } return; } if (!this.wantedOn) { this.wantedOn = true; e.classList.remove('hide'); } if (text !== this.wantedText) { this.wantedText = text; this.el('wn-t').textContent = text; } this.el('wn-b').style.transform = `scaleX(${Math.max(0, Math.min(1, k)).toFixed(3)})`; }
   hint(html) { const e = this.el('hint'); if (!html) { e.classList.add('hide'); return; } e.innerHTML = html; e.classList.remove('hide'); }
+  // ответы пассажиру (этап 11.5): кнопки внизу (на клавиатуре — 1, 2, 3), полоска — сколько осталось думать
+  showReply(A, keys) {
+    const e = this.el('reply'); if (!A) { e.classList.add('hide'); this.replyOn = false; return; }
+    e.innerHTML = A.q.a.map((a, i) => `<button class="rp" data-i="${i}">${keys ? `<kbd>${i + 1}</kbd>` : ''}<span>${a[0]}</span></button>`).join('') + '<i class="rpbar"><b id="rp-b"></b></i>';
+    e.classList.remove('hide'); this.replyOn = true;
+  }
+  replyTime(k) { const b = this.el('rp-b'); if (b) b.style.transform = `scaleX(${Math.max(0, Math.min(1, k))})`; }
   // маркер на экране: kind = person | dest | arrow | target | arrowR | null
   mark(id, kind, x, y, rot = 0, bob = false) {
     let m = this.marks[id];
@@ -320,6 +336,7 @@ export class UI {
       <div class="cr-bar"><i style="width:${Math.round(c.k * 100)}%"></i></div>
       ${c.next ? `<div class="cr-next">Уровень ${c.lvl + 1}: ${c.next}</div>` : ''}
       ${c.story ? `<div class="cr-story">${ICON.book}<span>Сюжет: <b>${c.story.done} из ${c.story.total}</b>${c.story.next ? (c.story.next.open ? ` · дальше — «${c.story.next.title}»` : ` · дальше — с уровня ${c.story.next.lvl}`) : ' · пройден'}</span></div>` : ''}
+      ${c.regs && c.regs.length ? `<div class="cr-regs">${ICON.heart}<span>Постоянные: ${c.regs.map(q => `<b>${q.short}</b> <em>${heartsText(q.hearts)}</em>`).join(' · ')}</span></div>` : ''}
       ${D ? `<div class="cr-h">Задания на сегодня${D.streak ? `<span>дней подряд: ${D.streak}</span>` : ''}</div>
       ${D.tasks.map(t => `<div class="cr-task${t.done ? ' done' : ''}"><span class="t">${t.text}</span><span class="r">${t.done ? '✓' : '+$' + t.pay}</span><div class="tb"><i style="width:${Math.round(Math.min(1, t.have / t.need) * 100)}%"></i></div><span class="p">${t.done ? 'выполнено' : taskProgress(t)}</span></div>`).join('')}
       <div class="cr-all${D.bonus ? ' done' : ''}">${D.bonus ? 'Все задания выполнены — до завтра!' : `Все три — ещё <b>+$${c.bonusPay}</b>${left === 1 ? ' · осталось одно' : ''}`}</div>` : ''}`;

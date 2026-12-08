@@ -74,6 +74,7 @@ export const TASK_POOL = [
   [T('tips', 'Собери $20 чаевых', 20, 35, { money: true })],
   // новые заказы (этап 11.4)
   [T('multi', 'Выполни 2 заказа с заездом', 2, 35, { lvl: 2 })],
+  [T('reg', 'Подвези 2 постоянных клиентов', 2, 40, { lvl: 2 })], // этап 11.5
   [T('chase', 'Не упусти машину 2 раза', 2, 45, { lvl: 3 })],
   [T('flight', 'Успей с пассажирами на 2 рейса', 2, 50, { lvl: 6 })],
 ];
@@ -111,6 +112,7 @@ export function dailyEvent(D, ev) {
       else if (t.id === 'rush') add = r.kind === 'rush' && r.bonus > 0 ? 1 : 0;
       else if (t.id === 'fragile') add = r.kind === 'fragile' && r.cargo >= 5 ? 1 : 0;
       else if (t.id === 'multi') add = r.kind === 'multi' ? 1 : 0;
+      else if (t.id === 'reg') add = r.kind === 'reg' ? 1 : 0;
       else if (t.id === 'chase') add = r.kind === 'chase' && !r.lost ? 1 : 0;
       else if (t.id === 'flight') add = r.kind === 'flight' && r.bonus > 0 ? 1 : 0;
       else if (t.id === 'km') add = (r.len || 0) * 0.0025;

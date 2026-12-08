@@ -19,7 +19,7 @@ ok('после справки идёт игра', await ev(`return d.G.state`) =
 ok('новая игра: первый уровень, опыта нет, на сегодня три задания', await ev(`const D = d.S.daily, t = new Date(), day = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return d.S.xp === 0 && d.career.lvl === 1 && !!D && D.day === day && D.tasks.length === 3 && !D.bonus && D.streak === 0`));
 await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 999; d.weather.left = 900;`); // первый дождь отодвинут: сколько игрового времени уйдёт до проверок погоды, зависит от светофоров
 // развитие, зоны спроса, концерт и сюжет в общих проверках выключены (у них свои разделы 7ж, 7и и 7к): уровень 4 — открыты все районы и все виды пассажиров, а надбавок уровня ещё нет
-await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.style.off = true; d.story.off = true; d.S.xp = 300;`); // новогодняя ночь и очки стиля — только в своих разделах (7щ, 7ъ) // новогодняя ночь — только в своём разделе (7щ)
+await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.style.off = true; d.story.off = true; d.regulars.off = true; d.orders.talkOff = true; d.S.xp = 300;`); // новогодняя ночь и очки стиля — только в своих разделах (7щ, 7ъ) // новогодняя ночь — только в своём разделе (7щ)
 
 // 1б. модели машин из Tripo
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
@@ -928,7 +928,8 @@ const viB = await ev(`const c = d.car, V = d.mapInfo.VIA, W1 = d.nodes.find(n =>
   for (let i = 0; i < 60; i++) { d.sim(1 / 30); if (c.impactTag) hit = c.impactTag; } window.__inp = { thr: 0, steer: 0, hand: false, abs: null }; d.sim(0.5);
   return { maxEl: +maxEl.toFixed(2), wet, deck, atZ, el1, path: path.slice(0, 8), hit, el2: +(c.el || 0).toFixed(2), dx: +(c.x - V.vx).toFixed(1) }`);
 // поток: машины ездят по эстакаде и петлям, на высоте полотна; не стоят
-const viC = await ev(`const T = d.traffic, via = new Set([...d.mapInfo.VIA.edges, ...d.mapInfo.VIA.loops].map(e => e.id)), seen = new Set(), loopSeen = new Set(); let badY = 0, maxIdle = 0, n = 0, idleAt = null;
+const viC = await ev(`d.car.place(4.8, 16, 0); for (const c of d.traffic.cars) c.idle = 0; // такси после проверки отбойника стояло поперёк эстакады и запирало поток (проверка порой падала)
+  const T = d.traffic, via = new Set([...d.mapInfo.VIA.edges, ...d.mapInfo.VIA.loops].map(e => e.id)), seen = new Set(), loopSeen = new Set(); let badY = 0, maxIdle = 0, n = 0, idleAt = null;
   for (let i = 0; i < 1800; i++) { d.sim(0.1); for (const c of T.cars) { if (via.has(c.e.id) && c.st === 'edge') { seen.add(c); if (c.e.type === 'st') loopSeen.add(c); n++; const p = d.mapInfo.edgePoint(c.e, c.from, c.s, {}); if (Math.abs((c.y || 0) - p.y) > 0.05 || Math.abs(c.mesh.position.y - p.y) > 0.05) badY++; if ((c.idle || 0) > maxIdle) { maxIdle = c.idle; idleAt = [c.e.name, Math.round(c.s), d.nodes[c.to].name || c.to, c.st, c.hold ? (c.hold.name || c.hold.id) : null]; } } } }
   return { cars: seen.size, loop: loopSeen.size, n, badY, maxIdle: +maxIdle.toFixed(1), idleAt }`);
 // маршрут с пирса к галерее на Западном береге: идёт по эстакаде; автопилот довозит, не побывав в воде
@@ -1214,6 +1215,45 @@ ok('за машиной на экране: строка «За той машин
 const nwH = await ev(`const T = d.traffic, c = T.cars.find(q => q.cop && !q.hot); let n = 0; while (c.st !== 'turn' && n < 1200) { d.sim(0.1); n++; } if (c.st !== 'turn') return { skip: n };
   T.setHot(c, true); T.setHot(c, false); let err = null; try { d.sim(5); } catch (e) { err = e.message; } return { err, st: c.st, next: !!c.next || c.st === 'edge' }`);
 ok('патруль бросил погоню посреди поворота — доезжает поворот, игра не падает', !nwH.err && !nwH.skip && nwH.st && nwH.next, JSON.stringify(nwH));
+// 7ь. Ответы пассажиру и постоянные клиенты (этап 11.5)
+const rgA = await ev(`const o = d.orders, out = {}; d.regulars.off = false; o.talkOff = false; if (o.state !== 'free') o.cancel(); d.rain(0); d.night(0); d.sim(0.1); d.S.regs = {}; d.regulars.last = {};
+  o.remain = 2.5; d.tp('market'); d.ride('market', 'light', 1, false, 'normal'); d.sim(0.4); o.order.pers = 'talk'; o.order.askRoll = 1; out.r0 = Math.round(o.order.r0 || 0);
+  d.sim(5); d.tp('light', 70); d.sim(1.2); out.ask = !!o.ask; out.bubble = document.querySelector('#say-t').textContent === (o.ask && o.ask.q.text);
+  const rp = document.querySelector('#reply'); out.ui = { vis: !rp.classList.contains('hide'), n: rp.querySelectorAll('.rp').length, kbd: rp.querySelectorAll('kbd').length };
+  const q = o.ask && o.ask.q, want = q ? Math.max(-2, Math.min(2, q.a[0][1].talk || 0)) : 9; d.input.replyN = 1; d.input.fire('reply'); out.mood = o.order.mood === want; out.closed = rp.classList.contains('hide') && !o.ask; out.react = o.lastLine && o.lastLine.set === 'react';
+  o.cancel(); d.tp('market'); d.ride('market', 'light', 1, false, 'normal'); d.sim(0.2); o.order.pers = 'talk'; o.askNow(); d.sim(7.6); out.silent = { mood: o.order.mood, line: o.lastLine && o.lastLine.text, open: !!o.ask };
+  o.order.pers = 'fun'; o.askNow(); const qi = o.ask.q.a.findIndex(a => (a[1].fun || 0) > 0); if (qi >= 0) { document.querySelector('#reply .rp[data-i="' + qi + '"]').click(); } out.tap = qi < 0 || o.order.mood > -1; o.cancel();
+  const base = { kind: 'normal', fare: 30, time: 10, par: 60, crashes: 0, scares: 0, jolts: 0 }, R = (x) => d.rateTrip({ ...base, ...x }, 0, 4.7);
+  out.rate = { t0: R({}).tip, tP: R({ mood: 2 }).tip, tN: R({ mood: -2 }).tip, sN: R({ mood: -2 }).stars, sP: R({ mood: 2, crashes: 1 }).stars, s1: R({ crashes: 1 }).stars, tH: R({ hearts: 3 }).tip, raw: 30 * 0.2 }; // тариф × 20 % при рейтинге 4,7 и обычной подвеске
+  o.next = 1e9; return out`);
+const RGA = JSON.stringify(rgA);
+ok('вопрос пассажира: облачко и 2–3 ответа внизу (клавиши 1–3, на телефоне — кнопки), ответ меняет настроение по характеру, пассажир отвечает; промолчал — тоже ответ',
+  rgA.r0 > 150 && rgA.ask && rgA.bubble && rgA.ui.vis && rgA.ui.n >= 2 && rgA.ui.kbd === rgA.ui.n && rgA.mood && rgA.closed && rgA.react && rgA.silent.mood === -1 && rgA.silent.line === 'Что, совсем не разговариваете?' && !rgA.silent.open && rgA.tap, RGA);
+ok('настроение поездки: ±12 % чаевых за ступень, на краях — звезда; сердечко постоянного клиента — +10 % чаевых',
+  rgA.rate.tP === Math.round(rgA.rate.raw * 1.24) && rgA.rate.tN === Math.round(rgA.rate.raw * 0.76) && rgA.rate.sN === 4 && rgA.rate.sP === rgA.rate.s1 + 1 && rgA.rate.tH === Math.round(rgA.rate.raw * 1.3), RGA);
+const rgB = await ev(`const o = d.orders, out = {}; d.S.regs = {}; d.regulars.last = {}; d.S.xp = 300;
+  o.forceReg = 'rosa'; o.makeOffer(); o.forceReg = null; const f = o.offer; out.offer = f.kind === 'reg' && f.reg === 'rosa' && d.REGS.rosa.homes.includes(f.from.id) && d.REGS.rosa.dests.includes(f.to.id) && f.n === 1;
+  out.card = document.querySelector('#of-kind b').textContent + '|' + document.querySelector('#of-kind .hearts').textContent + '|' + document.querySelector('#of-kind').className;
+  d.tp(f.from.id); o.accept(); out.look = o.pax[0].look.hat === 'straw' && o.pax[0].look.legs === 'dress'; for (const p of o.pax) { p.inCar = true; p.vis = false; } o.set('ride'); o.order.helloT = 0.3; d.sim(0.5); out.meet = o.lastLine && o.lastLine.text;
+  o.order.time = 10; o.pay(); out.h1 = o.result.reg && o.result.reg.hearts; out.saved = d.S.regs.rosa && d.S.regs.rosa.trips === 1; d.ui.showDone(o.result); out.row = document.querySelector('#dn-reg').textContent; o.finish();
+  o.forceReg = 'rosa'; o.makeOffer(); o.forceReg = null; d.tp(o.offer.from.id); o.accept(); for (const p of o.pax) { p.inCar = true; p.vis = false; } o.set('ride'); o.order.helloT = 0.3; d.sim(0.5); out.hello = o.lastLine && o.lastLine.text; out.hearts = o.order.hearts;
+  o.order.crashes = 3; o.order.time = 10; o.pay(); out.drop = o.result.reg.hearts; o.finish();
+  d.S.regs.rosa.hearts = 4; const m0 = d.S.money; d.ride('market', 'park', 1, false, 'reg'); o.order.reg = 'rosa'; o.order.hearts = 4; o.order.time = 10; o.pay(); out.gift = { g: o.result.reg.gift, h: o.result.reg.hearts, got: d.S.money - m0 === o.result.total && o.result.total >= 60 }; o.finish();
+  d.ride('market', 'park', 1, false, 'reg'); o.order.reg = 'rosa'; o.order.hearts = 5; o.order.time = 10; o.pay(); out.gift2 = o.result.reg.gift; o.finish();
+  // кто звонит: уровень и район водителя, пауза между звонками одного и того же
+  d.regulars.last = {}; let lvl1 = new Set(); for (let i = 0; i < 80; i++) { const g = d.regulars.pick(Math.random, 1, { x: d.poiById('market').stop.x, z: d.poiById('market').stop.z }); if (g) lvl1.add(g.id); }
+  d.regulars.last.rosa = d.regulars.t; let again = 0; for (let i = 0; i < 40; i++) { const g = d.regulars.pick(Math.random, 1, { x: d.poiById('market').stop.x, z: d.poiById('market').stop.z }); if (g && g.id === 'rosa') again++; }
+  out.lvl1 = [...lvl1].sort().join(); out.again = again; d.regulars.last = {};
+  d.ui.renderCareer('p-career'); out.panel = (document.querySelector('#p-career .cr-regs') || {}).textContent || '';
+  const D = { tasks: [{ id: 'reg', need: 2, have: 0 }] }; d.dailyEvent(D, { t: 'trip', r: { kind: 'reg', total: 9 } }); d.dailyEvent(D, { t: 'trip', r: { kind: 'normal', total: 9 } }); out.task = D.tasks[0].have;
+  d.regulars.off = true; o.talkOff = true; o.next = 1e9; return out`);
+const RGB = JSON.stringify(rgB);
+ok('постоянный клиент: звонит из своих мест к своим, на карточке — имя и сердечки, свой облик; при знакомстве представляется, потом здоровается по-свойски',
+  rgB.offer && rgB.card === 'Сеньора Роза|♡♡♡♡♡|kind k-reg' && rgB.look && rgB.meet === 'Я Роза, меня весь рынок знает. Запомни меня, сынок!' && rgB.hello === 'Опять ты, сынок! Вот радость.' && rgB.hearts === 1, RGB);
+ok('сердечки: хорошая поездка — +1 (строка на карточке итога), плохая — −1; на пятом — подарок $60 один раз; запоминаются в сохранении',
+  rgB.h1 === 1 && rgB.saved && rgB.row === 'Роза♥♡♡♡♡' && rgB.drop === 0 && rgB.gift.g === 60 && rgB.gift.h === 5 && rgB.gift.got && rgB.gift2 === 0, RGB);
+ok('кто звонит: на первом уровне — только Роза и Марко, тот же клиент не звонит чаще раза в две с половиной минуты; на паузе — список знакомых; задание дня «постоянные клиенты»',
+  rgB.lvl1 === 'marco,rosa' && rgB.again === 0 && rgB.panel.startsWith('Постоянные: Роза') && rgB.task === 1, RGB);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);

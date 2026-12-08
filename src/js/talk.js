@@ -4,6 +4,7 @@
 import { DMG } from './rules.js';
 import { kindOpen } from './career.js';
 import { NY, SANTA_LOOK } from './ny.js';
+import { REGS, TALK, REG } from './regulars.js';
 
 // w — как часто попадается (из 100); parK — во сколько раз больше обычного времени на дорогу; fareK — надбавка к тарифу;
 // cast — кто приходит (вид человека, см. castOf в people.js); n — сколько человек; look — облик первого пассажира.
@@ -33,6 +34,8 @@ export const KINDS = {
   multi: { w: 7, name: 'С заездом', hint: 'По пути — остановка: пассажир выскочит на минутку. Тариф за весь путь ×1,15.', fareK: 1.15, n: [1, 2] },
   chase: { w: 5, name: 'За той машиной!', hint: 'Держись за машиной ближе 60 м, пока она не встанет. Тариф ×2; упустил — заплатят за проеханное.', fareK: 2, n: [1, 1], nolug: true,
     look: { cast: 'suit', legs: 'pants', hat: 'fedora', glasses: true, hairLong: false } },
+  // постоянный клиент (regulars.js): сам не выпадает — звонит знакомый; имя и сердечки — на карточке
+  reg: { w: 0, name: 'Постоянный клиент', hint: 'Знакомый пассажир: хорошая поездка — сердечко, с сердечками — больше чаевых.', fareK: 1.1, n: [1, 1] },
   fugitive: { w: 0, night: 4, name: 'Беглец', hint: 'Его ищет полиция: не попадайся патрулям на глаза. Довёз — тариф ×2,5; поймали — штраф, а он сбежит.', fareK: 2.5, parK: 1.6, n: [1, 1], nolug: true,
     look: { cast: 'guy', legs: 'pants', hat: 'cap', hatCol: 0x2a2230, glasses: true, top: 0x2a2a3a, bottom: 0x2a2a3a, hairLong: false } },
 };
@@ -98,6 +101,7 @@ export const TEXT_LINES = {
 };
 // реплика для заказа: { id — номер записи голоса, text }; i — какой из вариантов (у «в пути» их может быть два)
 export function lineFor(o, key, i = 0) {
+  if (o.reg && REGS[o.reg] && REGS[o.reg].lines[key]) { const L = REGS[o.reg].lines[key]; return { id: 'reg_' + o.reg + '_' + key, text: L[Math.min(i, L.length - 1)], set: 'reg', key }; } // постоянный клиент говорит своё
   if (o.story && o.story.lines && o.story.lines[key]) { const L = o.story.lines[key], k = Math.min(i, L.length - 1); return { id: 'st' + (o.story.idx + 1) + '_' + key + (k ? String(k + 1) : ''), text: L[k], set: 'story', key }; } // глава сюжета говорит своё
   const set = o.kind && o.kind !== 'normal' ? o.kind : o.female ? 'f' : 'm', T = LINES[set] || TEXT_LINES[set], L = T && T[key];
   if (!L || !L.length) return null;
@@ -120,6 +124,7 @@ export function rateTrip(o, susp, rating) {
   else if (kind === 'flight') { if (missed) stars -= 3; }
   else if (kind === 'chase') { if (lost) stars -= 3; }                   // за той машиной: время не в счёт, в счёт — не упустил ли
   else if (kind !== 'tourist' && late > 0.15) stars -= late > 0.6 ? 2 : 1;
+  const mood = Math.max(-2, Math.min(2, o.mood || 0)); stars += mood >= 2 ? 1 : mood <= -2 ? -1 : 0; // разговор (этап 11.5): на краях — звезда
   if (box) stars -= (5 - cargo) + o.scares * 0.5;        // у груза счёт один: сколько осталось целым
   else stars -= o.crashes * (kind === 'vip' ? 2 : 1) + o.scares * 0.5;
   if (kind === 'tourist' || kind === 'vip') stars -= Math.min(2, jolts * 0.5);
@@ -128,7 +133,7 @@ export function rateTrip(o, susp, rating) {
   let comfort = Math.max(0, 1 - 0.25 * o.crashes - 0.1 * o.scares);
   if (kind === 'tourist' || kind === 'vip') comfort = Math.max(0, comfort - 0.12 * jolts);
   if (kind === 'vip' && o.crashes) comfort = 0;
-  let tip = o.fare * (0.2 + 0.05 * susp) * (0.3 + 0.7 * speedK) * comfort * (K.tipK || 1) * rateTipK(rating) * (1 - DMG.tips * Math.min(1, o.dmg || 0)) * (o.perkTip || 1); // perkTip — надбавка уровня водителя
+  let tip = o.fare * (0.2 + 0.05 * susp) * (0.3 + 0.7 * speedK) * comfort * (K.tipK || 1) * rateTipK(rating) * (1 - DMG.tips * Math.min(1, o.dmg || 0)) * (o.perkTip || 1) * (1 + TALK.K * mood) * (1 + REG.tipK * (o.hearts || 0)); // perkTip — надбавка уровня водителя; разговор и сердечки постоянного клиента
   if ((kind === 'rush' && late > 0) || missed || lost) tip = 0;
   if (kind === 'fragile') tip = cargo >= 5 ? tip * 1.5 : 0;
   if (K.cargo) tip = cargo >= 5 ? tip : 0;
