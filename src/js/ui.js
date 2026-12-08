@@ -31,6 +31,9 @@ export const ICON = {
   cop: sv('0 0 48 52', '<path d="M24 3l19 7v14c0 13-8 21-19 26C13 45 5 37 5 24V10z" fill="currentColor"/><path d="M24 14l3.3 6.8 7.5 1-5.4 5.2 1.3 7.4L24 30.9l-6.7 3.5 1.3-7.4-5.4-5.2 7.5-1z" fill="#441c2c"/>'),
   paint: sv('0 0 64 64', '<rect x="5" y="6" width="44" height="19" rx="5" fill="currentColor"/><path d="M49 15h8v18H33v8" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="26" y="39" width="13" height="21" rx="4" fill="currentColor"/>', 'i'),
   repair: sv('0 0 64 64', '<path d="M41 6a15 15 0 00-14 20L6 47a6 6 0 008 9l21-21a15 15 0 0020-14l-9 9-9-3-3-9 9-9a15 15 0 00-3-3z" fill="currentColor"/><circle cx="12" cy="52" r="3" fill="var(--bgc,#3c1a2b)"/>', 'i'),
+  wash: sv('0 0 64 64', '<path d="M32 4c6 10 14 17 14 27a14 14 0 0 1-28 0c0-10 8-17 14-27z" fill="currentColor"/><circle cx="12" cy="46" r="6" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="52" cy="50" r="8" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="26" cy="58" r="3.5" fill="currentColor"/><path d="M26 28a7 7 0 0 0 6 9" fill="none" stroke="var(--bgc,#3c1a2b)" stroke-width="3.5" stroke-linecap="round"/>', 'i'),
+  dirt: sv('0 0 48 48', '<path d="M24 5c5 0 7 5 11 6s9 1 9 7-4 7-4 11 3 6 0 10-8 2-12 4-7 3-11 0-2-7-6-9-7-4-6-9 5-6 5-10 2-10 8-10c3 0 4 0 6 0z" fill="#a8794f"/><circle cx="18" cy="20" r="3" fill="#7a5234"/><circle cx="29" cy="29" r="4" fill="#7a5234"/><circle cx="33" cy="16" r="2.2" fill="#7a5234"/>'),
+  play: sv('0 0 48 48', '<path d="M14 7l28 17-28 17z" fill="currentColor"/>'),
   moon: sv('0 0 48 48', '<path d="M31 4a21 21 0 1 0 13 30A17 17 0 0 1 31 4z" fill="#f8e8d2"/><circle cx="38" cy="12" r="2.2" fill="#f8e8d2"/><circle cx="43" cy="22" r="1.6" fill="#f8e8d2"/>'),
   flame: sv('0 0 48 48', '<path d="M25 2c2 9 12 13 12 25a13 13 0 0 1-26 0c0-6 3-9 5-13 1 4 3 6 5 6 1-6 1-12 4-18z" fill="#ffc24a"/><path d="M24 44a7 7 0 0 1-7-7c0-4 4-6 5-10 4 3 9 6 9 10a7 7 0 0 1-7 7z" fill="#ff7d4a"/>'),
   gig: sv('0 0 46 46', '<circle cx="23" cy="23" r="21" fill="#441c2c" stroke="#ff8fd0" stroke-width="3"/><path d="M19 31V14l14-3v16" fill="none" stroke="#ff8fd0" stroke-width="3.4" stroke-linejoin="round"/><ellipse cx="15.5" cy="31.5" rx="4.8" ry="3.8" fill="#ff8fd0"/><ellipse cx="29.5" cy="27.5" rx="4.8" ry="3.8" fill="#ff8fd0"/>'),
@@ -70,6 +73,7 @@ export const ICON = {
   susp: sv('0 0 64 64', '<g transform="rotate(35 32 32)"><rect x="27" y="2" width="10" height="12" rx="3" fill="currentColor"/><rect x="27" y="50" width="10" height="12" rx="3" fill="currentColor"/><path d="M20 16h24M20 24h24M20 32h24M20 40h24M20 48h24" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M44 16L20 24M44 24L20 32M44 32L20 40M44 40L20 48" stroke="currentColor" stroke-width="3"/></g>', 'i'),
 };
 const PIC = {
+  wash: sv('0 0 230 230', '<ellipse cx="115" cy="206" rx="84" ry="12" fill="rgba(0,0,0,.3)"/><path d="M30 150c0-22 10-30 28-32l22-36c5-8 12-10 20-10h46c10 0 16 4 22 12l22 30c14 2 20 12 20 28v22c0 6-4 10-10 10H40c-6 0-10-4-10-10z" fill="#f7b731"/><path d="M92 86h30v30H74zM132 86h20l20 30h-40z" fill="#441c2c"/><circle cx="72" cy="182" r="16" fill="#441c2c"/><circle cx="158" cy="182" r="16" fill="#441c2c"/><g fill="#fff6ea" opacity=".92"><circle cx="60" cy="130" r="13"/><circle cx="82" cy="140" r="9"/><circle cx="150" cy="128" r="15"/><circle cx="176" cy="146" r="10"/><circle cx="112" cy="152" r="11"/><circle cx="196" cy="118" r="7"/></g><g fill="#7fe0f0"><path d="M58 26c5 9 10 13 10 20a10 10 0 0 1-20 0c0-7 5-11 10-20z"/><path d="M112 14c5 9 10 13 10 20a10 10 0 0 1-20 0c0-7 5-11 10-20z"/><path d="M168 30c5 9 10 13 10 20a10 10 0 0 1-20 0c0-7 5-11 10-20z"/></g>'),
   repair: sv('0 0 230 230', '<ellipse cx="115" cy="206" rx="84" ry="12" fill="rgba(0,0,0,.3)"/><path d="M30 150c0-22 10-30 28-32l22-36c5-8 12-10 20-10h46c10 0 16 4 22 12l22 30c14 2 20 12 20 28v22c0 6-4 10-10 10H40c-6 0-10-4-10-10z" fill="#f7b731"/><path d="M92 86h30v30H74zM132 86h20l20 30h-40z" fill="#441c2c"/><path d="M60 136l14 12-10 14 16 10" fill="none" stroke="#b8791a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="72" cy="176" r="20" fill="#2a2230"/><circle cx="72" cy="176" r="9" fill="#cfd6da"/><circle cx="164" cy="176" r="20" fill="#2a2230"/><circle cx="164" cy="176" r="9" fill="#cfd6da"/><g transform="translate(150 22) rotate(38)"><rect x="-7" y="18" width="14" height="60" rx="5" fill="#cfd6da"/><path d="M-16 0a16 16 0 0132 0v10l-9 8h-14l-9-8z" fill="#cfd6da"/><rect x="-6" y="-4" width="12" height="12" fill="#3c1a2b"/></g>'),
   tires: sv('0 0 230 230', '<ellipse cx="115" cy="205" rx="80" ry="12" fill="rgba(0,0,0,.3)"/><circle cx="115" cy="110" r="96" fill="#2a2230"/><circle cx="115" cy="110" r="96" fill="none" stroke="#4a3f50" stroke-width="10" stroke-dasharray="6 9"/><circle cx="115" cy="110" r="62" fill="#cfd6da"/><circle cx="115" cy="110" r="50" fill="#eef2f4"/><g fill="#8c949a"><circle cx="115" cy="76" r="9"/><circle cx="147" cy="99" r="9"/><circle cx="135" cy="137" r="9"/><circle cx="95" cy="137" r="9"/><circle cx="83" cy="99" r="9"/></g><circle cx="115" cy="110" r="14" fill="#6d7880"/>'),
   brakes: sv('0 0 230 230', '<ellipse cx="115" cy="205" rx="80" ry="12" fill="rgba(0,0,0,.3)"/><circle cx="115" cy="110" r="92" fill="#cfd6da"/><circle cx="115" cy="110" r="92" fill="none" stroke="#9aa3a8" stroke-width="5" stroke-dasharray="3 14"/><circle cx="115" cy="110" r="40" fill="#8c949a"/><circle cx="115" cy="110" r="16" fill="#3a2f3a"/><path d="M150 26a92 92 0 0152 70l-34 8a58 58 0 00-30-44z" fill="#e8452f"/><g fill="#3a2f3a"><circle cx="115" cy="84" r="6"/><circle cx="141" cy="110" r="6"/><circle cx="115" cy="136" r="6"/><circle cx="89" cy="110" r="6"/></g>'),
@@ -82,6 +86,16 @@ const KIND_HINT = { rush: 'вовремя — +30%', tourist: 'плавно — 
 // как зовётся строка надбавки или вычета на карточке итога у разных заказов
 const BONUS_T = { flight: 'Успел на рейс' }, CUT_T = { cargo: 'Побитый груз', flight: 'Рейс улетел', chase: 'Упустили' };
 const routeText = (o) => o.via ? `${o.from.short} → ${o.via.short} → ${o.to.short}` : `${o.from.short} → ${o.to.short}`;
+// Приложение такси (этап 11.11): пассажир в карточке заказа — имя, буква в кружке, рейтинг. Имя — от адресов и цены (случайные числа
+// заказов не тратятся: от них зависит, какие заказы придут); у постоянного клиента — его имя
+const PAX_NAMES = ['Анна', 'Карлос', 'Мария', 'Диего', 'София', 'Лукас', 'Изабелла', 'Марко', 'Валерия', 'Хуан', 'Камила', 'Андрес', 'Елена', 'Пабло', 'Нина', 'Рафаэль', 'Ольга', 'Тони', 'Лаура', 'Мигель', 'Ирина', 'Хорхе', 'Дарья', 'Луис'];
+const PAX_COLS = ['#ff8fa8', '#8fd9bb', '#7fc8ff', '#ffc94a', '#c9a0ff', '#ffb08f'];
+export function paxOf(o) {
+  const key = `${o.from.id}|${o.to.id}|${o.fare}|${o.n}|${o.kind}`; let h = 2166136261; for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  const reg = o.reg && REGS[o.reg], name = reg ? reg.short || reg.name : o.story ? (o.story.who || 'Пассажир') : PAX_NAMES[h % PAX_NAMES.length];
+  return { name, more: Math.max(0, (o.n || 1) - 1), col: PAX_COLS[(h >>> 8) % PAX_COLS.length], rating: (4.5 + ((h >>> 12) % 6) / 10).toFixed(1).replace('.', ',') };
+}
+const routeHTML = (o) => { const pt = (cls, p) => `<span class="pt ${cls}">${p.short}</span>`, sep = '<span class="sep"> → </span>'; return pt('a', o.from) + sep + (o.via ? pt('v', o.via) + sep : '') + pt('b', o.to); };
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 
 export class UI {
@@ -93,9 +107,11 @@ export class UI {
     <div class="pill status" id="status">${ICON.taxi}<i class="bar"></i><span id="st-text">Свободен</span></div>
     <div class="sub hide" id="st-sub"></div>
     <div class="card offer hide" id="offer">
+      <div class="app"><span class="lg">${ICON.taxi.replace('<svg', '<svg style="width:calc(var(--h)*40);height:calc(var(--h)*19)"')}</span><b>Пальма Такси</b><span class="clk" id="of-clk"></span></div>
       <div class="row">${ICON.taxi.replace('<svg', '<svg style="width:calc(var(--h)*84);height:calc(var(--h)*40)"')}<i class="bar"></i><span id="of-head">Новый заказ</span></div>
+      <div class="pax" id="of-pax"></div>
       <div class="line"></div>
-      <div class="row route">${ICON.pin}<span id="of-route"></span></div>
+      <div class="row route" id="of-route"></div>
       <div class="meta" id="of-meta"></div>
       <div class="kind hide" id="of-kind"></div>
       <div class="riv hide" id="of-riv"></div>
@@ -104,12 +120,14 @@ export class UI {
     <div class="card shiftc hide" id="shiftc"><div class="row"><span class="chk">${ICON.check}</span><span id="sc-h">Итог смены</span></div><div id="sc-body"></div><div class="sc-x">коснитесь, чтобы закрыть</div></div>
     <div class="card done hide" id="done">
       <div class="row"><span class="chk">${ICON.check}</span><span>Заказ выполнен</span></div>
+      <div class="pax hide" id="dn-pax"></div>
       <div class="stars" id="dn-stars"></div>
       <div class="quote hide" id="dn-quote"></div>
       <div class="r2"><span>Поездка</span><span id="dn-fare"></span></div>
       <div class="r2 hide" id="dn-extra-r"><span id="dn-extra-t"></span><span id="dn-extra"></span></div>
       <div class="r2"><span>Чаевые</span><span id="dn-tip"></span></div>
       <div class="r2 hide" id="dn-style"><span>За стиль</span><span id="dn-style-v"></span></div>
+      <div class="r2 dirt hide" id="dn-dirt"><span>Грязная машина: чаевые</span><span id="dn-dirt-v"></span></div>
       <div class="r2 mood hide" id="dn-mood"><span>Разговор</span><span id="dn-mood-v"></span></div>
       <div class="r2 reg hide" id="dn-reg"><span id="dn-reg-t"></span><span id="dn-reg-v"></span></div>
       <div class="r2 beat hide" id="dn-beat"><span id="dn-beat-t"></span><span id="dn-beat-v"></span></div>
@@ -122,7 +140,7 @@ export class UI {
     </div>
   </div>
   <div class="pill money" id="money"><em>$</em><span id="money-v">0</span></div>
-  <div class="pill fuel" id="fuel" title="Топливо"><span id="fuel-i">${ICON.fuel}</span><div class="fbars"><div class="fbar"><i id="fuel-v"></i></div><div class="fbar bat hide" id="fuel-b2"><i id="fuel-v2"></i></div></div></div>
+  <div class="pill fuel" id="fuel" title="Топливо"><span id="fuel-i">${ICON.fuel}</span><div class="fbars"><div class="fbar"><i id="fuel-v"></i></div><div class="fbar bat hide" id="fuel-b2"><i id="fuel-v2"></i></div></div><span class="dirt hide" id="dirt-i" title="Машина грязная: чаевых меньше">${ICON.dirt}</span></div>
   <div class="pill cop hide" id="cop" title="Патруль рядом">${ICON.cop}</div>
   <div class="pill wanted hide" id="wanted"><span id="wn-t"></span><div class="wbar"><i id="wn-b"></i></div></div>
   <button class="pill" id="btn-pause" aria-label="Пауза">${ICON.pauseS}</button>
@@ -130,6 +148,7 @@ export class UI {
   <canvas id="minimap" width="392" height="396"></canvas>
   <div class="pill" id="toast"></div>
   <div id="stylepop"><b id="sp-t"></b><i id="sp-k"></i></div>
+  <button class="pill rp-offer hide" id="rp-offer" data-a="replay">${ICON.play}<span>Повтор</span><i class="key">R</i></button>
   <div class="say hide" id="say"><span id="say-t"></span></div>
   <div class="hide" id="reply"></div>
   <div class="pill hide" id="hint"></div>
@@ -166,10 +185,16 @@ export class UI {
 </div>
 <div class="screen" id="s-pause">
   <div class="panel pausebox"><h2>${ICON.pause}Пауза</h2>
-    <button class="btn mint" data-a="resume">Продолжить</button><button class="btn" data-a="map">Карта</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="menu">В главное меню</button></div>
+    <button class="btn mint" data-a="resume">Продолжить</button><button class="btn" data-a="map">Карта</button><button class="btn" data-a="photo">Фото</button><button class="btn" data-a="settings">Настройки</button><button class="btn" data-a="menu">В главное меню</button></div>
   <div class="panel career" id="p-career"></div>
   <div class="panel curr hide" id="curr">${ICON.route}<div><b>Текущий заказ</b><span id="cu-route"></span><em id="cu-dist"></em></div></div>
 </div>
+<div class="screen" id="s-photo">
+  <div class="ph-top"><button class="back" data-a="photoExit" aria-label="Назад">${ICON.back}</button><i class="bar"></i><b>Фоторежим</b><span class="ph-hint">тяните — повернуть, колесо или два пальца — ближе</span></div>
+  <div class="ph-bar"><button class="pill ph-chip" data-a="photoFilter" id="ph-f"></button><button class="shutter" data-a="photoShot" aria-label="Снять"><i></i></button><button class="pill ph-chip" data-a="photoTime" id="ph-t"></button></div>
+  <div class="ph-prev hide" id="ph-prev"><img id="ph-img" alt="Снимок"><div class="ph-act"><a class="btn mint" id="ph-save" download="palma-bay.png">Сохранить</a><button class="btn hide" data-a="photoShare" id="ph-share">Поделиться</button><button class="btn" data-a="photoBack">Ещё снимок</button></div></div>
+</div>
+<div class="screen" id="s-replay"><div class="rp-bar t"></div><div class="rp-bar b"></div><div class="rp-tag"><i></i>ПОВТОР</div><button class="pill rp-x" data-a="replayExit">Выйти</button></div>
 <div class="screen" id="s-set">
   <div id="preview"></div>
   <div class="set-h"><button class="back" data-a="back" aria-label="Назад">${ICON.back}</button><i class="bar"></i>Настройки</div>
@@ -206,7 +231,7 @@ export class UI {
     this.el('sh-btn').addEventListener('click', () => this.shopAction());
     this.el('sh-fleet').addEventListener('click', () => { if (this.H.fleet) { this.H.fleet(this.shopSel); this.renderShop(); } }); // автопарк (этап 11.7)
     this.el('shiftc').addEventListener('click', () => this.hideShift());
-    this.el('g-btn').addEventListener('click', () => { if (this.garSel === 'repair') H.repair(); else if (this.garSel === 'look') { if (this.lookSel) H.lookApply(this.lookSel.paint, this.lookSel.rim); } else H.upgrade(this.garSel); });
+    this.el('g-btn').addEventListener('click', () => { if (this.garSel === 'repair') H.repair(); else if (this.garSel === 'wash') { if (H.wash) H.wash(); } else if (this.garSel === 'look') { if (this.lookSel) H.lookApply(this.lookSel.paint, this.lookSel.rim); } else H.upgrade(this.garSel); });
     this.scale(); addEventListener('resize', () => this.scale());
     this.setMoney(S.money, false);
   }
@@ -234,7 +259,9 @@ export class UI {
   setStatus(text, sub) { this.el('st-text').textContent = text; const s = this.el('st-sub'); if (sub) { s.innerHTML = sub; s.classList.remove('hide'); } else s.classList.add('hide'); }
   showOffer(o, kmText) {
     this.el('done').classList.add('hide');
-    this.el('of-route').textContent = routeText(o);
+    this.el('of-route').innerHTML = routeHTML(o); // откуда и куда — точки на линии, как в приложении (текст — «А → Б»)
+    { const P = o.pax = paxOf(o); this.el('of-pax').innerHTML = `<span class="ava" style="background:${P.col}">${P.name.charAt(0)}</span><b>${P.name}</b>${P.more ? `<em>+${P.more}</em>` : ''}<span class="rt">★ ${P.rating}</span>`; }
+    this.el('of-clk').textContent = this.H.clock ? this.H.clock() : '';
     this.el('of-meta').innerHTML = `<span><b>${kmText}</b></span><span>≈ <b>$${o.fare}</b>${o.rain ? `<i class="wetfare" title="Дождь: тариф +25%">${ICON.rain}</i>` : ''}${o.night ? `<i class="wetfare night" title="Ночной тариф: +20%">${ICON.moon}</i>` : ''}${o.hot > 1 ? `<i class="wetfare hot" title="Высокий спрос: тариф ×1,5">${ICON.flame}</i>` : ''}</span><span><b>${o.n}</b> ${o.n === 1 ? 'пассажир' : o.n < 5 ? 'пассажира' : 'пассажиров'}${o.lug ? ' · багаж' : ''}</span>`;
     const K = KINDS[o.kind], kd = this.el('of-kind'), ch = o.story;
     this.el('of-head').textContent = ch ? `${ch.season === 2 ? 'Сезон 2' : 'Сюжет'} · глава ${ch.idx + 1} из ${ch.total}` : 'Новый заказ';
@@ -254,11 +281,13 @@ export class UI {
     this.el('offer').classList.add('hide');
     this.el('dn-fare').textContent = '$' + r.fare; this.el('dn-tip').textContent = '$' + r.tip; this.el('dn-total').textContent = '+$' + r.total;
     // оценка пассажира: звёзды, его слова, надбавка за скорость или вычет за груз, рейтинг водителя
+    { const px = this.el('dn-pax'), P = r.pax; if (P) { px.innerHTML = `<span class="ava" style="background:${P.col}">${P.name.charAt(0)}</span><b>${P.name}</b><span class="rt">оценивает поездку</span>`; px.classList.remove('hide'); } else px.classList.add('hide'); } // приложение такси (этап 11.11)
     const st = r.stars || 5; this.el('dn-stars').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= st ? '' : 'off'}">${ICON.star}</i>`).join('');
     const q = this.el('dn-quote'); if (r.line) { q.textContent = '«' + r.line + '»'; q.classList.remove('hide'); } else q.classList.add('hide');
     const md = this.el('dn-mood'); if (r.mood) { md.classList.remove('hide'); this.el('dn-mood-v').textContent = r.mood > 0 ? `+${Math.round(12 * r.mood)}% чаевых` : `−${Math.round(-12 * r.mood)}% чаевых`; md.classList.toggle('neg', r.mood < 0); } else md.classList.add('hide'); // разговор (этап 11.5)
     const rg = this.el('dn-reg'); if (r.reg) { rg.classList.remove('hide'); this.el('dn-reg-t').textContent = r.reg.short; this.el('dn-reg-v').textContent = heartsText(r.reg.hearts) + (r.reg.gift ? ` · подарок +$${r.reg.gift}` : ''); rg.classList.toggle('up', r.reg.d > 0); } else rg.classList.add('hide');
     const bt = this.el('dn-beat'); if (r.beat) { bt.classList.remove('hide'); this.el('dn-beat-t').textContent = `Обогнали: ${r.beat.name}`; this.el('dn-beat-v').textContent = '+$' + r.beat.sum; } else bt.classList.add('hide'); // соперник (этап 11.6)
+    { const dd = this.el('dn-dirt'); if (r.dirt > 0) { dd.classList.remove('hide'); this.el('dn-dirt-v').textContent = '−$' + r.dirt; } else dd.classList.add('hide'); } // этап 11.11
     const sy = this.el('dn-style'); if (r.style > 0) { sy.classList.remove('hide'); this.el('dn-style-v').textContent = '+$' + r.style; } else sy.classList.add('hide'); // надбавка за езду со стилем (этап 11.3)
     const ex = this.el('dn-extra-r');
     if (r.bonus) { ex.classList.remove('hide'); this.el('dn-extra-t').textContent = BONUS_T[r.kind] || 'За скорость'; this.el('dn-extra').textContent = '+$' + r.bonus; }
@@ -305,6 +334,12 @@ export class UI {
     else if (this.toastQ && this.toastQ.length) { this.toastGap = (this.toastGap || 0) - dt; if (this.toastGap <= 0) { const q = this.toastQ.shift(); this.toast(q[0], q[1], q[2]); } } // следующая из очереди — после короткой паузы
   }
   // езда со стилем: надпись трюка над машиной — что сделано, очки, множитель цепочки; live — дрифт ещё идёт (без очков)
+  // повтор лучшего момента (этап 11.11): кнопка после трюка
+  replayOffer(on) { if (on === this.rpOn) return; this.rpOn = on; this.el('rp-offer').classList.toggle('hide', !on); }
+  // фоторежим: подписи кнопок и снимок
+  photoLabels(f, t) { this.el('ph-f').textContent = 'Фильтр: ' + f; this.el('ph-t').textContent = 'Время: ' + t; }
+  photoPreview(url, share) { this.el('ph-img').src = url; this.el('ph-save').href = url; this.el('ph-share').classList.toggle('hide', !share); this.el('ph-prev').classList.remove('hide'); }
+  photoHide() { this.el('ph-prev').classList.add('hide'); }
   stylePop(text, pts, k, kind, live = false) {
     const e = this.el('stylepop'); this.el('sp-t').textContent = text; this.el('sp-k').textContent = live ? '' : `+${pts}${k > 1 ? ' · ×' + String(k).replace('.', ',') : ''}`;
     e.className = 'on k-' + kind + (live ? ' live' : ''); if (!live) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
@@ -321,6 +356,8 @@ export class UI {
   toastLater(t, d = 3.2, cls = '') { if (!(this.toastT > 0) && !(this.toastQ && this.toastQ.length)) this.toast(t, d, cls); else (this.toastQ || (this.toastQ = [])).push([t, d, cls]); }
   // указатель топлива: доля бака; мало — краснеет и мигает
   // kind: 'fuel' | 'ev' | 'hybrid'; у гибрида вторая, тонкая шкала — батарея (k2)
+  // грязь (этап 11.11): значок у бака, когда чаевых уже меньше
+  setDirt(d, from) { const e = this.el('dirt-i'), on = d >= from; if (on !== this.dirtOn) { this.dirtOn = on; e.classList.toggle('hide', !on); } if (on) e.style.opacity = (0.55 + 0.45 * Math.min(1, (d - from) / (1 - from))).toFixed(2); }
   setFuel(k, low, kind = 'fuel', k2 = 0) {
     const key = Math.round(k * 100) + (low ? 'L' : '') + kind + Math.round(k2 * 100); if (key === this.fuelKey) return; this.fuelKey = key;
     this.el('fuel-v').style.transform = `scaleX(${Math.max(0.02, Math.min(1, k)).toFixed(3)})`;
@@ -450,6 +487,7 @@ export class UI {
     const car = S.car, up = S.up[car], k = this.garSel, U = UPG[k], lv = up[k];
     const rp = this.H.repairInfo ? this.H.repairInfo() : { n: 0, damage: 0, price: 0, speed: 0, tips: 0 }; // кузов: вмятины, цена ремонта, чем он мешает
     const li = this.H.lookInfo(), lk = k === 'look'; // краска и диски этой машины
+    const wi = this.H.washInfo ? this.H.washInfo() : { d: 0, pct: 0, price: 0, tips: 0 }; // грязь и цена мойки (этап 11.11)
     const nm = (list, id) => (list.find(q => q.id === id) || list[0]).name;
     const lookName = li.cur.paint === 'stock' && li.cur.rim === 'stock' ? 'заводской вид' : (li.cur.paint === 'stock' ? 'диски: ' + nm(RIMS, li.cur.rim) : nm(PAINTS, li.cur.paint) + (li.cur.rim === 'stock' ? '' : ' · ' + nm(RIMS, li.cur.rim))).toLowerCase();
     if (!lk && this.lookSel) { this.lookSel = null; this.H.lookPreview(); } // ушёл с покраски, не применив, — машина снова как была
@@ -461,10 +499,11 @@ export class UI {
     { const t = mode === 'all' ? 'Улучшения' : this.place ? this.place.name : mode === 'detail' ? 'Детейлинг' : 'Автосервис', e = this.el('g-head'); e.textContent = t; e.classList.toggle('long', t.length > 15); }
     this.el('g-list').innerHTML = (ups ? UPG_ORDER.map(q => `<button class="g-item ${q === k ? 'on' : ''}" data-up="${q}" style="--bgc:${q === k ? '#62eeae' : '#3c1a2b'}">${ICON[q]}<i class="bar"></i><div>${UPG[q].name}<small>ур. ${up[q] + 1} из 4</small></div>${ICON.chev}</button>`).join('') : '')
       + (body ? `<button class="g-item ${k === 'repair' ? 'on' : ''}${rp.n ? ' warn' : ''}" data-up="repair" style="--bgc:${k === 'repair' ? '#62eeae' : '#3c1a2b'}">${ICON.repair}<i class="bar"></i><div>Ремонт<small>${rp.n ? 'вмятин: ' + rp.n : 'кузов цел'}</small></div>${ICON.chev}</button>`
+      + (mode === 'detail' ? `<button class="g-item ${k === 'wash' ? 'on' : ''}${wi.tips ? ' warn' : ''}" data-up="wash" style="--bgc:${k === 'wash' ? '#62eeae' : '#3c1a2b'}">${ICON.wash}<i class="bar"></i><div>Мойка<small>${wi.pct >= 2 ? 'грязь: ' + wi.pct + '%' : 'машина чистая'}</small></div>${ICON.chev}</button>` : '') // мойка — только в детейлинге (этап 11.11)
       + `<button class="g-item ${k === 'look' ? 'on' : ''}" data-up="look" style="--bgc:${k === 'look' ? '#62eeae' : '#3c1a2b'}">${ICON.paint}<i class="bar"></i><div>Покраска<small>${lookName}</small></div>${ICON.chev}</button>` : '')
       + (mode === 'service' ? `<div class="g-note">Ремонт и покраска — в детейлинге</div>` : mode === 'detail' ? `<div class="g-note">Улучшения — в автосервисе</div>` : '');
     for (const el of this.el('g-list').querySelectorAll('[data-up]')) el.onclick = () => { this.garSel = el.dataset.up; this.H.click && this.H.click(); this.renderGarage(); this.H.garageShow(this.garSel); };
-    this.el('g-dots').classList.toggle('hide', k === 'repair' || lk);
+    this.el('g-dots').classList.toggle('hide', k === 'repair' || k === 'wash' || lk);
     if (lk) { // покраска и диски: выбор сразу виден на машине, платишь — когда применяешь
       const cur = li.cur, sel = this.lookSel || (this.lookSel = { paint: cur.paint, rim: cur.rim });
       const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -479,6 +518,18 @@ export class UI {
       else if (!cost) { b.textContent = 'Вернуть бесплатно'; b.classList.add('mint'); }
       else if (S.money >= cost) { b.textContent = `Применить за $${cost}`; b.classList.add('mint'); }
       else { b.innerHTML = `${ICON.lock}<i class="bar c"></i>Нужно $${cost}`; b.classList.add('lock'); }
+      for (const e of this.root.querySelectorAll('.wal-v')) e.textContent = '$' + this.moneyShown;
+      return;
+    }
+    if (k === 'wash') { // мойка (этап 11.11): цена — по грязи
+      this.el('g-title').textContent = 'Мойка'; this.el('g-pic').innerHTML = PIC.wash;
+      this.el('g-lv').textContent = wi.price ? `Грязь: ${wi.pct}%` : 'Машина чистая';
+      this.el('g-stat').textContent = wi.tips ? `Чаевые\u00a0−${wi.tips}%` : wi.price ? 'Чаевые пока в норме' : 'Блестит!';
+      this.el('g-pct').textContent = wi.price ? `$${wi.price}` : '✓';
+      const b = this.el('g-btn'); b.className = 'btn';
+      if (!wi.price) { b.textContent = 'Мыть нечего'; b.classList.add('lock'); }
+      else if (S.money >= wi.price) { b.textContent = `Помыть за $${wi.price}`; b.classList.add('mint'); }
+      else { b.innerHTML = `${ICON.lock}<i class="bar c"></i>Нужно $${wi.price}`; b.classList.add('lock'); }
       for (const e of this.root.querySelectorAll('.wal-v')) e.textContent = '$' + this.moneyShown;
       return;
     }

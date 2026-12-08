@@ -1,5 +1,6 @@
 // Заказы: предложение → подача → посадка → поездка → высадка → оплата.
 import { rides as pois, routeTo, poiDistance, poiTrip, parTime, CURB, stopAlong, curbPoi, edgePoint } from './map.js';
+import { tipCut } from './grime.js';
 import { CARS } from './vehicles.js';
 import { S, save } from './save.js';
 import { rng } from './geom.js';
@@ -194,12 +195,13 @@ export class Orders {
     o.dmg = this.car.damage || 0; // на побитой машине чаевых меньше
     o.perkTip = perks(levelOf(S.xp).lvl).tip; // опытному водителю чаевых дают больше
     const r = rateTrip(o, sus, was);
+    const dirtCut = Math.round(r.tip * tipCut(this.h.dirt ? this.h.dirt() : 0)); r.tip -= dirtCut; // грязная машина — чаевых меньше (этап 11.11)
     const sty = isFan(o.kind) && !o.story ? styleBonus(o.fare, o.style || 0) : 0; // надбавка за езду со стилем (этап 11.3) — тем, кому она нравится
     const total = Math.max(0, o.fare + r.tip + r.bonus - r.cut + sty);
     S.stats.rating = nextRating(was, r.stars); S.stats.rated = (S.stats.rated || 0) + 1;
     const line = this.say(r.good ? 'good' : 'bad', 0, true);
     const res = this.result = { fare: o.fare, tip: r.tip, bonus: r.bonus, cut: r.cut, total, stars: r.stars, rating: S.stats.rating, ratingWas: was, kind: o.kind, cargo: o.cargo, line: line ? line.text : '', from: o.from, to: o.to, len: o.len,
-      night: !!o.night, rain: !!o.rain, hot: o.hot || 1, clean: !o.crashes && !o.scares && !o.fined, style: sty, stylePts: o.style || 0, lost: !!o.lost }; // clean — без аварий, испуганных пешеходов и штрафов
+      night: !!o.night, rain: !!o.rain, hot: o.hot || 1, clean: !o.crashes && !o.scares && !o.fined, dirt: dirtCut, pax: o.pax || null, style: sty, stylePts: o.style || 0, lost: !!o.lost }; // clean — без аварий, испуганных пешеходов и штрафов
     // сюжет: довезённая глава засчитана (премия — если поездка не хуже трёх звёзд); обычная поездка приближает следующую главу
     if (this.story) { if (o.story) { res.story = this.story.complete(o.story.idx, r.stars, o.story.season || 1); if (res.story) { res.total += res.story.pay; res.chapter = res.story.pay; } } else this.story.trip(); }
     // постоянный клиент: сердечко за хорошую поездку, на пятом — подарок (этап 11.5); разговор — в итоге поездки

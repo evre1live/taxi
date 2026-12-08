@@ -26,7 +26,7 @@ void main(){
 const FS_OUT = `precision highp float; varying vec2 vUv;
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom; uniform float uNight; uniform float uAspect; uniform float uVig; uniform float uGrade; uniform float uTime;
 uniform sampler2D tDepth; uniform float uRefl; uniform vec4 uHgt; uniform float uRefK; uniform float uRefMax; uniform vec3 uSky; uniform float uRain;
-uniform float uFlash; uniform float uMist; uniform vec3 uMistCol; uniform float uRays; uniform vec3 uRayCol; uniform vec3 uSunUV; uniform float uPersp; uniform float uDep; uniform vec4 uWX; uniform vec4 uWZ; uniform vec2 uRayDir;
+uniform float uFlash; uniform float uMist; uniform vec3 uMistCol; uniform float uRays; uniform vec3 uRayCol; uniform vec3 uSunUV; uniform float uPersp; uniform float uDep; uniform vec4 uWX; uniform vec4 uWZ; uniform vec2 uRayDir; uniform float uFilter;
 vec3 toS(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -98,6 +98,15 @@ void main(){
   c *= mix(vec3(1.0), mix(sh, hi, smoothstep(0.08, 0.78, l)), uGrade);
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.14 * uGrade);
   l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, 1.0 + 0.09 * uGrade);
+  // фоторежим (этап 11.11): 1 — тёплый, 2 — холодный, 3 — ч/б, 4 — ретро, 5 — нуар
+  if (uFilter > 0.5) {
+    float L = dot(c, vec3(0.299, 0.587, 0.114));
+    if (uFilter < 1.5) c *= vec3(1.07, 1.0, 0.88);
+    else if (uFilter < 2.5) c *= vec3(0.9, 1.0, 1.1);
+    else if (uFilter < 3.5) c = vec3(L) * 1.02;
+    else if (uFilter < 4.5) c = mix(c, vec3(L) * vec3(1.1, 0.95, 0.76), 0.6) * 0.9 + 0.055;
+    else { float q = smoothstep(0.1, 0.85, L); c = vec3(q * q * (3.0 - 2.0 * q)); }
+  }
   vec2 d = (vUv - 0.5) * vec2(clamp(uAspect, 0.6, 1.9), 1.0) / max(1.0, clamp(uAspect, 0.6, 1.9));
   c *= 1.0 - uVig * smoothstep(0.34, 0.74, length(d));
   c += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0; // от полос на плавных переходах
@@ -125,8 +134,8 @@ export class Post {
       uniforms: { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.2 }, uNight: { value: 0 }, uAspect: { value: 1 }, uVig: { value: 0.16 }, uGrade: { value: 1 }, uTime: { value: 0 },
         tDepth: { value: null }, uRefl: { value: 0 }, uHgt: { value: new THREE.Vector4() }, uRefK: { value: 1 }, uRefMax: { value: 0.5 }, uSky: { value: new THREE.Color() }, uRain: U.uRain,
         uFlash: { value: 0 }, uMist: { value: 0 }, uMistCol: { value: new THREE.Color() }, uRays: { value: 0 }, uRayCol: { value: new THREE.Color() }, uSunUV: { value: new THREE.Vector3() }, uPersp: { value: 0 }, uDep: { value: 0 },
-        uWX: { value: new THREE.Vector4() }, uWZ: { value: new THREE.Vector4() }, uRayDir: { value: new THREE.Vector2(1, 0) } } });
-    this.fx = { flash: 0, mist: 0, mistCol: new THREE.Color(), rays: 0, rayCol: new THREE.Color(), sun: new THREE.Vector3(0, 1, 0) }; // свет и жизнь в кадре (этап 11.10) — заполняет main.js
+        uWX: { value: new THREE.Vector4() }, uWZ: { value: new THREE.Vector4() }, uRayDir: { value: new THREE.Vector2(1, 0) }, uFilter: { value: 0 } } });
+    this.fx = { flash: 0, mist: 0, mistCol: new THREE.Color(), rays: 0, rayCol: new THREE.Color(), sun: new THREE.Vector3(0, 1, 0), filter: 0 }; // свет и жизнь в кадре (этап 11.10) — заполняет main.js
     this.depthOk = true; // буфер кадра с читаемой глубиной — для отражений в лужах
     this.rt = null; this.chain = [];
   }
@@ -177,7 +186,7 @@ export class Post {
       const rn = U.uRain.value, L = (a, b) => a + (b - a) * night; u.uSky.value.setRGB(L(0.40 + (0.29 - 0.40) * rn, 0.035), L(0.40 + (0.35 - 0.40) * rn, 0.026), L(0.43 + (0.44 - 0.43) * rn, 0.07)); }
     // этап 11.10: вспышка, туман, лучи
     const F = this.fx, ortho = !!camera.isOrthographicCamera;
-    u.uFlash.value = F.flash; u.uMist.value = ortho ? F.mist : 0; u.uMistCol.value.copy(F.mistCol); u.uRays.value = F.rays; u.uRayCol.value.copy(F.rayCol);
+    u.uFlash.value = F.flash; u.uFilter.value = F.filter || 0; u.uMist.value = ortho ? F.mist : 0; u.uMistCol.value.copy(F.mistCol); u.uRays.value = F.rays; u.uRayCol.value.copy(F.rayCol);
     u.uPersp.value = ortho ? 0 : 1; u.uDep.value = this.rt.depthTexture ? 1 : 0; u.tDepth.value = this.rt.depthTexture || null;
     if (ortho && this.rt.depthTexture && (F.mist > 0.003 || F.rays > 0.003)) { const e = _m.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse).elements;
       u.uWX.value.set(e[0], e[4], e[8], e[12]); u.uHgt.value.set(e[1], e[5], e[9], e[13]); u.uWZ.value.set(e[2], e[6], e[10], e[14]); _q.copy(F.sun).transformDirection(camera.matrixWorldInverse); { const l = Math.hypot(_q.x, _q.y) || 1; u.uRayDir.value.set(_q.x / l, _q.y / l); } } // направление на солнце в кадре

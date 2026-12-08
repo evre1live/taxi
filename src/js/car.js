@@ -67,6 +67,8 @@ export class PlayerCar {
     this.dents = []; this.damage = 0; this.sigU = null; this.dentU = null; this.blinkL = 0; this.blinkR = 0; this.steerT = 0; this.inThr = 0; this.inHand = false; this.hit = null;
   }
   // краска кузова и диски: цвета 0xRRGGBB или null (как в модели)
+  // грязь 0…1 (этап 11.11, grime.js): налёт в шейдере краски; у машины из кода не видна
+  setDirt(d) { this.dirt = d; if (this.paintU) this.paintU.uDirt.value.x = d; }
   setLook(body, rim) { this.look = { body: body == null ? null : body, rim: rim == null ? null : rim }; setPaint(this.paintU, this.look.body, this.look.rim); }
   // dents — сохранённые вмятины этой машины (после перезагрузки страницы кузов остаётся битым, пока не починят)
   setModel(id, up, dents) {
@@ -85,7 +87,7 @@ export class PlayerCar {
       const me = tm.meta, pr = me.parts, hw = me.W / 2;
       const cut = this.cutU = pr ? cutUniforms() : null;
       const sig = this.sigU = sigUniforms(me), dent = this.dentU = dentUniforms(); // огни и вмятины — свои у этой машины
-      const paint = this.paintU = paintUniforms(me); setPaint(paint, this.look.body, this.look.rim); // краска и диски
+      const paint = this.paintU = paintUniforms(me); setPaint(paint, this.look.body, this.look.rim); paint.uDirt.value.x = this.dirt || 0; // краска и диски; грязь
       // части делятся между всеми показами модели: геометрия считается один раз
       const PG = tm.partGeo || (tm.partGeo = {});
       const part = (keep, inside) => { const g = inside ? (PG[keep] || (PG[keep] = subGeo(tm.geo, inside))) : tm.geo; const m = new THREE.Mesh(g, carMat(tm.tex, {}, cut, keep, sig, dent, paint)); m.renderOrder = DYN; m.userData.shared = true; return m; }; // тень даёт кузов целиком

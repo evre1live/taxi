@@ -94,7 +94,10 @@ bool inBox(vec3 a, vec3 b) { return all(greaterThanEqual(vLoc, a)) && all(lessTh
 bool inWheel(int k) { vec4 w = uWheel[k]; return abs(vLoc.x - w.x) < uWheelW[k] && distance(vLoc.yz, w.yz) < w.w; }
 #endif
 #ifdef CAR_PAINT
-uniform vec3 uPaintFrom; uniform vec3 uPaintTo; uniform vec2 uPaintK; uniform vec4 uPaintKeep; uniform vec4 uRim; uniform vec4 uPWheel[4];
+uniform vec3 uPaintFrom; uniform vec3 uPaintTo; uniform vec2 uPaintK; uniform vec4 uPaintKeep; uniform vec4 uRim; uniform vec4 uPWheel[4]; uniform vec4 uDirt;
+// грязь (этап 11.11): гладкий шум по месту точки на модели
+float dh3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float dn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(dh3(i), dh3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(dh3(i + vec3(0.0, 1.0, 0.0)), dh3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y), mix(mix(dh3(i + vec3(0.0, 0.0, 1.0)), dh3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(dh3(i + vec3(0.0, 1.0, 1.0)), dh3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }
 vec3 pRgb2hsv(vec3 c) { vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1.0e-10)), d / (q.x + 1.0e-10), q.x); }
 vec3 pHsv2rgb(vec3 c) { vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0); vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www); return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y); }
 bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) < w.w; }
@@ -129,6 +132,12 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
       }
     }
     diffuseColor.rgb = pow(sc, vec3(2.2));
+  }
+  // грязь: налёт клочьями, гуще снизу кузова (пороги, колёса, бампер); огни не трогаем
+  if (uDirt.x > 0.002 && diffuseColor.a > 0.97) {
+    float low = 1.0 - smoothstep(uDirt.y, uDirt.z, vLoc.y), n = dn3(vLoc * 3.3 + uDirt.w) * 0.62 + dn3(vLoc * 11.0 - uDirt.w) * 0.38;
+    float k = clamp(uDirt.x * (0.45 + 1.2 * low) * 1.25 - (1.0 - n) * 0.7, 0.0, 0.88);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.095, 0.06) * (0.75 + 0.5 * n), k);
   }
 #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -245,7 +254,7 @@ export function paintUniforms(me) {
   const w = me.wheels || [], from = TAXI_PAINT[me.id] || [0, 1, 1], kb = from[3] || [0, 0, 0, 99];
   return { uPaintFrom: { value: new THREE.Vector3(from[0] / 360, from[1], from[2]) }, uPaintTo: { value: new THREE.Vector3(0, 0, 1) },
     uPaintK: { value: new THREE.Vector2(0, 0) }, uPaintKeep: { value: new THREE.Vector4(kb[0], kb[1], kb[2], kb[3]) },
-    uRim: { value: new THREE.Vector4(1, 1, 1, 0) }, uPWheel: { value: [0, 1, 2, 3].map(i => (w[i] ? new THREE.Vector4(w[i][0], w[i][1], w[i][2], (w[i][3] || me.wr || 0.36) + 0.01) : new THREE.Vector4(0, -99, 0, 0))) } };
+    uRim: { value: new THREE.Vector4(1, 1, 1, 0) }, uDirt: { value: new THREE.Vector4(0, 0.18, 1.05, 0) }, uPWheel: { value: [0, 1, 2, 3].map(i => (w[i] ? new THREE.Vector4(w[i][0], w[i][1], w[i][2], (w[i][3] || me.wr || 0.36) + 0.01) : new THREE.Vector4(0, -99, 0, 0))) } };
 }
 // body, rim — цвета 0xRRGGBB или null (заводской вид)
 export function setPaint(u, body, rim) {

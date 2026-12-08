@@ -180,6 +180,8 @@ export class Showroom {
     if (ch && this.carId) this.setCar(this.carId);
     return ch;
   }
+  // грязь показанной машины (этап 11.11): в детейлинге видно, что мыть
+  setDirt(id, d) { const c = this.cars[id]; if (c && c.paintU) c.paintU.uDirt.value.x = d; }
   // краска и диски показанной машины: цвета или null; без цветов — как сохранено (lookOf задаёт main.js)
   setLook(id, body, rim) {
     const c = this.cars[id]; if (!c) return; if (body === undefined && this.lookOf) { const L = this.lookOf(id); body = L.body; rim = L.rim; }

@@ -46,6 +46,9 @@ import { COMICS } from './season2.js';
 import { Schedule, buildBusStops, BUS, BUS_ROUTES, BUS_STOPS, AMB, BIRDS, DOLPHINS } from './schedule.js';
 import { StreetProps, STREET, STREET_IDS, SPR } from './streetprops.js';
 import { Atmos, MIST, RAYS, BOLT, mistAt, raysAt } from './atmos.js';
+import { Grime, GRIME, tipCut, washPrice, DIRTY_LINES } from './grime.js';
+import { Photo, PHOTO } from './photo.js';
+import { Replay, REPLAY } from './replay.js';
 import { UI } from './ui.js';
 import { Minimap } from './minimap.js';
 import { CityBake, MapView, MapStyle, MAPZ, wayPoi, WAY_COL } from './citymap.js';
@@ -63,6 +66,8 @@ const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DAY = 430;
 const QL = ['high', 'mid', 'low', 'min']; // уровни графики, от красивого к быстрому
+// часы игры: день 7:00–18:30, закат до 21:00, ночь до 5:00, рассвет до 7:00 (этап 11.11, карточка заказа)
+function clockText(t) { const x = ((t % DAY) + DAY) % DAY, P = [[0, 7], [165, 18.5], [215, 21], [380, 29], [430, 31]]; let i = 0; while (i < P.length - 2 && x >= P[i + 1][0]) i++; const a = P[i], b = P[i + 1], h = (a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])) % 24, m = Math.floor((h % 1) * 60); return `${Math.floor(h)}:${String(m).padStart(2, '0')}`; }
 function nightAt(t) { const x = ((t % DAY) + DAY) % DAY; const sm = k => k * k * (3 - 2 * k); if (x < 165) return 0; if (x < 215) return sm((x - 165) / 50); if (x < 380) return 1; return 1 - sm((x - 380) / 50); }
 
 async function boot() {
@@ -104,9 +109,24 @@ async function boot() {
       if (mode === 'detail') ui.garSel = car.dents.length ? 'repair' : 'look'; // с вмятинами — сразу к ремонту
       else if (mode === 'service') { if (!UPG[ui.garSel]) ui.garSel = 'tires'; }
       else if (car.dents.length) ui.garSel = 'repair'; // ремонт платный — сам собой кузов не выправляется
-      show.show('garage', S.car); show.setPart(ui.garSel); setState('garage');
+      show.show('garage', S.car); show.setDirt(S.car, grime.get(S.car)); show.setPart(ui.garSel); setState('garage');
     },
     repair: () => { const n = car.dents.length, price = repairPrice(car.damage, n, perks(career.lvl).repair); if (!n) return; if (S.money < price) { sound.play('deny'); return; } S.money -= price; car.repair(); S.dents[S.car] = []; save(); sound.play('repair'); sound.voice('fix_done', 1, 1.6); ui.setMoney(S.money); ui.renderGarage(); },
+    clock: () => clockText(G.time), // часы в карточке заказа (этап 11.11)
+    // фоторежим (этап 11.11): из паузы или клавишей F; время суток и фильтр — только на время съёмки
+    photo: () => { if (G.state === 'play') H.pause(); if (G.state !== 'pause') return; photo.start(car, G.time); engine.post.fx.filter = 0; ui.photoHide(); ui.photoLabels(PHOTO.filters[0][0], PHOTO.times[0][0]); setState('photo'); },
+    photoExit: () => { if (G.state !== 'photo') return; G.time = photo.stop(); engine.post.fx.filter = 0; atmos.update(0, G.time, DAY, weather.rain, G.forceNight != null); ui.photoHide(); setState('pause'); },
+    photoFilter: () => { const f = photo.nextFilter(); engine.post.fx.filter = f[1]; ui.photoLabels(f[0], PHOTO.times[photo.time][0]); },
+    photoTime: () => { const t = photo.nextTime(); G.time = t[1] == null ? photo.time0 : Math.floor(photo.time0 / DAY) * DAY + t[1]; atmos.update(0, G.time, DAY, weather.rain, G.forceNight != null); ui.photoLabels(PHOTO.filters[photo.filter][0], t[0]); },
+    photoShot: () => { if (G.state === 'photo') { G.snap = true; sound.play('click'); } },
+    photoShare: () => { const b = photo.blob; if (!b || !navigator.share) return; try { navigator.share({ files: [new File([b], 'palma-bay.png', { type: 'image/png' })], title: 'Пальма-Бэй' }).catch(() => {}); } catch (e) { /* не поделиться */ } },
+    photoBack: () => ui.photoHide(),
+    // повтор лучшего момента (этап 11.11): кнопка после трюка или клавиша R; во время повтора мир стоит
+    replay: () => { if (G.state !== 'play' || !replay.offer) return; if (replay.start(car, replay.offer.at)) { ui.replayOffer(false); setState('replay'); } },
+    replayExit: () => { if (G.state !== 'replay') return; replay.stop(car); setState('play'); },
+    // мойка (этап 11.11): в детейлинге; цена — по грязи
+    wash: () => { const d = grime.get(S.car), price = washPrice(d); if (!price) return; if (S.money < price) { sound.play('deny'); return; } S.money -= price; grime.wash(S.car); grime.events.length = 0; car.setDirt(0); show.setDirt(S.car, 0); save(); sound.play('repair'); ui.setMoney(S.money); ui.renderGarage(); ui.toast('Машина сияет!', 2.6, 'good'); },
+    washInfo: () => { const d = grime.get(S.car); return { d, pct: Math.round(d * 100), price: washPrice(d), tips: Math.round(tipCut(d) * 100) }; },
     repairInfo: () => ({ n: car.dents.length, damage: car.damage, price: repairPrice(car.damage, car.dents.length, perks(career.lvl).repair), speed: Math.round(DMG.speed * car.damage * 100), tips: Math.round(DMG.tips * car.damage * 100) }),
     // развитие для интерфейса: уровень, шкала опыта, что откроет следующий уровень, задания дня
     career: () => { const L = career.level, D = S.daily, nx = L.lvl < LVL_MAX ? unlocksAt(L.lvl + 1, career.cars) : []; return { lvl: L.lvl, title: titleOf(L.lvl), cur: L.cur, need: L.need, k: L.k, next: nx.length ? nx.join(', ') : L.lvl < LVL_MAX ? 'премия $' + (20 + 10 * (L.lvl + 1)) : '', daily: career.off ? null : D, bonusPay: D ? dailyBonus(D) : 0, story: story.off ? null : story.info(L.lvl), regs: regulars.list(), rivals: rivals.off || L.lvl < RIV.lvl ? null : rivals.table(), shift: shift.off ? null : shift.info(G.time), city: sched.info() }; },
@@ -142,7 +162,7 @@ async function boot() {
   const ui = new UI(root, H);
   const coarse = matchMedia('(pointer: coarse)').matches;
   const input = new Input(); input.mode = S.set.touch;
-  input.on = { reply: () => H.reply(input.replyN - 1), map: () => H.map(), accept: H.accept, pause: H.pause, cam: () => H.cam(), horn: () => { if (G.state === 'play') sound.play('horn'); }, mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); } };
+  input.on = { reply: () => H.reply(input.replyN - 1), map: () => H.map(), accept: H.accept, pause: () => { if (G.state === 'photo') H.photoExit(); else if (G.state === 'replay') H.replayExit(); else H.pause(); }, replay: () => H.replay(), photo: () => { if (G.state === 'photo') H.photoShot(); else H.photo(); }, cam: () => H.cam(), horn: () => { if (G.state === 'play') sound.play('horn'); }, mute: () => { const on = sound.toggleMusic(); ui.toast(on ? 'Музыка включена' : 'Музыка выключена', 1.4); } };
   input.bindTouch(ui.el('stickzone'), ui.el('stickknob'), ui.el('stickbase'), [[ui.el('tb-gas'), 'gas'], [ui.el('tb-brake'), 'brake'], [ui.el('tb-left'), 'left'], [ui.el('tb-right'), 'right'], [ui.el('tb-horn'), 'horn'], [ui.el('tb-hand'), 'hand']]);
   if (coarse) ui.setTouch(true, S.set.touch);
   ui.el('hint').addEventListener('click', () => { if (G.enter || G.fueling) H.accept(); }); // на телефоне подсказка «Войти» — это кнопка
@@ -189,6 +209,7 @@ async function boot() {
   // погода: дождь приходит и уходит сам; ?rain=0…1 — задать силу дождя, в настройках дождь можно выключить
   const weather = new Weather(), rainFx = makeRain(); engine.scene.add(rainFx);
   const atmos = new Atmos(); // свет и жизнь в кадре (этап 11.10): ветер, молнии, утренний туман, лучи на закате
+  const photo = new Photo(), replay = new Replay(); // фоторежим и повторы лучших моментов (этап 11.11)
   { const q = new URLSearchParams(location.search).get('rain'); if (q != null && q !== '') weather.force = clamp(+q || 0, 0, 1); }
   weather.on = S.set.rain !== false;
   ui.loading(0.82, 'Выпускаем прохожих…'); await frame();
@@ -197,7 +218,8 @@ async function boot() {
   await Promise.race([firstModels, new Promise(r => setTimeout(r, 9000))]); // медленная сеть — едем на машинах из кода
   const car = new PlayerCar(engine.scene);
   // машина игрока: кузов, улучшения, вмятины, краска и диски
-  const setCar = (id) => { const L = look(id); car.setLook(L.body, L.rim); car.setModel(id, S.up[id], S.dents[id]); };
+  const grime = new Grime(S); // грязь и мойка (этап 11.11)
+  const setCar = (id) => { const L = look(id); car.setLook(L.body, L.rim); car.setDirt(grime.get(id)); car.setModel(id, S.up[id], S.dents[id]); };
   setCar(S.car);
   const traffic = new Traffic(engine.scene, 35); traffic.signals = signals; // на шоссе и Западном береге тоже нужен поток
   const rivals = new Rivals(traffic); // соперники-таксисты: две машины потока с шашками (этап 11.6)
@@ -283,7 +305,7 @@ async function boot() {
       for (const L of g.levels) ui.toastLater(`Уровень ${L.lvl} · ${L.title}${L.unlocks.length ? '. Открыто: ' + L.unlocks.join(', ') : ''}`, 4.6, 'good');
       if (g.levels.length) sound.play('buy'); else if (g.tasks.length || g.all) sound.play('upgrade');
     },
-    onToast: (t, cls) => ui.toast(t, cls ? 3.2 : 2.6, cls), sfx: (n) => sound.play(n),
+    onToast: (t, cls) => ui.toast(t, cls ? 3.2 : 2.6, cls), sfx: (n) => sound.play(n), dirt: () => grime.get(S.car), // грязная машина — чаевых меньше (этап 11.11)
     onStory: (ev, ch) => { if (ev === 'accept' && ch.storm) weather.storm(150); // «Маяк погас»: на время поездки начинается ливень
       if (ev === 'accept' && ch.season === 2 && COMICS[ch.id]) { const list = []; if (!S.story.seen) { S.story.seen = true; save(); list.push(COMICS.start); } list.push(COMICS[ch.id].in); playComic(list); } }, // глава второго сезона — сценка-комикс
     onSay: (l) => { ui.say(l.text, l.set === 'ask' ? 7.4 : 2.6 + l.text.length * 0.035); sound.voice(l.id); }, // реплика пассажира: облачко над машиной и голос; вопрос висит, пока ждёт ответа
@@ -389,6 +411,14 @@ async function boot() {
     engine.updateFrustum();
   }
   addEventListener('resize', () => { engine.resize(); });
+  // фоторежим (этап 11.11): тянуть — повернуть камеру вокруг машины, колесо или два пальца — ближе и дальше
+  { const P = new Map(); let pd = 0;
+    addEventListener('pointerdown', (e) => { if (G.state !== 'photo' || (e.target.closest && e.target.closest('button,a,img'))) return; P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const [a, b] = [...P.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+    addEventListener('pointermove', (e) => { if (G.state !== 'photo' || !P.has(e.pointerId)) return; const p = P.get(e.pointerId);
+      if (P.size === 1) photo.drag((e.clientX - p[0]) / Math.max(1, innerWidth), (e.clientY - p[1]) / Math.max(1, innerHeight));
+      P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd > 0 && d > 0) photo.zoom(pd / d); pd = d; } });
+    const up = (e) => { P.delete(e.pointerId); pd = 0; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    addEventListener('wheel', (e) => { if (G.state === 'photo') photo.zoom(e.deltaY > 0 ? 1.1 : 1 / 1.1); }, { passive: true }); }
   // сценки-комиксы (этап 11.8): игра стоит, панели появляются по касанию; после последней — назад к игре
   function playComic(list) { list = list.filter(Boolean); if (!list.length) return; G.comic = { list, i: 0 }; ui.showComic(list[0]); setState('comic'); sound.play('click'); }
   function comicStep() { const C = G.comic; if (!C) return; if (ui.comicNext()) { sound.play('click'); return; } if (++C.i < C.list.length) { ui.showComic(C.list[C.i]); sound.play('click'); return; } comicEnd(); }
@@ -408,6 +438,7 @@ async function boot() {
       signals.update(dt);
       weather.update(dt); car.wet = weather.wet; orders.rain = weather.rain > 0.3; people.rain = weather.rain; // дождь: дорога скользкая, тариф выше, прохожие под зонтами
       boats.update(dt); planes.update(dt); traffic.update(dt, car, peds); peds.update(dt, st === 'play' ? car : null); sched.update(dt, G.time, st === 'play' ? car : null);
+      if (st === 'play') replay.rec(dt, G.time, car, traffic.cars); // последние секунды — для повтора (этап 11.11)
       if (gig) gig.update(dt, concert, G.time, G.forceNight != null ? G.forceNight : nightAt(G.time), st === 'play' ? car : null, Math.hypot(G.cam.x - gig.x, G.cam.z - gig.z) > 150);
       if (nyShow) nyShow.update(dt, nyEve, st === 'play' ? car : null, Math.hypot(G.cam.x - nyShow.x, G.cam.z - nyShow.z) > 150);
       if (fireworks) fireworks.update(dt);
@@ -431,6 +462,11 @@ async function boot() {
       if (G.fueling) car.update(dt, HOLD, traffic.dyn); // колонка работает — стоим на ручнике
       else if (G.auto) { if (orders.state === 'offer' && fk > 0.22) orders.accept(); car.update(dt, pilot.input(dt), traffic.dyn); }
       else car.update(dt, input.poll(), traffic.dyn);
+      // грязь (этап 11.11): такси пачкается в пути — в дождь (брызги) и не по асфальту быстрее
+      { G.surfT = (G.surfT || 0) - dt; if (G.surfT <= 0) { G.surfT = 0.25; G.offRoad = !car.fly && surfaceR(car.x, car.z) === 'block'; }
+        const dr = grime.update(S.car, Math.abs(car.speed) * dt, weather.wet, G.offRoad); if (Math.abs(dr - (car.dirt || 0)) > 0.002) car.setDirt(dr);
+        for (const e of grime.events) if (e.t === 'dirty' && st === 'play') ui.toastLater('Машина грязная — чаевых меньше. Помыть можно в детейлинге', 4.2); grime.events.length = 0;
+        const o = orders.order; if (orders.state === 'ride' && o && !o.dirtSaid && dr >= GRIME.warn) { o.dirtT = (o.dirtT || 0) + dt; if (o.dirtT > 2.5) { o.dirtSaid = true; ui.say(DIRTY_LINES[Math.floor(Math.random() * DIRTY_LINES.length)], 2.8); } } }
       // смена: на рассвете — итог (покажется, когда освободится место для карточки) (этап 11.7)
       { const sr = shift.update(dt, G.time, career.lvl); if (sr) { G.shiftCard = sr; ui.setMoney(S.money); } }
       // соперники-таксисты: доехал до пассажира — если это наш заказ и посадки ещё не было, пассажир уходит к нему (этап 11.6)
@@ -514,7 +550,7 @@ async function boot() {
     return tm;
   };
   function aimCamera(st, shx, dt) {
-    const mode = st === 'map' || !(st === 'play' || st === 'pause' || st === 'settings' || st === 'comic') ? 'iso' : (CAM_MODES.includes(S.set.cam) ? S.set.cam : 'iso');
+    const mode = st === 'photo' || st === 'replay' ? 'chase' : st === 'map' || !(st === 'play' || st === 'pause' || st === 'settings' || st === 'comic') ? 'iso' : (CAM_MODES.includes(S.set.cam) ? S.set.cam : 'iso');
     const far = engine.quality === 'high' ? 300 : engine.quality === 'mid' ? 230 : 170; // дальность вида «сзади»: дальше — дымка
     if (mode !== engine.mode || (mode === 'chase' && engine.persp.far !== far)) { engine.setView(mode, far); if (world.mats) world.mats.wet.visible = mode === 'iso'; signals.faceCam(mode === 'iso' ? null : engine.camera); } // отражения огней в асфальте нарисованы под изометрию
     VIEW.mode = mode;
@@ -530,6 +566,9 @@ async function boot() {
       _t.set(G.cam.x + shx, y0, G.cam.z + shx * 0.6); _e.set(_t.x - Fx * d * Math.cos(p), y0 + d * Math.sin(p), _t.z - Fz * d * Math.cos(p));
       _sc.set(_t.x + Fx * d * 0.12, y0, _t.z + Fz * d * 0.12);
       engine.lookPersp(_e, _t, UP, 46, _sc, d * 1.6); setBasis(yaw); G.viewC = { x: _sc.x, z: _sc.z, r: d * 0.95 };
+    } else if (st === 'photo' || st === 'replay') { // фоторежим и повтор (этап 11.11): облёт вокруг машины
+      (st === 'photo' ? photo : replay).eye(car, _e, _t); _sc.set(_t.x, (car.el || 0), _t.z);
+      engine.lookPersp(_e, _t, UP, st === 'photo' ? photo.fov : 50, _sc, 90); setBasis(Math.atan2(_t.x - _e.x, _t.z - _e.z)); G.viewC = { x: _t.x, z: _t.z, r: 72 };
     } else { // сзади, от третьего лица; если сзади стена — камера ближе к машине и чуть выше
       const yaw = G.camYaw, Fx = -Math.sin(yaw), Fz = -Math.cos(yaw), sf = clamp(car.speed / 18, 0, 1), zk = clamp(S.set.zoom, 0.7, 1.5);
       const pk = engine.aspect < 1 ? 1 / Math.sqrt(Math.max(0.35, engine.aspect)) : 1; // телефон стоя: экран узкий — камера дальше, машина не во всю ширину
@@ -560,6 +599,8 @@ async function boot() {
     if (st === 'play' && G.slowT > 0) G.slowT -= dt; else if (st !== 'play') G.slowT = 0;
     { const want = G.slowT > 0 ? G.slowK : 1; if (!(G.slowT > 0)) G.slowK = 1; G.ts = (G.ts || 1) + (want - (G.ts || 1)) * Math.min(1, dt * 12); }
     const n = G.steps || 1; for (let i = 0; i < n; i++) step(dt * G.ts); // замедление трюка (езда со стилем)
+    if (st === 'replay' && !replay.step(dt, car)) H.replayExit(); // повтор кончился — снова игра
+    if (replay.offer && (st !== 'play' || G.time > replay.offer.until)) { if (st === 'play' || st === 'menu') replay.offer = null; ui.replayOffer(false); } else if (replay.offer && st === 'play') ui.replayOffer(true);
     if (st === 'play') { sound.ev = onBattery(); sound.engine(car.speed / car.P.vmax, G.auto ? 0.5 : input.abs ? input.abs.mag : (Math.abs(car.speed) < 1 || input.thr * car.speed > 0 ? Math.abs(input.thr) : 0), car.skid, true); hud(dt); }
     if (st !== 'load') sound.tick();
     const ng = G.forceNight != null ? G.forceNight : nightAt(G.time);
@@ -590,6 +631,7 @@ async function boot() {
     for (const e of style.events) if (st === 'play') {
       if (e.t === 'lost') { ui.stylePop(e.text, 0, 1, 'lost'); continue; }
       ui.stylePop(e.text, e.pts, e.k, e.t); sound.stunt('chime', 1 + 0.1 * (e.k - 1) * 2);
+      if (replay.worthy(e)) replay.propose(G.time, e); // яркий трюк — можно посмотреть повтор (этап 11.11)
       if (e.t === 'near') { sound.stunt('whoosh'); G.shake = Math.max(G.shake, 0.18); slowMo(0.4, 0.35); }
       orders.stunt(e.pts);
     } style.events.length = 0;
@@ -634,6 +676,7 @@ async function boot() {
       const t = orders.target(); mapv.draw({ t: G.time, car, route: orders.route || (G.nav && G.nav.route), routeCol: orders.route ? '#ff4fc4' : '#ffc24a', way: G.way && G.way.poi, wayRoute: G.wayRoute,
         target: t && t.stop, targetId: t && t.id, kind: orders.state === 'ride' ? 'dest' : 'pick', zone: demand.zone, lvl: career.lvl, night: engine.night });
     } else engine.render();
+    if (G.snap) { G.snap = false; try { canvas.toBlob((b) => { if (!b) return; photo.blob = b; photo.shots++; if (photo.url) URL.revokeObjectURL(photo.url); photo.url = URL.createObjectURL(b); ui.photoPreview(photo.url, !!(navigator.canShare && navigator.canShare({ files: [new File([b], 'p.png', { type: 'image/png' })] }))); }, 'image/png'); } catch (e) { console.warn('снимок', e); } } // фоторежим (этап 11.11)
     window.__frames = (window.__frames || 0) + 1;
     // снимок города для мини-карты — по куску за кадр, после основного кадра (тени вернутся к своей коробке в следующем)
     // снимок — когда придут модели зданий и животных; на медленной сети не ждём дольше 20 с игры (тогда, с моделями, — ещё раз)
@@ -685,6 +728,7 @@ async function boot() {
     if (ui.shiftT > 0) { ui.shiftT -= dt; if (ui.shiftT <= 0) ui.hideShift(); }
     // топливо, полиция
     { const E0 = spec(); ui.setFuel(fuelK(), energyLow(), E0.energy, E0.energy === 'hybrid' ? batShare() : 0); }
+    ui.setDirt(grime.get(S.car), GRIME.tipFrom); // грязь (этап 11.11)
     ui.setCop(police.state !== 'calm' ? 'hot' : police.eye ? 'near' : '');
     if (police.state === 'stop') ui.wanted('Полиция: остановитесь!', 1 - police.t / COP.stop);
     else if (police.state === 'chase') ui.wanted(police.t < 3.2 ? 'Погоня! Остановитесь или оторвитесь' : `Погоня · до отрыва ${Math.max(0, Math.ceil((COP.far - police.route) / 5) * 5)} м`, 1 - clamp(police.route / COP.far, 0, 1));
@@ -748,7 +792,7 @@ async function boot() {
     orders.offer = { from: f, to: t, len, n, lug: lug || !!K.lug, kind, sig, via: v, fare: Math.round((5 + 12.5 * len * 0.0025) * (1 + 0.2 * (n - 1)) * (K.fareK || 1)), par }; orders.set('offer'); };
   const dbgTp = (id, back = 0) => { const st = poiById(id).stop; const ax = st.kind === 'h' ? 1 : 0, az = st.kind === 'h' ? 0 : 1; let a = st.ang; car.place(st.x - Math.sin(a) * back, st.z - Math.cos(a) * back, a); G.cam.x = car.x; G.cam.z = car.z; void ax; void az; };
   const dbgRide = (from, to, n = 1, lug = false, kind = 'normal', via = null) => { dbgOrder(from, to, n, lug, kind, via); orders.accept(); for (const p of orders.pax) { p.inCar = true; p.vis = false; p.dirty = true; } orders.set('ride'); orders.routeT = 0; orders.order.helloT = 0.6; orders.order.r0 = 0; };
-  window.__dbg = { atmos, MIST, RAYS, BOLT, mistAt, raysAt, WAKE, WATER_Y, sprops, STREET, SPR, sched, BUS, BUS_ROUTES, BUS_STOPS, AMB, BIRDS, DOLPHINS, ambFine, STORY2, COMICS, playComic, comicStep, comicEnd, shift, FLEET, planOf, fleetSync, rivals, RIVALS, RIV, regulars, REGS, REG_IDS, TASK_POOL, CHASE, style, STYLE, RAMPS, slowMo, VIEW, NY, NYE, nyEve, nyShow, nySky, garlands, fireworks, STAMPS, mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS, AIRPLAN }, boats, planes, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
+  window.__dbg = { photo, PHOTO, replay, REPLAY, grime, GRIME, tipCut, washPrice, atmos, MIST, RAYS, BOLT, mistAt, raysAt, WAKE, WATER_Y, sprops, STREET, SPR, sched, BUS, BUS_ROUTES, BUS_STOPS, AMB, BIRDS, DOLPHINS, ambFine, STORY2, COMICS, playComic, comicStep, comicEnd, shift, FLEET, planOf, fleetSync, rivals, RIVALS, RIV, regulars, REGS, REG_IDS, TASK_POOL, CHASE, style, STYLE, RAMPS, slowMo, VIEW, NY, NYE, nyEve, nyShow, nySky, garlands, fireworks, STAMPS, mapInfo: { ISLANDS, ANHOR, VBRIDGES, surface, blocks, HWY, onHwy, WB, WBRIDGES, edgePoint, VIA, deckProj, PORT, AIR, SPURS, AIRPLAN }, boats, planes, surface, bakeLights, lightList, reLights, LMP, NIGHT, mapStyle, water, mini, mapv, bake, setWay, clearWay, openMap, closeMap, wayPoi, MAPZ, fx, UPG, refunds, CAR_ORDER, PASS, story, STORY, concert, gig, CONCERT, TEXT_LINES, PAINTS, RIMS, LOOK, lookCost, lookOf, stockLook, carLook: look, setCar, CHARGE, chargeCost, chargeFill, energyLow, onBattery, endFueling, career, demand, levelOf, titleOf, perks, unlocksAt, makeDaily, dailyEvent, dailyBonus, tripXp, poiOpen, DISTRICTS, ZONES, NIGHT_K, HOT_K, nodes, edges, signals, police, COP, FUEL, FINES, fineSum, fuelK, refuel, tow, repairPrice, CARS, KINDS, LINES, rateTrip, pickKind, voiceMan: VOICE_MAN.voice, U, dfx, model, MODELS, G, engine, world, car, orders, traffic, peds, people, ui, S, show, sound, input, H, THREE, setState, sim, pilot, pois, poiById, order: dbgOrder, tp: dbgTp, ride: dbgRide, routeTo, queryColliders, surfaceR, look: (x, z, zm = 1) => { car.place(x, z, car.a); G.cam.x = x; G.cam.z = z; G.zoom = zm; }, night: (n) => { G.forceNight = n; }, weather, rain: (v) => { weather.force = v; if (v != null) { weather.rain = v; weather.wet = v > 0 ? 1 : 0; U.uRain.value = v; U.uWet.value = weather.wet; car.wet = weather.wet; orders.rain = v > 0.3; people.rain = v; } } };
   ui.loading(1, 'Поехали!'); await frame();
   setState('menu');
   requestAnimationFrame(loop);
