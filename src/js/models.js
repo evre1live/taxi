@@ -13,7 +13,37 @@ const cache = new Map(), done = new Map();
 export const TEXQ = { small: false }; // телефонам — текстуры зданий вдвое меньше: меньше качать и хранить
 
 // двоичные данные сетки лежат в JSON строкой base64
-function unpack(j) { const s = atob(j.data), n = s.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = s.charCodeAt(i); return u.buffer; }
+const b64u8 = (str) => { const s = atob(str), n = s.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = s.charCodeAt(i); return u; };
+function unpack(j) { return b64u8(j.data).buffer; }
+
+// ---------- облегчённые сетки (LOD, этап 12.1) ----------
+// lod в файле модели — упрощённые индексы поверх тех же вершин (tools/lod.mjs), lodErr — их ошибка (доля размера модели).
+// Облегчённая сетка рисуется, когда её ошибка на экране меньше LOD.px точек экрана: вдали, на мелком масштабе и на слабой графике
+// (там порог больше). LOD.iso, ppm (точек на метр в классике), f (фокус перспективы в точках) и место камеры обновляет кадр (main.js).
+export const LOD = { px: 1.6, iso: true, ppm: 10, f: 600, cx: 0, cy: 0, cz: 0, off: false, n: 0 };
+export function lodGeo(geo, idx) {
+  const g = new THREE.BufferGeometry();
+  for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); // вершины общие: облегчённая сетка — только свои индексы
+  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox;
+  return g;
+}
+// m.geo уже со всеми своими атрибутами; lod = { b64, err } из файла модели
+export function lodSetup(m, lod) {
+  if (!lod || !lod.b64 || !m.geo || !m.geo.index) return;
+  const u = b64u8(lod.b64), idx = m.geo.index.array instanceof Uint32Array ? new Uint32Array(u.buffer) : new Uint16Array(u.buffer);
+  m.geoLo = lodGeo(m.geo, idx);
+  const bb = m.geo.boundingBox || (m.geo.computeBoundingBox(), m.geo.boundingBox), sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+  m.lodE = (lod.err || 0.03) * Math.max(sx, sy, sz); // ошибка в метрах
+}
+export const lodOf = (m) => ({ geoLo: (m && m.geoLo) || null, lodE: (m && m.lodE) || 0 });
+// mesh.userData.lod = { hi, lo, E }: какую из двух сеток рисовать для точки (x, y, z); true — облегчённую
+export function lodPick(mesh, x, y, z) {
+  const L = mesh.userData.lod; if (!L) return false;
+  let lo = false;
+  if (!LOD.off) { const ppm = LOD.iso ? LOD.ppm : LOD.f / Math.max(1, Math.hypot(x - LOD.cx, y - LOD.cy, z - LOD.cz)); lo = L.E * ppm < LOD.px; }
+  const g = lo ? L.lo : L.hi; if (mesh.geometry !== g) mesh.geometry = g;
+  return lo;
+}
 // сетка: заголовок 40 байт, затем вершины (u16×3), координаты текстуры (u16×2), нормали (i8×3), индексы
 export function parseMesh(buf) {
   const dv = new DataView(buf);
@@ -292,10 +322,11 @@ export function loadModel(id) {
   if (!cache.has(id)) cache.set(id, (async () => {
     try {
       const prop = MODELS[id].kind === 'prop';
-      let glass = null;
-      const [buf, tex] = await Promise.all([fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }).then(j => { glass = j.glass || null; return unpack(j); }), loadTex(BASE + id + (prop && TEXQ.small && MODELS[id].webpS ? '.s.webp' : '.webp'))]);
+      let glass = null, lod = null;
+      const [buf, tex] = await Promise.all([fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }).then(j => { glass = j.glass || null; lod = j.lod ? { b64: j.lod, err: j.lodErr } : null; return unpack(j); }), loadTex(BASE + id + (prop && TEXQ.small && MODELS[id].webpS ? '.s.webp' : '.webp'))]);
       const m = { id, meta: MODELS[id], geo: parseMesh(buf), tex };
       if (m.meta.wheelTris) wheelAttr(m);
+      lodSetup(m, lod); // после колёс: облегчённой сетке нужны все атрибуты
       if (glass) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(glass.p, 3)); g.setIndex(glass.i); g.computeVertexNormals(); m.glassGeo = g; }
       m.mat = prop ? propMat(tex, {}, MODELS[id].warm || 0) : carMat(tex);
       done.set(id, m);

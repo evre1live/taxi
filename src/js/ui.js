@@ -40,6 +40,7 @@ export const ICON = {
   hot: sv('0 0 46 46', '<circle cx="23" cy="23" r="21" fill="#441c2c" stroke="#ffc24a" stroke-width="3"/><path d="M24 7c1.6 7 9 10 9 19a10 10 0 0 1-20 0c0-4.6 2.3-7 3.8-10 .8 3 2.3 4.6 3.8 4.6C21.4 16 21.4 11.6 24 7z" fill="#ffc24a"/>'),
   rain: sv('0 0 58 52', '<path d="M16 30a10 10 0 0 1 2-20 13 13 0 0 1 25 3 9 9 0 0 1 1 17z" fill="#f8e8d2"/><path d="M19 36l-3 9M30 36l-3 9M41 36l-3 9" stroke="#f8e8d2" stroke-width="4" stroke-linecap="round"/>'),
   map: sv('0 0 58 52', '<path d="M4 14l14-6 16 6 0 32-16-6-14 6zM18 8v32M34 46l16-6V26" fill="none" stroke="#f8e8d2" stroke-width="4" stroke-linejoin="round"/><path d="M44 2c-5 0-8 4-8 8 0 6 8 13 8 13s8-7 8-13c0-4-3-8-8-8z" fill="#f8e8d2"/><circle cx="44" cy="10" r="3" fill="#34142c"/>'),
+  phone: sv('0 0 58 52', '<rect x="17" y="2" width="24" height="48" rx="5" fill="#f8e8d2"/><rect x="21" y="8" width="16" height="32" rx="2" fill="#3a1728"/><circle cx="29" cy="45" r="2.4" fill="#3a1728"/>'),
   gfx: sv('0 0 58 52', '<path d="M22 6l5 13 13 5-13 5-5 13-5-13-13-5 13-5zM44 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f8e8d2"/>'),
   note: sv('0 0 58 52', '<path d="M20 40V10l28-6v30" fill="none" stroke="#f8e8d2" stroke-width="5" stroke-linejoin="round"/><ellipse cx="13" cy="41" rx="9" ry="7" fill="#f8e8d2"/><ellipse cx="41" cy="35" rx="9" ry="7" fill="#f8e8d2"/>'),
   gift: sv('0 0 48 48', '<path d="M6 19h36v8H6zM9 27h30v16H9z" fill="currentColor"/><path d="M24 19v24" stroke="#441c2c" stroke-width="4"/><path d="M24 18c-3-8-12-9-12-3 0 4 7 4 12 3zm0 0c3-8 12-9 12-3 0 4-7 4-12 3z" fill="none" stroke="currentColor" stroke-width="3.5"/>'),
@@ -148,6 +149,8 @@ export class UI {
   <canvas id="minimap" width="392" height="396"></canvas>
   <div class="pill" id="toast"></div>
   <div id="stylepop"><b id="sp-t"></b><i id="sp-k"></i></div>
+  <div class="fps hide" id="fps"></div>
+  <div class="bench hide" id="bench"><b>Проверка скорости</b><span id="bn-v"></span><div class="bn-bar"><i id="bn-fill"></i></div><button class="pill" data-a="benchStop">Отмена</button></div>
   <button class="pill rp-offer hide" id="rp-offer" data-a="replay">${ICON.play}<span>Повтор</span><i class="key">R</i></button>
   <div class="say hide" id="say"><span id="say-t"></span></div>
   <div class="hide" id="reply"></div>
@@ -198,7 +201,7 @@ export class UI {
 <div class="screen" id="s-set">
   <div id="preview"></div>
   <div class="set-h"><button class="back" data-a="back" aria-label="Назад">${ICON.back}</button><i class="bar"></i>Настройки</div>
-  <div class="tabs"><button data-tab="game" class="on">Игра</button><i class="bar"></i><button data-tab="sound">Звук</button><i class="bar"></i><button data-tab="ctrl">Управление</button></div>
+  <div class="tabs"><button data-tab="game" class="on">Игра</button><i class="bar"></i><button data-tab="sound">Звук</button><i class="bar"></i><button data-tab="ctrl">Управление</button><i class="bar"></i><button data-tab="phone">Телефон</button></div>
   <div class="set-body" id="set-body"></div>
   <div class="prev-l">Предпросмотр</div>
   <button class="btn mint apply" data-a="apply">${ICON.ok}<i class="bar"></i>Применить</button>
@@ -438,6 +441,17 @@ export class UI {
     else if (this.tab === 'sound') body.innerHTML = `
       <div class="srow">${ICON.note}<i class="bar"></i><span>Музыка</span><span class="val" id="v-music">${Math.round(st.music * 100)}%</span>${slider('music', st.music)}</div>
       <div class="srow">${ICON.vol}<i class="bar"></i><span>Звуки</span><span class="val" id="v-sfx">${Math.round(st.sfx * 100)}%</span>${slider('sfx', st.sfx)}</div>`;
+    else if (this.tab === 'phone') { // этап 12.1: скорость, установка, перенос сохранения
+      const I = H.phoneInfo(), bn = I.bench, QN = { high: 'высокая', mid: 'средняя', low: 'низкая', min: 'мин.' }, VN = ['классика', 'следом', 'сзади', 'сверху'];
+      const bText = I.msg.bench || (bn ? bn.fps.map((f, i) => `${VN[i]} <b>${f}</b>`).join(', ') + ' к/с' + (bn.rec && bn.rec !== bn.q ? (I.auto ? `; графика — ${QN[I.q]}` : `; советую «${QN[bn.rec]}»`) : '') : 'около 20 с: проедем по городу во всех видах');
+      const inst = { done: ['установлена ✓', ''], prompt: ['на весь экран, без строки браузера', '<button class="sb" data-a="install">Установить</button>'], ios: ['Safari: «Поделиться» → «На экран „Домой“»', ''], frame: [`с сайта ${I.site}`, ''], other: ['меню браузера → «Установить приложение»', ''] }[I.install] || ['', ''];
+      body.innerHTML = `
+      <div class="srow ph">${ICON.gfx}<i class="bar"></i><span>Кадры в секунду<em class="sm">${I.fps ? `сейчас ${I.fps} · ${QN[I.q] || I.q}${I.scale < 0.999 ? ` · чёткость ${Math.round(I.scale * 100)}%` : ''}` : 'счётчик вверху экрана'}</em></span><button class="tg ${st.fps ? 'on' : ''}" data-tg="fps" role="switch" aria-checked="${!!st.fps}" aria-label="Кадры в секунду"></button></div>
+      <div class="srow ph">${ICON.gauge}<i class="bar"></i><span>Тест скорости<em class="sm" id="bn-res">${bText}</em></span><button class="sb" data-a="bench">${bn ? 'Ещё раз' : 'Проверить'}</button></div>
+      <div class="srow ph">${ICON.phone}<i class="bar"></i><span>На экран «Домой»<em class="sm" id="inst-t">${inst[0]}</em></span>${inst[1]}</div>
+      <div class="srow ph sv">${ICON.box}<i class="bar"></i><span>Сохранение<em class="sm" id="sv-t">${I.msg.save || 'перенос в другой браузер'}</em></span>${I.pasted ? '<button class="sb" data-a="saveApply">Заменить</button>' : '<div class="sbs"><button class="sb alt" data-a="saveCopy">Скопировать</button><button class="sb alt" data-a="savePaste">Вставить</button></div>'}</div>
+      ${I.gpu ? `<div class="sinfo">Видеокарта: ${I.gpu.replace(/[<>&"]/g, '')}</div>` : ''}`;
+    }
     else body.innerHTML = `
       <div class="srow">${ICON.pad}<i class="bar"></i><span>На телефоне</span>${seg('touch', [['stick', 'Стик'], ['pedals', 'Руль и педали']], st.touch)}</div>
       <div class="srow col"><div class="keys"><div><kbd>W A S D</kbd>или стрелки — газ, тормоз, руль</div><div><kbd>Пробел</kbd>ручной тормоз</div><div><kbd>E</kbd>принять заказ · <kbd>H</kbd>сигнал</div><div><kbd>Esc</kbd>пауза · <kbd>K</kbd>карта · <kbd>M</kbd>музыка · <kbd>C</kbd>камера</div><div>Стик на телефоне: куда тянешь — туда едет.</div></div></div>`;
@@ -450,6 +464,17 @@ export class UI {
       sl.onpointerup = sl.onpointercancel = () => { sl.onpointermove = null; };
     }
   }
+  // счётчик кадров (этап 12.1): цифра, уровень графики, чёткость; цвет — хорошо, терпимо, мало
+  showFps(on) { this.el('fps').classList.toggle('hide', !on); }
+  setFps(fps, q, scale, auto) {
+    const e = this.el('fps'), QN = { high: 'выс.', mid: 'средн.', low: 'низк.', min: 'мин.' };
+    e.textContent = `${fps} к/с · ${QN[q] || q}${auto ? ' авто' : ''}${scale < 0.999 ? ` · ${Math.round(scale * 100)}%` : ''}`;
+    e.className = 'fps' + (fps < 30 ? ' bad' : fps < 50 ? ' mid' : '');
+  }
+  // проверка скорости: карточка с видом и полоской
+  bench(on) { this.el('bench').classList.toggle('hide', !on); this.root.classList.toggle('benching', !!on); }
+  benchStep(i, n, name) { this.el('bn-v').textContent = `${name} · ${i + 1} из ${n}`; }
+  benchProg(k) { this.el('bn-fill').style.width = Math.round(Math.min(1, k) * 100) + '%'; }
   previewRect() { const r = this.el('preview').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
   // --- магазин
   renderShop() {

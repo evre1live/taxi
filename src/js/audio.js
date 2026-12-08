@@ -20,9 +20,9 @@ export class Sound {
     const get = (f) => fetch(BASE + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); }).catch(e => { console.warn('Звук ' + f + ' не загрузился — играет синтез.', e && e.message); return null; });
     this.raw.sfx = get('sfx.mp3');
     for (const k of FIRST) if (MAN.loops[k]) this.raw[k] = get(MAN.loops[k].file);
-    // фоны ночи, моря и гаража, а за ними голоса пассажиров — следом, чтобы не мешать старту
+    // фоны ночи, моря и гаража — следом, чтобы не мешать старту; голоса (3 МБ) — когда пришли модели города (gate, этап 12.1)
     Promise.all(Object.values(this.raw)).then(() => { for (const [k, l] of Object.entries(MAN.loops)) if (!this.raw[k]) { this.raw[k] = get(l.file); if (this.ctx) this.decode(k); }
-      if (MAN.voice && !this.raw.voice) { this.raw.voice = get(MAN.voice.file); if (this.ctx) this.decode('voice'); } });
+      return this.gate; }).then(() => { if (MAN.voice && !this.raw.voice) { this.raw.voice = get(MAN.voice.file); if (this.ctx) this.decode('voice'); } });
   }
   decode(k) {
     const c = this.ctx, p = this.raw[k]; if (!c || !p || p.done) return; p.done = true;

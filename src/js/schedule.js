@@ -12,7 +12,7 @@ import { halo, pool } from './props.js';
 import { TEX, U } from './gfx.js';
 import { PROTO } from './props.js';
 import { lightBar } from './traffic.js';
-import { model, repaint } from './models.js';
+import { model, repaint, lodOf } from './models.js';
 import { carSolid } from './vehicles.js';
 import { carMaterials } from './car.js';
 
@@ -207,7 +207,7 @@ class Buses {
   proto(R) {
     if (this.protos[R.id]) return this.protos[R.id];
     const m = model('traffic-bus');
-    if (m) return (this.protos[R.id] = { model: 'traffic-bus', geo: m.geo, glass: m.glassGeo, tex: repaint(m.tex, m.meta.paint, R.col), meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: BUS.wid, L1: m.meta.L1, L0: m.meta.L0, H: m.meta.H });
+    if (m) return (this.protos[R.id] = { model: 'traffic-bus', geo: m.geo, ...lodOf(m), glass: m.glassGeo, tex: repaint(m.tex, m.meta.paint, R.col), meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: BUS.wid, L1: m.meta.L1, L0: m.meta.L0, H: m.meta.H });
     const M = carMaterials();
     return (this.protos[R.id] = { geo: busGeo(R), mat: M.sharedMat, len: BUS.len, wid: BUS.wid, L1: BUS.len / 2, L0: -BUS.len / 2, H: BUS.H });
   }
@@ -320,9 +320,9 @@ class Buses {
 export const AMB = { first: 50, gap: [80, 140], scene: 14, near: [110, 420], minD: 160, behind: 45, block: 7, reward: 6, lost: 150, bar: [1.94, 0.12] }; // bar — мигалка модели скорой: высота под огни, z
 function ambProto() {
   const a = model('traffic-ambulance');
-  if (a) return { model: 'traffic-ambulance', geo: a.geo, glass: a.glassGeo, tex: a.tex, meta: a.meta, len: a.meta.L1 - a.meta.L0, wid: a.meta.W, L1: a.meta.L1, L0: a.meta.L0, H: a.meta.H, bar: AMB.bar };
+  if (a) return { model: 'traffic-ambulance', geo: a.geo, ...lodOf(a), glass: a.glassGeo, tex: a.tex, meta: a.meta, len: a.meta.L1 - a.meta.L0, wid: a.meta.W, L1: a.meta.L1, L0: a.meta.L0, H: a.meta.H, bar: AMB.bar };
   const m = model('traffic-van');
-  if (m) return { model: 'traffic-van', geo: m.geo, glass: m.glassGeo, tex: repaint(m.tex, m.meta.paint, 0xf6f4f0), meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0, H: m.meta.H };
+  if (m) return { model: 'traffic-van', geo: m.geo, ...lodOf(m), glass: m.glassGeo, tex: repaint(m.tex, m.meta.paint, 0xf6f4f0), meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0, H: m.meta.H };
   const c = carSolid('van', { body: 0xf6f4f0 }), M = carMaterials();
   return { geo: c.b.build(), mat: M.sharedMat, len: c.S.L1 - c.S.L0, wid: c.S.W, L1: c.S.L1, L0: c.S.L0, H: 1.95 };
 }

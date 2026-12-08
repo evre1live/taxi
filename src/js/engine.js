@@ -31,7 +31,7 @@ export class Engine {
     this.dirF = new THREE.Vector3(CF.x * Math.cos(CAM.pitch), -Math.sin(CAM.pitch), CF.z * Math.cos(CAM.pitch));
     this.target = new THREE.Vector3();
     this.zoom = 1; this.viewH = CAM.viewH; this.aspect = 1; this.halfW = 1; this.halfH = 1;
-    this.pixelRatio = 1; this.quality = 'high';
+    this.pixelRatio = 1; this.baseRatio = 1; this.scale = 1; this.quality = 'high'; // scale — чёткость (доля точек экрана): автоподбор снижает её раньше уровня графики
     this.viewport = null; // {x,y,w,h} в CSS-пикселях — окно предпросмотра
 
     // свет
@@ -54,7 +54,7 @@ export class Engine {
     this.quality = q;
     const weak = q === 'low' || q === 'min';
     const dpr = Math.min(window.devicePixelRatio || 1, weak ? 1 : q === 'mid' ? 1.5 : 2);
-    this.pixelRatio = dpr;
+    this.baseRatio = dpr; this.pixelRatio = dpr * this.scale;
     const ms = weak ? 1024 : 2048;
     this.sun.castShadow = q !== 'min'; // на самом слабом уровне теней нет вовсе
     if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
@@ -65,6 +65,8 @@ export class Engine {
     U.uHdr.value = this.post.on ? HDR : 1;
     this.resize();
   }
+  // чёткость кадра (этап 12.1): 1 — все точки уровня графики, меньше — кадр мельче и растягивается на экран
+  setScale(k) { k = Math.max(0.5, Math.min(1, k)); if (Math.abs(k - this.scale) < 1e-3) return; this.scale = k; this.pixelRatio = this.baseRatio * k; this.resize(); }
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
     this.width = w; this.height = h;

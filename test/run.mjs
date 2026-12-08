@@ -1182,14 +1182,14 @@ const nwC = await ev(`const o = d.orders, out = {}; d.tp('cafe'); d.ride('cafe',
 ok('с заездом: сперва к остановке по пути — пассажир выходит, заходит внутрь и возвращается (второй ждёт в машине), потом — к адресу',
   nwC.t0 === 'market' && nwC.s1 === 'errand' && nwC.out1 && nwC.hid && nwC.s2 === 'ride' && nwC.back && nwC.t2 === 'light' && nwC.line === 'Всё, поехали дальше!' && nwC.s3 === 'alight' && nwC.res === 'multi', JSON.stringify(nwC));
 // за той машиной: держался рядом — она встала у тротуара; упустил — высадка у тротуара
-const nwD = await ev(`const o = d.orders, out = {}; d.tp('market'); d.ride('market', 'club', 1, false, 'chase'); d.sim(0.7); const ch = o.order.chase, k = ch.car; out.picked = !!k; if (!k) return out;
+const nwD = await ev(`const o = d.orders, out = {}; d.tp('market'); d.ride('market', 'club', 1, false, 'chase'); d.sim(0.7); for (let i = 0; i < 12 && !o.order.chase.car; i++) d.sim(0.35); const ch = o.order.chase, k = ch.car; out.picked = !!k; if (!k) return out;
   out.fast = +(k.k / ch.k0).toFixed(2); out.tg = o.target().chase && o.target().edge === (k.st === 'turn' && k.next ? k.next : k.e).id; d.sim(0.35); out.route = !!o.route && o.route.len > 5;
   let n = 0; while (!ch.end && n < 700) { if (k.st === 'edge' && k.s > 4) d.car.place(k.x - k.fx * 20, k.z - k.fz * 20, Math.atan2(k.fx, k.fz)); d.sim(0.25); n++; } // на поворотах такси не переставляем — не загородить ей путь
   out.end = ch.end; out.held = ch.t >= ch.need; out.halt = k.halt; out.to = o.order.to.id; out.line = o.lastLine && o.lastLine.text;
   d.car.place(k.x - k.fx * 40, k.z - k.fz * 40, Math.atan2(k.fx, k.fz)); d.sim(3); out.v = +k.v.toFixed(2); out.park = k.shift > 0.2;
   const st = o.order.to.stop; d.car.place(st.x - k.fx * 3, st.z - k.fz * 3, Math.atan2(k.fx, k.fz)); d.sim(0.5); out.s = o.state; for (let i = 0; i < 24 && o.state === 'alight'; i++) d.sim(0.5);
   out.res = o.result && { kind: o.result.kind, stars: o.result.stars, cut: o.result.cut }; out.freed = !k.halt && k.k === ch.k0 && k.park == null; o.finish();
-  d.tp('park'); d.ride('park', 'club', 1, false, 'chase'); d.sim(0.7); const c2 = o.order.chase, k2 = c2.car; out.picked2 = !!k2; if (!k2) return out;
+  d.tp('park'); d.ride('park', 'club', 1, false, 'chase'); d.sim(0.7); for (let i = 0; i < 12 && !o.order.chase.car; i++) d.sim(0.35); const c2 = o.order.chase, k2 = c2.car; out.picked2 = !!k2; if (!k2) return out;
   for (let i = 0; i < 30; i++) { if (k2.st === 'edge' && k2.s > 4) d.car.place(k2.x - k2.fx * 20, k2.z - k2.fz * 20, Math.atan2(k2.fx, k2.fz)); d.sim(0.25); }
   const far = ['light', 'hall', 'pier', 'casino'].map(id => d.poiById(id)).sort((a, b) => Math.hypot(b.stop.x - k2.x, b.stop.z - k2.z) - Math.hypot(a.stop.x - k2.x, a.stop.z - k2.z))[0]; d.tp(far.id); d.sim(0.3);
   out.end2 = c2.end; out.lost = o.order.lost; const fk = o.order.followK; out.to2 = o.order.to.short; out.line2 = o.lastLine && o.lastLine.text; out.freed2 = k2.k === c2.k0;
@@ -1515,6 +1515,49 @@ const rpA = await ev(`const R = d.replay, c = d.car, pol = d.police.on; d.police
   const live = [c.x, c.z, c.a]; R.propose(d.G.time - 1.5, { t: 'jump', pts: 30, k: 1 }); d.H.replay(); out.st = d.G.state; out.on = R.on; R.step(0.6, c); out.moved = +Math.hypot(c.x - live[0], c.z - live[1]).toFixed(1); d.H.replayExit(); out.back = d.G.state; out.same = c.x === live[0] && c.z === live[1] && c.a === live[2]; c.place(c.x, c.z, c.a); d.police.reset(); d.police.on = pol; return out`); // разгон для записи — без полиции и штрафов
 ok('повтор: последние секунды пишутся всегда; после яркого трюка (прыжок, долгий дрифт, цепочка) — кнопка «Повтор»; в повторе мир стоит, машина едет по записи, камера облетает; после — машина там же, где была',
   rpA.n > 40 && rpA.worthy[0] && !rpA.worthy[1] && rpA.worthy[2] && rpA.st === 'replay' && rpA.on && rpA.moved > 1 && rpA.back === 'play' && rpA.same, JSON.stringify(rpA));
+// 7ад. Телефон и скорость (этап 12.1): облегчённые сетки, счётчик кадров, автоподбор с чёткостью, проверка скорости, установка, перенос сохранения
+const ldA = await ev(`const out = {}, sites = d.world.sites.filter(S => S.mesh);
+  out.sites = [sites.length, sites.filter(S => S.mesh.userData.lod).length];
+  const L = sites[0].mesh.userData.lod; out.share = L.lo.attributes.position === L.hi.attributes.position && L.lo.attributes.uv === L.hi.attributes.uv; out.k = +(L.lo.index.count / L.hi.index.count).toFixed(2);
+  out.cars = [d.traffic.cars.filter(c => c.mesh).length, d.traffic.cars.filter(c => c.mesh && c.mesh.userData.lod).length]; out.folk = d.people.types.filter(t => t.geoLo).length + '/' + d.people.types.length;
+  // выбор сетки: близко — полная, далеко — облегчённая; порог по уровню графики
+  const was = { ...d.LOD }, m = sites[0].mesh, g0 = m.geometry; Object.assign(d.LOD, { iso: false, f: 700, cx: 0, cy: 2, cz: 0, off: false, px: 1.6 });
+  out.near = d.lodPick(m, 12, 4, 0); out.far = d.lodPick(m, 400, 4, 0); out.farGeo = m.geometry === L.lo; d.LOD.off = true; out.offFar = d.lodPick(m, 400, 4, 0); out.offGeo = m.geometry === L.hi;
+  Object.assign(d.LOD, was); m.geometry = g0;
+  const q0 = d.S.set.quality; d.S.set.quality = 'low'; d.applyQuality(); out.pxLow = d.LOD.px; d.S.set.quality = 'high'; d.applyQuality(); out.pxHigh = d.LOD.px; d.S.set.quality = q0; d.applyQuality(); return out`);
+await ev(`if (d.G.state !== 'play') d.H.resume(); d.S.set.cam = 'chase'; d.G.camSnap = true;`); await frames(page, 4);
+const ldB = await ev(`const n = d.LOD.n; d.S.set.cam = 'iso'; d.G.camSnap = true; return n`); await frames(page, 2);
+ok('облегчённые сетки: у домов-моделей, машин потока и прохожих вторая сетка (те же вершины, в 2–4 раза меньше треугольников); вдали — облегчённая, рядом и в фоторежиме — полная; на слабой графике порог больше',
+  ldA.sites[0] === 51 && ldA.sites[1] === 51 && ldA.share && ldA.k < 0.6 && ldA.cars[0] > 10 && ldA.cars[1] === ldA.cars[0] && ldA.folk === '9/9' && !ldA.near && ldA.far && ldA.farGeo && !ldA.offFar && ldA.offGeo && ldA.pxLow === 3 && ldA.pxHigh === 1 && ldB > 10, JSON.stringify([ldA, ldB]));
+const fpA = await ev(`d.H.setting('fps', true); d.S.set.fps = true; return 1`); await frames(page, 2); await page.waitForTimeout(700); await frames(page, 2);
+const fpB = await ev(`const e = document.querySelector('#fps'), out = { on: !e.classList.contains('hide'), txt: e.textContent }; d.S.set.fps = false; d.H.setting('fps', false); out.off = e.classList.contains('hide');
+  // автоподбор: два окна по 20 кадров/с — чёткость ниже на шаг; потом три окна по 60 — обратно
+  const E = d.engine, s0 = E.scale; E.setScale(1); const pr0 = E.pixelRatio; d.G.aq = null; let t = 1e6; const run = (dt, ms) => { for (let x = 0; x < ms; x += dt) { t += dt; d.autoQ(t); } };
+  run(50, 4200); out.down = +E.scale.toFixed(2); out.prK = +(E.pixelRatio / pr0).toFixed(2); run(16, 10000); out.up = +E.scale.toFixed(2); out.q = E.quality; E.setScale(s0); d.G.aq = null; return out`);
+ok('счётчик кадров: включается во вкладке «Телефон» (цифра, уровень графики) и прячется; автоподбор сперва снижает чёткость кадра, а при запасе кадров возвращает её',
+  fpB.on && /^\d+ к\/с · /.test(fpB.txt) && fpB.off && fpB.down === 0.88 && fpB.prK === 0.88 && fpB.up === 1, JSON.stringify(fpB));
+// проверка скорости — из настроек; в проверках короче (0,3 с разгон, 0,7 с счёт на вид)
+const bnA = await ev(`const o = d.orders; if (o.state !== 'free') o.cancel(); d.ride('market', 'park', 1, false, 'normal'); d.H.pause(); d.H.settings(); d.ui.tab = 'phone'; d.ui.renderSettings(); d.H.bench(); const out = { ride: d.G.phoneMsg && d.G.phoneMsg.bench, st: d.G.state, bench: !!d.G.bench };
+  o.cancel(); d.G.phoneMsg = null; d.BENCH.warm = 300; d.BENCH.meas = 700; window.__b0 = { x: d.car.x, z: d.car.z, a: d.car.a, m: d.S.money, cam: d.S.set.cam, t: d.G.time }; d.H.bench(); out.started = d.G.state === 'play' && !!d.G.bench && d.G.auto && !document.querySelector('#bench').classList.contains('hide'); return out`);
+await page.waitForFunction(() => !window.__dbg.G.bench, null, { timeout: 120000 });
+const bnB = await ev(`const b = window.__b0, B = d.S.set.bench; d.BENCH.warm = 1200; d.BENCH.meas = 3800;
+  return { st: d.G.state, ret: d.G.ret, tab: d.ui.tab, same: Math.hypot(d.car.x - b.x, d.car.z - b.z) < 0.01 && d.car.a === b.a, money: d.S.money === b.m, cam: d.S.set.cam === b.cam, t: d.G.time === b.t, auto: d.G.auto, fps: B && B.fps.length, row: (document.querySelector('#bn-res') || {}).textContent || '', card: document.querySelector('#bench').classList.contains('hide') }`);
+ok('проверка скорости: с пассажиром не начинается; без него автопилот едет по городу во всех четырёх видах, потом всё как было (машина на месте, деньги, вид, время), итог по видам — во вкладке «Телефон»',
+  bnA.ride === 'сначала довезите пассажира' && bnA.st === 'settings' && !bnA.bench && bnA.started && bnB.st === 'settings' && bnB.ret === 'pause' && bnB.tab === 'phone' && bnB.same && bnB.money && bnB.cam && bnB.t && !bnB.auto && bnB.fps === 4 && /^классика \d+, следом \d+, сзади \d+, сверху \d+ к\/с/.test(bnB.row) && bnB.card, JSON.stringify([bnA, bnB]));
+const pwA = await page.evaluate(async () => {
+  const d = window.__dbg, out = {}, get = async (u) => { const r = await fetch(u); return { ok: r.ok, type: r.headers.get('content-type') || '', text: r.ok ? await r.text() : '' }; };
+  const man = await get('manifest.webmanifest'); try { const j = JSON.parse(man.text); out.man = [j.name, j.short_name, j.display, j.start_url, j.icons.length, j.icons.some(i => i.purpose === 'maskable')]; } catch (e) { out.man = 'bad'; }
+  const png = await fetch('icon-192.png'); out.png = png.ok && (await png.arrayBuffer()).byteLength > 2000;
+  const sw = await get('sw.js'); const m = /const FILES = (\{.*?\});/s.exec(sw.text); out.sw = m ? Object.keys(JSON.parse(m[1])).filter(k => k.startsWith('models/')).length : 0; out.swV = /const V = '[0-9a-f]{10}'/.test(sw.text);
+  out.links = [!!document.querySelector('link[rel=manifest]'), !!document.querySelector('link[rel=apple-touch-icon]'), [...document.scripts].some(s => /app\.js\?v=[0-9a-f]{10}$/.test(s.src))];
+  out.mode = d.installMode(); out.ctl = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  const code = d.saveCode(), r = d.readSaveCode('вот код: ' + code + ' '); out.code = code.startsWith('PALMA1:') && r && r.money === Math.round(d.S.money) && r.lvl >= 1; out.bad = d.readSaveCode('PALMA1:!!!') === null && d.readSaveCode('привет') === null;
+  d.G.pasted = code; d.ui.renderSettings(); out.apply = !!document.querySelector('[data-a=saveApply]'); d.G.pasted = null; d.ui.renderSettings();
+  out.rows = document.querySelectorAll('#set-body .srow').length; out.btns = ['bench', 'saveCopy', 'savePaste'].every(a => document.querySelector(`#set-body [data-a=${a}]`));
+  d.H.back(); out.back = d.G.state; return out; });
+ok('на экран «Домой»: у страницы есть описание приложения (имя, значки, весь экран) и хранилище файлов игры (sw.js с отпечатками моделей; в проверках не включается); код сохранения переносит игру, чужой текст не принимается',
+  Array.isArray(pwA.man) && pwA.man[0] === 'Такси — Пальма-Бэй' && pwA.man[2] === 'fullscreen' && pwA.man[4] === 3 && pwA.man[5] && pwA.png && pwA.sw > 200 && pwA.swV && pwA.links.every(Boolean) && pwA.mode === 'other' && !pwA.ctl && pwA.code && pwA.bad && pwA.apply && pwA.rows === 4 && pwA.btns && pwA.back === 'pause', JSON.stringify(pwA));
+if ((await ev(`return d.G.state`)) === 'pause') await ev(`d.H.resume()`);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);

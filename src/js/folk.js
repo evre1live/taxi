@@ -5,7 +5,7 @@
 // Движения — клипы «куклы» из models/mocap.json (tools/mocap.mjs): повороты двадцати суставов, одинаковых для всех людей.
 // Поворот кости = поворот сустава × её исходная ориентация в стойке куклы (её готовит tools/folk.py).
 import * as THREE from 'three';
-import { MODELS, parseMesh } from './models.js';
+import { MODELS, parseMesh, lodSetup } from './models.js';
 import { lightPatch } from './gfx.js';
 
 export const KEYS = ['hips', 'spine', 'spine1', 'spine2', 'neck', 'head', 'shL', 'aL', 'eL', 'hL', 'shR', 'aR', 'eR', 'hR', 'lL', 'kL', 'fL', 'lR', 'kR', 'fR'];
@@ -137,6 +137,7 @@ export class FolkType {
     const geo = this.geo = parseMesh(u.buffer), nv = geo.attributes.position.count;
     const sk = atob(j.skin), su = new Uint8Array(sk.length); for (let i = 0; i < sk.length; i++) su[i] = sk.charCodeAt(i);
     geo.setAttribute('aBone', new THREE.BufferAttribute(su.subarray(0, nv * 4), 4, false)); geo.setAttribute('aWeight', new THREE.BufferAttribute(su.subarray(nv * 4, nv * 8), 4, true));
+    lodSetup(this, j.lod ? { b64: j.lod, err: j.lodErr } : null); // облегчённая сетка (этап 12.1): кости и веса — те же
     this.mat = folkMat(tex, mask, bt);
     const mesh = this.mesh = new THREE.InstancedMesh(geo, this.mat, max);
     mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false; mesh.renderOrder = 2; mesh.customDepthMaterial = folkDepth(bt); mesh.name = 'folk:' + id;

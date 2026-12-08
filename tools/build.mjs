@@ -1,6 +1,7 @@
 // Сборка игры: src/ → public/ (index.html, app.js, fonts.css)
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -47,7 +48,10 @@ await build({
 
 let html = readFileSync(join(root, 'src/index.html'), 'utf8');
 const style = readFileSync(join(root, 'src/style.css'), 'utf8');
-html = html.replace('/*STYLE*/', style).replace(/__BUILD__/g, stamp);
+// номер сборки для ссылок app.js?v=… и fonts.css?v=… (этап 12.1): по содержимому — хранилище в телефоне не отдаст старую версию
+const hash = (b) => createHash('sha1').update(b).digest('hex').slice(0, 10);
+const buildId = hash(Buffer.concat([readFileSync(join(out, 'app.js')), Buffer.from(css), Buffer.from(style), Buffer.from(html)]));
+html = html.replace('/*STYLE*/', style).replace(/__BUILD__/g, stamp).replace(/__BUILD_ID__/g, buildId);
 writeFileSync(join(out, 'index.html'), html);
 
 // модели машин из Tripo: сетки и текстуры (готовит tools/cars.py)
@@ -62,4 +66,11 @@ if (existsSync(join(ad, 'manifest.json')) && JSON.parse(readFileSync(join(ad, 'm
 // статические файлы (если есть)
 const st = join(root, 'src/static');
 if (existsSync(st)) for (const f of readdirSync(st)) copyFileSync(join(st, f), join(out, f));
+// хранилище файлов игры в телефоне (sw.js, этап 12.1): номер сборки и отпечатки моделей и звуков (музыка — мимо, она играет по частям)
+{
+  const files = {};
+  for (const d of ['models', 'audio']) { const dd = join(out, d); if (existsSync(dd)) for (const f of readdirSync(dd).sort()) if (!/^music-/.test(f) && /\.(json|webp|mp3|png)$/.test(f)) files[d + '/' + f] = hash(readFileSync(join(dd, f))); }
+  const sw = readFileSync(join(root, 'src/sw.js'), 'utf8').replace(/__BUILD_ID__/g, buildId).replace('__FILES__', JSON.stringify(files));
+  writeFileSync(join(out, 'sw.js'), sw);
+}
 console.log('Готово:', out);

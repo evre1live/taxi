@@ -357,6 +357,7 @@ void main(){
     for (const b of this.list) {
       const m = get(b.want); if (!m || b.model) continue;
       const mesh = new THREE.Mesh(m.geo, m.mat); mesh.castShadow = true; mesh.rotation.order = 'YXZ'; this.scene.add(mesh); this.scene.remove(b.m);
+      if (m.geoLo) mesh.userData.lod = { hi: m.geo, lo: m.geoLo, E: m.lodE }; // вдали — облегчённая сетка (этап 12.1)
       b.m = mesh; b.model = b.want; b.draft = DRAFT[b.want] || 0.5; n++;
     }
     return n;

@@ -65,7 +65,11 @@ export function load() {
   } catch (e) { return false; }
 }
 let timer = 0;
+// код сохранения вставили (этап 12.1): пишем его, и до перезагрузки страницы ничего его не перезапишет
+let held = false;
+export function replaceSave(json) { clearTimeout(timer); timer = null; held = true; try { localStorage.setItem(KEY, json); } catch (e) { /* хранилище недоступно */ } }
 export function save() {
+  if (held) return;
   clearTimeout(timer);
   timer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* хранилище недоступно — играем без сохранения */ } }, 150);
 }

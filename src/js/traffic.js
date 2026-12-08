@@ -5,7 +5,7 @@ import { TEX, U, addKeepA } from './gfx.js';
 import { rng, Batch } from './geom.js';
 import { carSolid, TRAFFIC_LOOKS } from './vehicles.js';
 import { carMaterials, DYN } from './car.js';
-import { model, carMat, repaint, sigUniforms, lampGlow, glassMat, carSeats } from './models.js';
+import { model, carMat, repaint, sigUniforms, lampGlow, glassMat, carSeats, lodOf } from './models.js';
 import { C } from './config.js';
 
 // модели из Tripo и цвета, в которые их красим; порядок — как машины выходят на улицы
@@ -49,12 +49,12 @@ export class Traffic {
     // если модели из Tripo загрузились — поток из них (кузов перекрашивается), иначе прежние машины из кода
     this.protos = [];
     const GM = glassMat(); // стёкла у всего потока одни
-    for (const [id, col] of LOOKS) { const m = model(id); if (m) this.protos.push({ model: id, geo: m.geo, glass: m.glassGeo, tex: repaint(m.tex, m.meta.paint, col), meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0 }); }
+    for (const [id, col] of LOOKS) { const m = model(id); if (m) this.protos.push({ model: id, geo: m.geo, ...lodOf(m), glass: m.glassGeo, tex: repaint(m.tex, m.meta.paint, col), meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0 }); }
     if (this.protos.length < 6) this.protos = TRAFFIC_LOOKS.map(([k, col]) => { const c = carSolid(k, col); return { geo: c.b.build(), mat: M.sharedMat, len: c.S.L1 - c.S.L0, wid: c.S.W, L1: c.S.L1, L0: c.S.L0 }; });
     // патрульная машина: своя модель в своей окраске; не пришла — седан потока, перекрашенный в белый, или машина из кода
     { const pm = model('traffic-police'), sd = model('traffic-sedan');
-      if (pm) this.copProto = { model: 'traffic-police', geo: pm.geo, glass: pm.glassGeo, tex: pm.tex, meta: pm.meta, len: pm.meta.L1 - pm.meta.L0, wid: pm.meta.W, L1: pm.meta.L1, L0: pm.meta.L0, H: pm.meta.H };
-      else if (sd && this.protos[0] && this.protos[0].tex) this.copProto = { model: 'traffic-sedan', geo: sd.geo, glass: sd.glassGeo, tex: repaint(sd.tex, sd.meta.paint, 0xf7f2ea), meta: sd.meta, len: sd.meta.L1 - sd.meta.L0, wid: sd.meta.W, L1: sd.meta.L1, L0: sd.meta.L0, H: sd.meta.H };
+      if (pm) this.copProto = { model: 'traffic-police', geo: pm.geo, ...lodOf(pm), glass: pm.glassGeo, tex: pm.tex, meta: pm.meta, len: pm.meta.L1 - pm.meta.L0, wid: pm.meta.W, L1: pm.meta.L1, L0: pm.meta.L0, H: pm.meta.H };
+      else if (sd && this.protos[0] && this.protos[0].tex) this.copProto = { model: 'traffic-sedan', geo: sd.geo, ...lodOf(sd), glass: sd.glassGeo, tex: repaint(sd.tex, sd.meta.paint, 0xf7f2ea), meta: sd.meta, len: sd.meta.L1 - sd.meta.L0, wid: sd.meta.W, L1: sd.meta.L1, L0: sd.meta.L0, H: sd.meta.H };
       else { const c = carSolid(TRAFFIC_LOOKS[0][0], 0xf7f2ea); this.copProto = { geo: c.b.build(), mat: M.sharedMat, len: c.S.L1 - c.S.L0, wid: c.S.W, L1: c.S.L1, L0: c.S.L0, H: 1.5 }; } }
     // в кабриолете из Tripo пусто — сажаем двоих, как в прежней машине из кода
     const pb = new Batch();
@@ -85,6 +85,7 @@ export class Traffic {
       // колёса-детали модели крутятся и поворачивают прямо в шейдере (сетка у машины одна): центры — у модели, углы — свои у машины
       const spin = P.tex && P.meta && P.meta.wheelTris && P.geo.attributes.aWheel ? { uWheelC: { value: P.wc || (P.wc = P.meta.wheels.map((w, i) => new THREE.Vector4(w[0], w[1], w[2], i < 2 ? 1 : 0))) }, uSpin: { value: new THREE.Vector2() } } : null;
       const mesh = new THREE.Mesh(P.geo, P.tex ? carMat(P.tex, {}, null, -1, sig, null, null, spin) : P.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = DYN; scene.add(mesh);
+      if (P.geoLo) mesh.userData.lod = { hi: P.geo, lo: P.geoLo, E: P.lodE }; // вдали — облегчённая сетка (этап 12.1)
       { const sg = new THREE.PlaneGeometry(P.wid + 1.5, P.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0.035, (P.L0 + P.L1) / 2); const blob = new THREE.Mesh(sg, M.blobMat); blob.renderOrder = 1; mesh.add(blob); if (sig) mesh.add(lampGlow(P.L0, P.L1, P.wid, sig, 0.85)); }
       let boxPeople = null;
       if (P.model === 'traffic-conv') { const pp = boxPeople = new THREE.Mesh(peopleGeo, M.sharedMat); pp.renderOrder = DYN; mesh.add(pp); }
@@ -100,7 +101,7 @@ export class Traffic {
   // машина автопарка водителя (этап 11.7): такси его фирмы среди потока — модель машины из гаража; встаёт подальше от водителя
   addFleet(id, m, player) {
     if (!m || this.cars.some(c => c.fleet === id)) return null;
-    const P = { model: m.id, geo: m.geo, glass: m.glassGeo, tex: m.tex, meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0, H: m.meta.H };
+    const P = { model: m.id, geo: m.geo, ...lodOf(m), glass: m.glassGeo, tex: m.tex, meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0, H: m.meta.H };
     let e = null; for (let i = 0; i < 80 && !e; i++) { const q = edges[Math.floor(Math.random() * edges.length)]; const mid = edgePoint(q, q.a, q.len / 2, {}); if (!q.bridge && !q.hwy && !q.via && q.len > 40 && !(player && Math.hypot(mid.x - player.x, mid.z - player.z) < 150) && !this.cars.some(c => c.e === q)) e = q; }
     if (!e) return null;
     const c = this.spawnCar(P, false, e, Math.random() < 0.5 ? e.a : e.b, e.len / 2, 0, 1);

@@ -45,6 +45,7 @@ export function attachModel(world, S, m) {
   const mesh = new THREE.Mesh(m.geo, m.mat);
   mesh.rotation.y = S.q * Math.PI / 2; mesh.position.set(S.x, S.y, S.z); mesh.updateMatrix(); mesh.matrixAutoUpdate = false;
   mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'site:' + S.id;
+  if (m.geoLo) { mesh.userData.lod = { hi: m.geo, lo: m.geoLo, E: m.lodE }; const bb = m.geo.boundingBox; S.cy = S.y + (bb ? (bb.min.y + bb.max.y) / 2 : 4); } // облегчённая сетка вдали (этап 12.1)
   world.group.add(mesh); S.mesh = mesh;
   if (S.extra) { const e = S.extra(world); if (e) { world.group.add(e); S.extraObj = e; } } // то, что встаёт вместе с моделью: вывеска на её щите, огонь на макушке
   if (S.ph) { (S.ph.parent || world.group).remove(S.ph); S.ph.traverse(o => { if (o.geometry) o.geometry.dispose(); }); S.ph = null; } // заглушка или запасная версия из кода (группа)
