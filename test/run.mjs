@@ -1317,6 +1317,39 @@ const shB = await ev(`const c = document.querySelector('#shiftc'); const r = { v
   d.H.pause(); r.pause = (document.querySelector('#p-career .cr-shift') || {}).textContent || ''; d.H.pause(); d.shift.off = true; return r`);
 ok('итог смены на экране: «Итог смены №7», строки поездок, заработка, автопарка и места за день, план и рекорд; закрывается касанием; на паузе — строка смены',
   shB.vis && shB.head === 'Итог смены №7' && shB.rows.includes('Поездок9') && shB.rows.includes('Автопарк+$32') && /Место за день\d-е из 3/.test(shB.rows) && shB.plan === 'План смены $120 выполнен · рекорд смены!' && shB.status && shB.closed && shB.pause.startsWith('Смена №'), JSON.stringify(shB));
+// 7я. Второй сезон сюжета со сценками-комиксами (этап 11.8)
+const s2A = await ev(`const o = d.orders, Y = d.story, S = d.S, out = {}; if (o.state !== 'free') o.cancel(); window.__s2keep = { story: { ...S.story }, xp: S.xp, off: Y.off }; Y.off = false; Y.wait = 0;
+  const T2 = d.STORY2; out.shape = T2.length === 6 && T2.map(c => c.lvl).join() === '9,10,11,12,13,14' && T2.every(c => d.poiById(c.from) && d.poiById(c.to) && d.KINDS[c.kind] && d.COMICS[c.id] && d.COMICS[c.id].in.panels.length >= 2 && d.COMICS[c.id].out.panels.length >= 1 && Object.values(c.lines).flat().every(t => t.length <= 70));
+  S.story.done = 6; S.story.s2 = 0; S.story.seen = false; S.xp = 1260; let none = 0; for (let i = 0; i < 10; i++) { Y.wait = 0; o.makeOffer(); if (o.offer.story) none++; o.decline(); } out.none = none;
+  d.ui.renderCareer('m-career'); out.menu8 = document.querySelector('#m-career .cr-story').textContent;
+  S.xp = 1700; d.ui.renderCareer('m-career'); out.menu9 = document.querySelector('#m-career .cr-story').textContent; Y.wait = 0; o.makeOffer(); const ch = o.offer.story;
+  out.offer = !!ch && ch.season === 2 && ch.idx === 0 && ch.id === 'jorge'; out.head = document.querySelector('#of-head').textContent;
+  const P = d.poiById(ch.from); d.car.place(P.stop.x, P.stop.z, P.stop.ang); d.G.cam.x = d.car.x; d.G.cam.z = d.car.z; o.accept();
+  out.comic = d.G.state === 'comic' && document.querySelector('#s-comic').classList.contains('on'); out.title = document.querySelector('.cm-title').textContent; out.shown = document.querySelectorAll('#cm-wrap .cm-p.on').length;
+  let clicks = 0; const titles = [out.title]; while (d.G.state === 'comic' && clicks < 12) { document.querySelector('#s-comic').click(); clicks++; const t = document.querySelector('.cm-title').textContent; if (titles[titles.length - 1] !== t) titles.push(t); }
+  out.clicks = clicks; out.titles = titles.join('|'); out.back = d.G.state === 'play' && S.story.seen;
+  let t = 0; while (o.state !== 'ride' && t < 20) { d.sim(0.25); t += 0.25; } for (let i = 0; i < 6; i++) d.sim(0.25); out.hello = o.lastLine ? o.lastLine.id : 'нет'; return out`);
+await frames(page, 2, 240000);
+const s2B = await ev(`const o = d.orders, S = d.S, out = {}; const T = d.poiById(o.order.to.id); d.car.place(T.stop.x, T.stop.z, T.stop.ang); d.G.cam.x = d.car.x; d.G.cam.z = d.car.z; d.ui.toastQ = []; d.ui.toastT = 0;
+  o.order.time = 10; let t = 0; while (!o.paid && t < 20) { d.sim(0.25); t += 0.25; } const r = o.result; out.res = r && r.story && [r.story.season, r.story.n, r.story.total, r.story.pay, r.story.id].join();
+  out.s2 = S.story.s2; out.toast = [document.querySelector('#toast').textContent, ...(d.ui.toastQ || []).map(q => q[0])].join('|'); out.queued = !!d.G.comicQ; d.ui.showDone(r); out.row = document.querySelector('#dn-story-t').textContent;
+  for (let i = 0; i < 40 && o.state !== 'free'; i++) d.sim(0.25); out.free = o.state; return out`);
+await frames(page, 3, 240000);
+const s2C = await ev(`const o = d.orders, Y = d.story, S = d.S, out = {}; out.outro = d.G.state === 'comic' && document.querySelector('.cm-title').textContent; while (d.G.state === 'comic') document.querySelector('#s-comic').click();
+  // финал сезона: шестая глава
+  S.story.s2 = 5; S.xp = 4000; Y.wait = 0; o.makeOffer(); const ch = o.offer.story; out.last = !!ch && ch.id === 'festival' && ch.idx === 5; d.car.place(d.poiById(ch.from).stop.x, d.poiById(ch.from).stop.z, d.poiById(ch.from).stop.ang); o.accept(); d.comicEnd();
+  let t = 0; while (o.state !== 'ride' && t < 20) { d.sim(0.25); t += 0.25; } const T = d.poiById(o.order.to.id); d.car.place(T.stop.x, T.stop.z, T.stop.ang); d.ui.toastQ = []; d.ui.toastT = 0; o.order.time = 10; t = 0; while (!o.paid && t < 20) { d.sim(0.25); t += 0.25; }
+  out.end = o.result && o.result.story && o.result.story.end; out.toast = [document.querySelector('#toast').textContent, ...(d.ui.toastQ || []).map(q => q[0])].join('|'); out.s2 = S.story.s2; o.finish(); d.G.comicQ = null;
+  d.ui.renderCareer('m-career'); out.menu = document.querySelector('#m-career .cr-story').textContent; let more = 0; for (let i = 0; i < 10; i++) { Y.wait = 0; o.makeOffer(); if (o.offer.story) more++; o.decline(); } out.more = more;
+  const K = window.__s2keep; Object.assign(S.story, K.story); S.xp = K.xp; Y.off = K.off; o.next = 1e9; return out`);
+const S2J = JSON.stringify({ s2A, s2B, s2C });
+ok('второй сезон «Фестиваль огней»: шесть глав с 9-го по 14-й уровень, у каждой — сценка-вступление и развязка; на 8-м уровне его ещё нет, в меню — «Сезон 2 … дальше — …»',
+  s2A.shape && s2A.none === 0 && s2A.menu8 === 'Сюжет: 6 из 6 · пройден' && s2A.menu9 === 'Сезон 2: 0 из 6 · дальше — «Конкурент на обочине»' && s2A.offer && s2A.head === 'Сезон 2 · глава 1 из 6', S2J);
+ok('сценка-комикс: заказ принят — игра встаёт, панели появляются по касанию (перед первой главой — заставка сезона), после последней — снова игра',
+  s2A.comic && s2A.title === 'Сезон 2 · Фестиваль огней' && s2A.shown === 1 && s2A.clicks === 5 && s2A.titles === 'Сезон 2 · Фестиваль огней|Глава 1 · Конкурент на обочине' && s2A.back && s2A.hello === 's2st1_hello', S2J);
+ok('глава второго сезона пройдена: премия, «Сезон 2: глава 1 из 6 пройдена», после карточки итога — развязка-комикс; финал — «Сезон 2 пройден», глав больше нет',
+  s2B.res === '2,1,6,60,jorge' && s2B.s2 === 1 && s2B.toast.includes('Сезон 2: глава 1 из 6 пройдена') && s2B.queued && s2B.row === 'Сезон 2 · глава 1 из 6' && s2B.free === 'free' && s2C.outro === 'Развязка'
+  && s2C.last && s2C.end && s2C.toast.includes('Сезон 2 пройден: вы — лучший таксист Пальма-Бэй!') && s2C.s2 === 6 && s2C.menu === 'Сезон 2: 6 из 6 · пройден' && s2C.more === 0, S2J);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);

@@ -3,6 +3,7 @@ import { CARS, CAR_ORDER, PAINTS, RIMS } from './vehicles.js';
 import { S, UPG, UPG_ORDER } from './save.js';
 import { KINDS, fmtRating } from './talk.js';
 import { REGS, heartsText } from './regulars.js';
+import { stripHTML } from './comic.js';
 import { taskProgress } from './career.js';
 
 const sv = (vb, body, cls = '') => `<svg viewBox="${vb}" class="${cls}" aria-hidden="true">${body}</svg>`;
@@ -189,6 +190,7 @@ export class UI {
   <div class="panel g-list" id="g-list"></div>
   <div class="panel g-det"><h4 class="it" id="g-title"></h4><div class="pic" id="g-pic"></div><div class="look hide" id="g-look"></div><div class="lv" id="g-lv"></div><div class="dots" id="g-dots"></div><div class="cl"></div><div class="st" id="g-stat"></div><div class="pc" id="g-pct"></div><button class="btn mint" id="g-btn"></button></div>
 </div>
+<div class="screen" id="s-comic"><div class="cm-wrap" id="cm-wrap"></div></div>
 <div class="screen" id="s-help"><div class="panel helpbox"><h2>Как играть</h2><div id="help-body"></div><button class="btn mint" data-a="helpok">Поехали</button></div></div>`;
     this.el = id => root.querySelector('#' + id);
     root.addEventListener('click', e => {
@@ -234,7 +236,7 @@ export class UI {
     this.el('of-route').textContent = routeText(o);
     this.el('of-meta').innerHTML = `<span><b>${kmText}</b></span><span>≈ <b>$${o.fare}</b>${o.rain ? `<i class="wetfare" title="Дождь: тариф +25%">${ICON.rain}</i>` : ''}${o.night ? `<i class="wetfare night" title="Ночной тариф: +20%">${ICON.moon}</i>` : ''}${o.hot > 1 ? `<i class="wetfare hot" title="Высокий спрос: тариф ×1,5">${ICON.flame}</i>` : ''}</span><span><b>${o.n}</b> ${o.n === 1 ? 'пассажир' : o.n < 5 ? 'пассажира' : 'пассажиров'}${o.lug ? ' · багаж' : ''}</span>`;
     const K = KINDS[o.kind], kd = this.el('of-kind'), ch = o.story;
-    this.el('of-head').textContent = ch ? `Сюжет · глава ${ch.idx + 1} из ${ch.total}` : 'Новый заказ';
+    this.el('of-head').textContent = ch ? `${ch.season === 2 ? 'Сезон 2' : 'Сюжет'} · глава ${ch.idx + 1} из ${ch.total}` : 'Новый заказ';
     if (ch) { kd.className = 'kind k-story'; kd.innerHTML = `${ICON.book}<b>${ch.title}</b><span>${ch.tag}</span>`; }
     else if (o.reg && REGS[o.reg]) { const G = REGS[o.reg], h = this.H.hearts ? this.H.hearts(o.reg) : 0; kd.className = 'kind k-reg'; kd.innerHTML = `${ICON.heart}<b>${G.name}</b><span class="hearts">${heartsText(h)}</span>`; }
     else if (K && K.name) { kd.className = 'kind k-' + o.kind; kd.innerHTML = `${ICON[KIND_ICON[o.kind]]}<b>${K.name}</b><span>${KIND_HINT[o.kind]}</span>`; } else kd.className = 'kind hide';
@@ -262,7 +264,7 @@ export class UI {
     else if (r.cut) { ex.classList.remove('hide'); this.el('dn-extra-t').textContent = CUT_T[r.kind] || 'Помятый груз'; this.el('dn-extra').textContent = '−$' + r.cut; }
     else ex.classList.add('hide');
     // глава сюжета: строка с номером главы и премией
-    const sr = this.el('dn-story'); if (r.story) { sr.classList.remove('hide'); this.el('dn-story-t').textContent = `Сюжет · глава ${r.story.n} из ${r.story.total}`; this.el('dn-story-v').textContent = r.story.pay ? '+$' + r.story.pay : 'без премии'; } else sr.classList.add('hide');
+    const sr = this.el('dn-story'); if (r.story) { sr.classList.remove('hide'); this.el('dn-story-t').textContent = `${r.story.season === 2 ? 'Сезон 2' : 'Сюжет'} · глава ${r.story.n} из ${r.story.total}`; this.el('dn-story-v').textContent = r.story.pay ? '+$' + r.story.pay : 'без премии'; } else sr.classList.add('hide');
     const rt = this.el('dn-rate');
     if (r.rating != null) { const d = Math.round((r.rating - r.ratingWas) * 100) / 100; rt.innerHTML = `Рейтинг <b>★ ${fmtRating(r.rating)}</b>${d ? `<em class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲' : '▼'}</em>` : ''}`; rt.classList.remove('hide'); } else rt.classList.add('hide');
     // опыт за поездку и новый уровень, если он взят
@@ -330,6 +332,9 @@ export class UI {
   // плашка «остановитесь» или «погоня»: текст и полоска (сколько осталось)
   wanted(text, k = 1) { const e = this.el('wanted'); if (!text) { if (this.wantedOn) { this.wantedOn = false; e.classList.add('hide'); } return; } if (!this.wantedOn) { this.wantedOn = true; e.classList.remove('hide'); } if (text !== this.wantedText) { this.wantedText = text; this.el('wn-t').textContent = text; } this.el('wn-b').style.transform = `scaleX(${Math.max(0, Math.min(1, k)).toFixed(3)})`; }
   hint(html) { const e = this.el('hint'); if (!html) { e.classList.add('hide'); return; } e.innerHTML = html; e.classList.remove('hide'); }
+  // сценка-комикс (этап 11.8): панели появляются по одной. comicNext — следующая панель; false — сценка кончилась
+  showComic(sc) { const w = this.el('cm-wrap'); w.innerHTML = stripHTML(sc); this.cmN = 0; this.cmP = [...w.querySelectorAll('.cm-p')]; this.comicNext(); }
+  comicNext() { if (!this.cmP || this.cmN >= this.cmP.length) return false; const p = this.cmP[this.cmN++]; p.classList.add('on'); this.el('cm-wrap').classList.toggle('last', this.cmN >= this.cmP.length); return true; }
   // ответы пассажиру (этап 11.5): кнопки внизу (на клавиатуре — 1, 2, 3), полоска — сколько осталось думать
   showReply(A, keys) {
     const e = this.el('reply'); if (!A) { e.classList.add('hide'); this.replyOn = false; return; }
@@ -360,7 +365,7 @@ export class UI {
     e.innerHTML = `<div class="cr-top"><div class="cr-lvl">${c.lvl}</div><div class="cr-name"><b>Уровень ${c.lvl}</b><em>${c.title}</em></div><div class="cr-xp">${c.need ? `${c.cur} / ${c.need}` : 'максимум'}</div></div>
       <div class="cr-bar"><i style="width:${Math.round(c.k * 100)}%"></i></div>
       ${c.next ? `<div class="cr-next">Уровень ${c.lvl + 1}: ${c.next}</div>` : ''}
-      ${c.story ? `<div class="cr-story">${ICON.book}<span>Сюжет: <b>${c.story.done} из ${c.story.total}</b>${c.story.next ? (c.story.next.open ? ` · дальше — «${c.story.next.title}»` : ` · дальше — с уровня ${c.story.next.lvl}`) : ' · пройден'}</span></div>` : ''}
+      ${c.story ? `<div class="cr-story">${ICON.book}<span>${c.story.season === 2 ? 'Сезон 2' : 'Сюжет'}: <b>${c.story.done} из ${c.story.total}</b>${c.story.next ? (c.story.next.open ? ` · дальше — «${c.story.next.title}»` : ` · дальше — с уровня ${c.story.next.lvl}`) : ' · пройден'}</span></div>` : ''}
       ${c.shift ? `<div class="cr-shift">${ICON.clock}<span>Смена №${c.shift.n}: <b>$${c.shift.earned}</b> из $${c.shift.plan}${c.shift.done ? ' ✓' : ''} · до рассвета ${Math.floor(c.shift.left / 60)}:${String(c.shift.left % 60).padStart(2, '0')}${c.shift.fleet ? ` · автопарк: ${c.shift.fleet} ${c.shift.fleet === 1 ? 'машина' : 'машины'}, в копилке $${c.shift.bank}` : ''}</span></div>` : ''}
       ${c.rivals ? `<div class="cr-riv">${ICON.flag}<span>Таблица дня: ${c.rivals.map(q => q.id === 'me' ? `<b>Вы $${q.sum}</b>` : `<em style="color:${q.col}">${q.name}</em> $${q.sum}`).join(' · ')}</span></div>` : ''}
       ${c.regs && c.regs.length ? `<div class="cr-regs">${ICON.heart}<span>Постоянные: ${c.regs.map(q => `<b>${q.short}</b> <em>${heartsText(q.hearts)}</em>`).join(' · ')}</span></div>` : ''}

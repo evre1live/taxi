@@ -201,7 +201,7 @@ export class Orders {
     const res = this.result = { fare: o.fare, tip: r.tip, bonus: r.bonus, cut: r.cut, total, stars: r.stars, rating: S.stats.rating, ratingWas: was, kind: o.kind, cargo: o.cargo, line: line ? line.text : '', from: o.from, to: o.to, len: o.len,
       night: !!o.night, rain: !!o.rain, hot: o.hot || 1, clean: !o.crashes && !o.scares && !o.fined, style: sty, stylePts: o.style || 0, lost: !!o.lost }; // clean — без аварий, испуганных пешеходов и штрафов
     // сюжет: довезённая глава засчитана (премия — если поездка не хуже трёх звёзд); обычная поездка приближает следующую главу
-    if (this.story) { if (o.story) { res.story = this.story.complete(o.story.idx, r.stars); if (res.story) { res.total += res.story.pay; res.chapter = res.story.pay; } } else this.story.trip(); }
+    if (this.story) { if (o.story) { res.story = this.story.complete(o.story.idx, r.stars, o.story.season || 1); if (res.story) { res.total += res.story.pay; res.chapter = res.story.pay; } } else this.story.trip(); }
     // постоянный клиент: сердечко за хорошую поездку, на пятом — подарок (этап 11.5); разговор — в итоге поездки
     res.mood = o.mood || 0; res.pers = o.pers;
     if (o.reg && this.regs) { res.reg = this.regs.after(o, r.stars); if (res.reg && res.reg.gift) res.total += res.reg.gift; }

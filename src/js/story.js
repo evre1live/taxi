@@ -26,6 +26,9 @@ export const STORY = [
       crash: ['Эх, растрясёшь старика напоследок.'], good: ['Спасибо, сынок. Счётчик не выключай — он теперь твой.'], bad: ['На прощание могли бы и помягче…'] } },
 ];
 
+// Второй сезон (этап 11.8) — season2.js: после первого, со своего уровня; S.story.s2 — сколько его глав пройдено
+import { STORY2 } from './season2.js';
+export { STORY2 };
 // Ход сюжета: S.story.done — сколько глав пройдено. wait — сколько обычных поездок осталось до следующего предложения главы
 export class Story {
   constructor(S, save) { this.S = S; this.save = save; this.off = false; this.wait = 0; this.events = []; }
@@ -35,7 +38,8 @@ export class Story {
   next(lvl) {
     if (this.off || this.wait > 0) return null;
     const i = this.S.story.done, ch = STORY[i];
-    if (!ch || lvl < ch.lvl || (this.S.stats.trips || 0) < 1) return null;
+    if (!ch) { const j = this.S.story.s2 || 0, c2 = STORY2[j]; return c2 && lvl >= c2.lvl ? { ...c2, idx: j, total: STORY2.length, season: 2 } : null; } // первый сезон пройден — второй
+    if (lvl < ch.lvl || (this.S.stats.trips || 0) < 1) return null;
     return { ...ch, idx: i, total: STORY.length };
   }
   // главу предложили: если от неё откажутся или сорвут её, она вернётся после одной обычной поездки
@@ -43,13 +47,24 @@ export class Story {
   // обычная поездка закончена
   trip() { if (this.wait > 0) this.wait--; }
   // глава довезена: stars — оценка пассажира. Возвращает, что показать на карточке итога
-  complete(idx, stars = 5) {
+  complete(idx, stars = 5, season = 1) {
+    if (season === 2) { // второй сезон
+      const c2 = STORY2[idx]; if (!c2 || idx !== (this.S.story.s2 || 0)) return null;
+      this.S.story.s2 = idx + 1; this.wait = 2;
+      const s2 = { idx, n: idx + 1, total: STORY2.length, title: c2.title, who: c2.who, pay: stars >= 3 ? c2.pay : 0, xp: c2.xp, then: null, end: idx + 1 >= STORY2.length, season: 2, id: c2.id };
+      this.events.push(s2); this.save();
+      return s2;
+    }
     const ch = STORY[idx]; if (!ch || idx !== this.S.story.done) return null;
     this.S.story.done = idx + 1; this.wait = 2;
-    const st = { idx, n: idx + 1, total: STORY.length, title: ch.title, who: ch.who, pay: stars >= 3 ? ch.pay : 0, xp: ch.xp, then: ch.then || null, end: idx + 1 >= STORY.length };
+    const st = { idx, n: idx + 1, total: STORY.length, title: ch.title, who: ch.who, pay: stars >= 3 ? ch.pay : 0, xp: ch.xp, then: ch.then || null, end: idx + 1 >= STORY.length, season: 1, id: ch.id };
     this.events.push(st); this.save();
     return st;
   }
   // что показать в меню: сколько глав пройдено и с какого уровня следующая
-  info(lvl) { const ch = STORY[this.S.story.done]; return { done: this.S.story.done, total: STORY.length, next: ch ? { title: ch.title, lvl: ch.lvl, open: lvl >= ch.lvl } : null }; }
+  info(lvl) {
+    const ch = STORY[this.S.story.done];
+    if (!ch) { const j = this.S.story.s2 || 0, c2 = STORY2[j]; if (j > 0 || (c2 && lvl >= c2.lvl)) return { season: 2, done: j, total: STORY2.length, next: c2 ? { title: c2.title, lvl: c2.lvl, open: lvl >= c2.lvl } : null }; } // второй сезон — когда открыт
+    return { done: this.S.story.done, total: STORY.length, next: ch ? { title: ch.title, lvl: ch.lvl, open: lvl >= ch.lvl } : null };
+  }
 }

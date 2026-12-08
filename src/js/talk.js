@@ -102,7 +102,7 @@ export const TEXT_LINES = {
 // реплика для заказа: { id — номер записи голоса, text }; i — какой из вариантов (у «в пути» их может быть два)
 export function lineFor(o, key, i = 0) {
   if (o.reg && REGS[o.reg] && REGS[o.reg].lines[key]) { const L = REGS[o.reg].lines[key]; return { id: 'reg_' + o.reg + '_' + key, text: L[Math.min(i, L.length - 1)], set: 'reg', key }; } // постоянный клиент говорит своё
-  if (o.story && o.story.lines && o.story.lines[key]) { const L = o.story.lines[key], k = Math.min(i, L.length - 1); return { id: 'st' + (o.story.idx + 1) + '_' + key + (k ? String(k + 1) : ''), text: L[k], set: 'story', key }; } // глава сюжета говорит своё
+  if (o.story && o.story.lines && o.story.lines[key]) { const L = o.story.lines[key], k = Math.min(i, L.length - 1); return { id: (o.story.season === 2 ? 's2st' : 'st') + (o.story.idx + 1) + '_' + key + (k ? String(k + 1) : ''), text: L[k], set: 'story', key }; } // глава сюжета говорит своё
   const set = o.kind && o.kind !== 'normal' ? o.kind : o.female ? 'f' : 'm', T = LINES[set] || TEXT_LINES[set], L = T && T[key];
   if (!L || !L.length) return null;
   const k = Math.min(i, L.length - 1);

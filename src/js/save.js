@@ -1,6 +1,6 @@
 // Сохранение: деньги, машины, улучшения, настройки. Хранится в браузере игрока.
 import { CAR_ORDER, CARS, PAINTS, RIMS, RETIRED } from './vehicles.js';
-import { STORY } from './story.js';
+import { STORY, STORY2 } from './story.js';
 
 const KEY = 'taksi-save-v1';
 export const UPG = {
@@ -15,7 +15,7 @@ function fresh() {
   const up = {}; for (const c of CAR_ORDER) up[c] = { tires: 0, brakes: 0, engine: 0, susp: 0 };
   // топливо и вмятины — у каждой машины свои
   const fuel = {}, dents = {}, bat = {}, paint = {}, rims = {}; for (const c of CAR_ORDER) { fuel[c] = CARS[c].tank; bat[c] = CARS[c].bat || 0; dents[c] = []; paint[c] = 'stock'; rims[c] = 'stock'; }
-  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, bat, paint, rims, dents, xp: 0, daily: null, story: { done: 0 }, regs: {}, fleet: [], fleetBank: 0, shiftN: 0, shiftBest: 0, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0, bonus: 0 }, set: { zoom: 1, cam: 'iso', arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
+  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, bat, paint, rims, dents, xp: 0, daily: null, story: { done: 0, s2: 0, seen: false }, regs: {}, fleet: [], fleetBank: 0, shiftN: 0, shiftBest: 0, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0, bonus: 0 }, set: { zoom: 1, cam: 'iso', arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
 }
 export const S = fresh();
 export const refunds = []; // что вернули при загрузке за снятые с продажи машины: [{ id, name, sum }]
@@ -51,7 +51,8 @@ export function load() {
     S.daily = D && typeof D.day === 'string' && Array.isArray(D.tasks) && D.tasks.length === 3 && D.tasks.every(okT)
       ? { day: D.day, tasks: D.tasks.map(t => ({ ...t, have: Math.max(0, Math.min(t.need, t.have)), done: !!t.done })), bonus: !!D.bonus, streak: Math.max(0, D.streak | 0), told: !!D.told } : null;
     S.stats.rating = Number.isFinite(S.stats.rating) ? Math.max(1, Math.min(5, S.stats.rating)) : f.stats.rating;
-    S.story = { done: d.story && Number.isFinite(d.story.done) ? Math.max(0, Math.min(STORY.length, d.story.done | 0)) : 0 }; // сюжет: сколько глав пройдено
+    S.story = { done: d.story && Number.isFinite(d.story.done) ? Math.max(0, Math.min(STORY.length, d.story.done | 0)) : 0, // сюжет: сколько глав пройдено
+      s2: d.story && Number.isFinite(d.story.s2) ? Math.max(0, Math.min(STORY2.length, d.story.s2 | 0)) : 0, seen: !!(d.story && d.story.seen) }; // второй сезон: глав пройдено, заставка показана
     // автопарк и смены (этап 11.7): у каких купленных машин нанят водитель, копилка автопарка, сколько смен отработано, лучшая смена
     S.fleet = Array.isArray(d.fleet) ? [...new Set(d.fleet.filter(c => S.owned.includes(c)))] : [];
     S.fleetBank = Number.isFinite(d.fleetBank) ? Math.max(0, d.fleetBank) : 0; S.shiftN = Number.isFinite(d.shiftN) ? Math.max(0, d.shiftN | 0) : 0; S.shiftBest = Number.isFinite(d.shiftBest) ? Math.max(0, d.shiftBest) : 0;
