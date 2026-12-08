@@ -74,6 +74,21 @@ svg{display:block}
 .done .r2.beat span+span{color:var(--mint)}
 .cr-riv{display:flex;align-items:center;gap:calc(var(--h)*8);margin-top:calc(var(--h)*8);font-size:calc(var(--h)*20);color:var(--dim)}
 .cr-riv svg{width:calc(var(--h)*20);height:calc(var(--h)*20);color:var(--mint);flex:none}.cr-riv b{color:var(--cream);font-weight:600}.cr-riv em{font-style:normal;font-weight:600}
+.shiftc{cursor:pointer;pointer-events:auto;min-width:calc(var(--h)*400)}
+.shiftc .r2{display:flex;justify-content:space-between;gap:calc(var(--h)*24);font-size:calc(var(--h)*26);font-weight:500;line-height:1.35}
+.shiftc .r2 span+span{font-weight:700}.shiftc .r2.neg span+span{color:#ff9a8a}.shiftc .r2.fl span+span,.shiftc .r2.best span+span{color:var(--mint)}
+.shiftc .chk{width:calc(var(--h)*40);height:calc(var(--h)*40);flex:none;color:var(--mint)}
+.shiftc #sc-body{margin-top:calc(var(--h)*10)}
+.sc-plan{margin-top:calc(var(--h)*10);padding:calc(var(--h)*7) calc(var(--h)*12);border-radius:calc(var(--h)*11);background:rgba(255,154,138,.16);color:#ffc2b6;font-size:calc(var(--h)*22);font-weight:600}
+.sc-plan.ok{background:rgba(98,238,174,.16);color:var(--mint)}
+.sc-x{margin-top:calc(var(--h)*8);font-size:calc(var(--h)*18);color:var(--dim);text-align:right}
+.shop-info .btn.fl{height:calc(var(--s)*54);font-size:calc(var(--s)*25)!important;margin-top:calc(var(--s)*4);font-weight:600!important}
+.shop-info .note:empty{display:none}
+#ui .shop-info #sh-fleet.hide{display:none!important} /* у .btn — display:flex!important: без этого кнопка не прячется */
+.shop-info.fl-on .cl{margin:calc(var(--s)*6) 0 calc(var(--s)*10)}.shop-info.fl-on .btn:not(.fl){height:calc(var(--s)*70)}.shop-info.fl-on .btn.fl{height:calc(var(--s)*48)}
+.shop-info .btn.fl.on{border-color:var(--mint);color:var(--mint)}
+.cr-shift{display:flex;align-items:center;gap:calc(var(--h)*8);margin-top:calc(var(--h)*8);font-size:calc(var(--h)*20);color:var(--dim)}
+.cr-shift svg{width:calc(var(--h)*20);height:calc(var(--h)*20);color:var(--mint);flex:none}.cr-shift b{color:var(--cream);font-weight:600}
 .cr-regs{display:flex;align-items:center;gap:calc(var(--h)*8);margin-top:calc(var(--h)*8);font-size:calc(var(--h)*20);color:var(--dim)}
 .cr-regs svg{width:calc(var(--h)*20);height:calc(var(--h)*20);color:#ff7aa8;flex:none}.cr-regs b{color:var(--cream);font-weight:600}.cr-regs em{font-style:normal;color:#ff7aa8;letter-spacing:.04em}
 .offer .kind.k-story{color:#c9b4ff}.offer .kind.k-story b{background:#c9b4ff}

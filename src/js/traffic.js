@@ -64,6 +64,7 @@ export class Traffic {
       pb.ball(sx, 1.335, -0.165, 0.135, 0.115, 0.145, hair, { ws: 7, hs: 4 });
     }
     const peopleGeo = pb.build();
+    this.M = M; this.GM = GM; this.peopleGeo = peopleGeo; this.scene = scene; // для машин, которые появятся позже (автопарк, этап 11.7)
     for (const n of nodes) n.lock = null;
     const R = this.R; let tries = 0;
     while (this.cars.length < count && tries++ < 400) {
@@ -74,7 +75,12 @@ export class Traffic {
       const lane = e.lanes === 2 ? (R() < 0.5 ? 0 : 1) : 0;
       if (this.cars.some(c => c.e === e && c.from === from && c.lane === lane && Math.abs(c.s - s) < 9)) continue;
       const cop = COPS.includes(this.cars.length), pi = this.cars.length % this.protos.length, P = cop ? this.copProto : this.protos[pi];
-      // у каждой машины свой материал (текстура и программа общие): так у неё свои стоп-сигналы и поворотники
+      this.spawnCar(P, cop, e, from, s, lane); // порядок случайных чисел — как прежде: поток тот же
+    }
+  }
+  // машина потока: сетка, материал со своими огнями, тень, свет фар; встаёт на ребро e (едет от узла from, s метров от него)
+  spawnCar(P, cop, e, from, s, lane, k = null) {
+    const M = this.M, GM = this.GM, peopleGeo = this.peopleGeo, scene = this.scene, R = this.R, to = other(e, from);
       const sig = P.tex ? sigUniforms(P.meta) : null;
       // колёса-детали модели крутятся и поворачивают прямо в шейдере (сетка у машины одна): центры — у модели, углы — свои у машины
       const spin = P.tex && P.meta && P.meta.wheelTris && P.geo.attributes.aWheel ? { uWheelC: { value: P.wc || (P.wc = P.meta.wheels.map((w, i) => new THREE.Vector4(w[0], w[1], w[2], i < 2 ? 1 : 0))) }, uSpin: { value: new THREE.Vector2() } } : null;
@@ -86,10 +92,27 @@ export class Traffic {
       const bg = new THREE.PlaneGeometry(6.4, 9.2); bg.rotateX(-Math.PI / 2); bg.translate(0, 0.05, P.L1 + 4.35);
       const beam = new THREE.Mesh(bg, M.beamMat); beam.renderOrder = 8; mesh.add(beam);
       let bar = null; if (cop) { bar = lightBar(P.H || 1.6); mesh.add(bar); }
-      const c = { cop, hot: false, vHot: 15.5, shift: 0, bar, mesh, sig: sig ? sig.uSig.value : null, spinU: spin ? spin.uSpin.value : null, wr: P.meta ? P.meta.wr : 0.33, wb: P.meta && P.meta.wheels ? P.meta.wheels[0][2] - P.meta.wheels[2][2] : 2.6, spinA: 0, steerV: 0, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: R.range(0.86, 1.1), honk: 0, boxPeople, seats: P.meta ? carSeats(P.meta) : null, seat(i) { return this.seats ? this.seats[i] || null : null; }, seatObj() { return this.mesh; }, conv: P.model === 'traffic-conv' };
+      const c = { cop, hot: false, vHot: 15.5, shift: 0, bar, mesh, sig: sig ? sig.uSig.value : null, spinU: spin ? spin.uSpin.value : null, wr: P.meta ? P.meta.wr : 0.33, wb: P.meta && P.meta.wheels ? P.meta.wheels[0][2] - P.meta.wheels[2][2] : 2.6, spinA: 0, steerV: 0, e, from, to, s, lane, v: 0, st: 'edge', turn: null, next: null, hold: null, wait: 0, bumped: 0, x: 0, z: 0, a: 0, len: P.len, wid: P.wid, k: k != null ? k : R.range(0.86, 1.1), honk: 0, boxPeople, seats: P.meta ? carSeats(P.meta) : null, seat(i) { return this.seats ? this.seats[i] || null : null; }, seatObj() { return this.mesh; }, conv: P.model === 'traffic-conv' };
       this.cars.push(c); this.place(c);
       c.a = Math.atan2(c.fx, c.fz); mesh.rotation.y = c.a;
-    }
+    return c;
+  }
+  // машина автопарка водителя (этап 11.7): такси его фирмы среди потока — модель машины из гаража; встаёт подальше от водителя
+  addFleet(id, m, player) {
+    if (!m || this.cars.some(c => c.fleet === id)) return null;
+    const P = { model: m.id, geo: m.geo, glass: m.glassGeo, tex: m.tex, meta: m.meta, len: m.meta.L1 - m.meta.L0, wid: m.meta.W, L1: m.meta.L1, L0: m.meta.L0, H: m.meta.H };
+    let e = null; for (let i = 0; i < 80 && !e; i++) { const q = edges[Math.floor(Math.random() * edges.length)]; const mid = edgePoint(q, q.a, q.len / 2, {}); if (!q.bridge && !q.hwy && !q.via && q.len > 40 && !(player && Math.hypot(mid.x - player.x, mid.z - player.z) < 150) && !this.cars.some(c => c.e === q)) e = q; }
+    if (!e) return null;
+    const c = this.spawnCar(P, false, e, Math.random() < 0.5 ? e.a : e.b, e.len / 2, 0, 1);
+    c.fleet = id; if (this.people && c.seats) c.riders = [this.people.addRider(c, 0, { seed: 4001 + this.cars.length * 7 })];
+    return c;
+  }
+  removeFleet(id) {
+    const i = this.cars.findIndex(c => c.fleet === id); if (i < 0) return false;
+    const c = this.cars[i]; for (const n of nodes) if (n.lock === c) n.lock = null; c.hold = null;
+    if (c.riders && this.people) for (const p of c.riders) this.people.remove(p);
+    this.scene.remove(c.mesh); this.cars.splice(i, 1);
+    return true;
   }
   // расстояние полосы от оси дороги; c — машина: у неё может быть сдвиг (патруль по осевой, остальные к обочине)
   off(e, lane, c) { return e.med + (e.lanes === 2 ? (lane ? e.lw * 1.5 : e.lw * 0.5) : e.hw * 0.5) + (c ? c.shift : 0); }

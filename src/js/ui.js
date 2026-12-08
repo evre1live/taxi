@@ -99,6 +99,7 @@ export class UI {
       <div class="riv hide" id="of-riv"></div>
       <button class="btn-accept" id="of-btn">Принять<span id="of-key">E</span><i id="of-bar"></i></button>
     </div>
+    <div class="card shiftc hide" id="shiftc"><div class="row"><span class="chk">${ICON.check}</span><span id="sc-h">Итог смены</span></div><div id="sc-body"></div><div class="sc-x">коснитесь, чтобы закрыть</div></div>
     <div class="card done hide" id="done">
       <div class="row"><span class="chk">${ICON.check}</span><span>Заказ выполнен</span></div>
       <div class="stars" id="dn-stars"></div>
@@ -179,7 +180,7 @@ export class UI {
   <div class="head"><button class="back" data-a="back" aria-label="Назад">${ICON.back}</button><i class="bar c"></i><span id="sh-head">Магазин авто</span><div class="wal">${ICON.wallet}<i class="bar c"></i><span class="wal-v"></span></div></div>
   <div class="panel shop-info"><h3 class="it" id="sh-name"></h3><div class="mu"></div>
     <div class="stats"><div class="stat">${ICON.seat}<i class="bar"></i><span id="sh-seats"></span></div><div class="stat">${ICON.gauge}<i class="bar"></i><span id="sh-kmh"></span></div><div class="stat en" id="sh-en-r"><span id="sh-en-i"></span><i class="bar"></i><span id="sh-en"></span></div></div>
-    <div class="cl"></div><button class="btn" id="sh-btn"></button><div class="note" id="sh-note"></div></div>
+    <div class="cl"></div><button class="btn" id="sh-btn"></button><div class="note" id="sh-note"></div><button class="btn fl hide" id="sh-fleet"></button></div>
   <div class="cars" id="sh-cars"></div>
 </div>
 <div class="screen" id="s-garage">
@@ -200,6 +201,8 @@ export class UI {
     this.el('btn-cam').addEventListener('click', () => H.cam()); // классика → следом → сзади → сверху
     this.el('minimap').addEventListener('click', () => H.map && H.map()); // мини-карта открывает карту на весь экран
     this.el('sh-btn').addEventListener('click', () => this.shopAction());
+    this.el('sh-fleet').addEventListener('click', () => { if (this.H.fleet) { this.H.fleet(this.shopSel); this.renderShop(); } }); // автопарк (этап 11.7)
+    this.el('shiftc').addEventListener('click', () => this.hideShift());
     this.el('g-btn').addEventListener('click', () => { if (this.garSel === 'repair') H.repair(); else if (this.garSel === 'look') { if (this.lookSel) H.lookApply(this.lookSel.paint, this.lookSel.rim); } else H.upgrade(this.garSel); });
     this.scale(); addEventListener('resize', () => this.scale());
     this.setMoney(S.money, false);
@@ -243,7 +246,7 @@ export class UI {
   offerTime(k) { this.el('of-bar').style.transform = `scaleX(${Math.max(0, k)})`; }
   hideOffer() { this.el('offer').classList.add('hide'); this.syncTL(); }
   // плашка статуса уступает место карточке заказа или итога
-  syncTL() { const card = !this.el('offer').classList.contains('hide') || !this.el('done').classList.contains('hide'); this.el('status').classList.toggle('hide', card); this.el('hud').classList.toggle('card-on', card); }
+  syncTL() { const card = !this.el('offer').classList.contains('hide') || !this.el('done').classList.contains('hide') || !this.el('shiftc').classList.contains('hide'); this.el('status').classList.toggle('hide', card); this.el('hud').classList.toggle('card-on', card); }
   showDone(r) {
     this.el('offer').classList.add('hide');
     this.el('dn-fare').textContent = '$' + r.fare; this.el('dn-tip').textContent = '$' + r.tip; this.el('dn-total').textContent = '+$' + r.total;
@@ -269,6 +272,19 @@ export class UI {
     const c = this.el('done'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL();
   }
   hideDone() { this.el('done').classList.add('hide'); this.syncTL(); }
+  // итог смены (этап 11.7): строки — поездки, заработок, чаевые, лучший заказ, оценка, штрафы, пробег, автопарк, место за день, план
+  showShift(r, place) {
+    const row = (t, v, cls = '') => `<div class="r2${cls ? ' ' + cls : ''}"><span>${t}</span><span>${v}</span></div>`;
+    this.el('sc-h').textContent = `Итог смены №${r.n}`;
+    this.el('sc-body').innerHTML = row('Поездок', r.trips) + row('Заработано', '$' + r.earned) + row('Чаевые', '$' + r.tips)
+      + (r.best ? row('Лучший заказ', `$${r.best.total}`, 'best') : '') + (r.stars ? row('Оценка', '★ ' + String(r.stars).replace('.', ',')) : '')
+      + row('Пробег', String(r.km).replace('.', ',') + ' км') + (r.fines ? row('Штрафы', '−$' + r.fines, 'neg') : '')
+      + (r.fleet ? row('Автопарк', '+$' + r.fleet, 'fl') : '') + (place ? row('Место за день', place) : '')
+      + `<div class="sc-plan${r.planDone ? ' ok' : ''}">${r.planDone ? `План смены $${r.plan} выполнен` : `План смены $${r.plan} — не выполнен`}${r.record ? ' · рекорд смены!' : ''}</div>`;
+    this.el('offer').classList.add('hide'); this.el('done').classList.add('hide');
+    const c = this.el('shiftc'); c.classList.remove('hide'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); this.syncTL(); this.shiftT = 11;
+  }
+  hideShift() { this.el('shiftc').classList.add('hide'); this.shiftT = 0; this.syncTL(); }
   setMoney(v, anim = true) {
     this.moneyTarget = v;
     if (!anim) { this.moneyShown = v; this.el('money-v').textContent = v; for (const e of this.root.querySelectorAll('.wal-v')) e.textContent = '$' + v; return; }
@@ -345,6 +361,7 @@ export class UI {
       <div class="cr-bar"><i style="width:${Math.round(c.k * 100)}%"></i></div>
       ${c.next ? `<div class="cr-next">Уровень ${c.lvl + 1}: ${c.next}</div>` : ''}
       ${c.story ? `<div class="cr-story">${ICON.book}<span>Сюжет: <b>${c.story.done} из ${c.story.total}</b>${c.story.next ? (c.story.next.open ? ` · дальше — «${c.story.next.title}»` : ` · дальше — с уровня ${c.story.next.lvl}`) : ' · пройден'}</span></div>` : ''}
+      ${c.shift ? `<div class="cr-shift">${ICON.clock}<span>Смена №${c.shift.n}: <b>$${c.shift.earned}</b> из $${c.shift.plan}${c.shift.done ? ' ✓' : ''} · до рассвета ${Math.floor(c.shift.left / 60)}:${String(c.shift.left % 60).padStart(2, '0')}${c.shift.fleet ? ` · автопарк: ${c.shift.fleet} ${c.shift.fleet === 1 ? 'машина' : 'машины'}, в копилке $${c.shift.bank}` : ''}</span></div>` : ''}
       ${c.rivals ? `<div class="cr-riv">${ICON.flag}<span>Таблица дня: ${c.rivals.map(q => q.id === 'me' ? `<b>Вы $${q.sum}</b>` : `<em style="color:${q.col}">${q.name}</em> $${q.sum}`).join(' · ')}</span></div>` : ''}
       ${c.regs && c.regs.length ? `<div class="cr-regs">${ICON.heart}<span>Постоянные: ${c.regs.map(q => `<b>${q.short}</b> <em>${heartsText(q.hearts)}</em>`).join(' · ')}</span></div>` : ''}
       ${D ? `<div class="cr-h">Задания на сегодня${D.streak ? `<span>дней подряд: ${D.streak}</span>` : ''}</div>
@@ -398,6 +415,13 @@ export class UI {
     else if (c.lvl && lvl < c.lvl) { b.innerHTML = `${ICON.lock}<i class="bar"></i>С уровня ${c.lvl}`; b.classList.add('lock'); n.textContent = `Цена $${c.price} · ваш уровень ${lvl}`; }
     else if (S.money >= c.price) { b.innerHTML = `Купить за $${c.price}`; b.classList.add('mint'); n.textContent = `Останется $${S.money - c.price}`; }
     else { b.innerHTML = `${ICON.lock}<i class="bar"></i>Купить за $${c.price}`; b.classList.add('lock'); n.textContent = `Не хватает $${c.price - S.money}`; }
+    { // автопарк (этап 11.7): у купленной машины, на которой сам не ездишь, — водитель
+      const f = this.el('sh-fleet'), F = this.H.fleetInfo ? this.H.fleetInfo(id) : null;
+      const on = !!F && owned && S.car !== id; this.root.querySelector('.shop-info').classList.toggle('fl-on', on); // с кнопкой автопарка панель плотнее
+      if (!on) f.classList.add('hide');
+      else { f.classList.remove('hide'); f.className = 'btn fl' + (F.on ? ' on' : F.can ? ' mint' : ' lock'); n.textContent = ''; // вместо «Машина уже ваша» — кнопка автопарка
+        f.innerHTML = F.on ? `Водитель работает · +$${F.net} за смену · снять` : F.can ? `Нанять водителя · +$${F.net} за смену` : F.why; }
+    }
     this.el('sh-cars').classList.toggle('many', CAR_ORDER.length > 3); this.el('sh-cars').classList.toggle('lots', CAR_ORDER.length > 6);
     this.el('sh-cars').innerHTML = CAR_ORDER.map(k => { const q = CARS[k], ow = S.owned.includes(k); return `<button class="carc ${k === id ? 'on' : ''}" data-car="${k}"><div><b>${q.name}</b><span>${ow ? (S.car === k ? 'В гараже' : 'Куплена') : q.lvl && lvl < q.lvl ? `<i class="bar"></i>ур. ${q.lvl}` : `<i class="bar"></i>$${q.price}`}</span></div>${this.thumbs[k] ? `<img src="${this.thumbs[k]}" alt="">` : ''}</button>`; }).join('');
     for (const el of this.el('sh-cars').querySelectorAll('[data-car]')) el.onclick = () => { this.shopSel = el.dataset.car; this.H.click && this.H.click(); this.renderShop(); this.H.shopShow(this.shopSel); };

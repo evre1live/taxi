@@ -19,7 +19,7 @@ ok('после справки идёт игра', await ev(`return d.G.state`) =
 ok('новая игра: первый уровень, опыта нет, на сегодня три задания', await ev(`const D = d.S.daily, t = new Date(), day = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return d.S.xp === 0 && d.career.lvl === 1 && !!D && D.day === day && D.tasks.length === 3 && !D.bonus && D.streak === 0`));
 await ev(`d.engine.setQuality('low'); d.S.set.quality = 'low'; d.orders.next = 999; d.weather.left = 900;`); // первый дождь отодвинут: сколько игрового времени уйдёт до проверок погоды, зависит от светофоров
 // развитие, зоны спроса, концерт и сюжет в общих проверках выключены (у них свои разделы 7ж, 7и и 7к): уровень 4 — открыты все районы и все виды пассажиров, а надбавок уровня ещё нет
-await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.style.off = true; d.story.off = true; d.regulars.off = true; d.orders.talkOff = true; d.rivals.off = true; d.S.xp = 300;`); // новогодняя ночь и очки стиля — только в своих разделах (7щ, 7ъ) // новогодняя ночь — только в своём разделе (7щ)
+await ev(`d.career.off = true; d.demand.off = true; d.concert.off = true; d.nyEve.off = true; d.style.off = true; d.story.off = true; d.regulars.off = true; d.orders.talkOff = true; d.rivals.off = true; d.shift.off = true; d.S.xp = 300;`); // новогодняя ночь и очки стиля — только в своих разделах (7щ, 7ъ) // новогодняя ночь — только в своём разделе (7щ)
 
 // 1б. модели машин из Tripo
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
@@ -1285,6 +1285,38 @@ ok('соперник едет за тем же пассажиром: на кар
   rvB.contest && rvB.card.endsWith('тоже едет за этим пассажиром') && rvB.snatch.state === 'free' && rvB.snatch.toast === 'Бьянка перехватила пассажира' && rvB.snatch.leaving >= 1 && rvB.snatch.lost === 1 && rvB.snatch.wait && rvB.gone, RVB);
 ok('обогнал соперника: он бросает пассажира, премия «Обогнали» +30 % тарифа; таблица дня на паузе; задание дня; до 2-го уровня соперников нет',
   rvB.r2 === 'roam' && rvB.beat && rvB.wins === 1 && rvB.row && rvB.table && rvB.panel.startsWith('Таблица дня:') && rvB.task === 1 && rvB.low === 0, RVB);
+// 7ю. Смены с итогом и свой автопарк (этап 11.7)
+const shA = await ev(`const o = d.orders, Sh = d.shift, S = d.S, out = {}, DAY = 430; if (o.state !== 'free') o.cancel(); d.rain(0); d.sim(0.1); d.ui.toastQ = []; d.ui.toastT = 0;
+  Sh.off = false; d.G.time = Math.floor(d.G.time / DAY) * DAY + 330; Sh.cur = null; Sh.lastX = null; d.sim(0.1); out.plan = Sh.cur.plan === d.planOf(d.career.lvl) && Sh.cur.plan === 60 + 15 * d.career.lvl;
+  const owned0 = S.owned.slice(), fleet0 = S.fleet.slice(), car0 = S.car, fid = ['marina', 'costa'].find(id => id !== S.car), net = d.FLEET.net[fid], fname = d.CARS[fid].name; out.fid = fid;
+  S.owned = [...new Set([...S.owned, 'marina', 'costa'])]; S.fleet = []; d.fleetSync(); S.fleetBank = 0;
+  o.next = 1e9; const m0 = S.money; Sh.cur.plan = 5; d.tp('market'); d.ride('market', 'park', 1, false, 'normal'); o.order.time = 10; const fare = o.order.fare; o.pay(); out.planPay = S.money - m0 - o.result.total; out.best = Sh.cur.best && Sh.cur.best.total === o.result.total; o.finish();
+  // автопарк: нанять — машина в потоке с водителем, капает доход; до 3-го уровня нельзя
+  d.S.xp = 0; const lock = d.H.fleetInfo(fid); d.H.fleet(fid); out.lowHire = S.fleet.length; d.S.xp = 300;
+  d.ui.shopSel = fid; d.ui.renderShop(); out.btn0 = document.querySelector('#sh-fleet').textContent === 'Нанять водителя · +$' + net + ' за смену'; d.H.fleet(fid); d.ui.renderShop(); out.btn1 = document.querySelector('#sh-fleet').textContent === 'Водитель работает · +$' + net + ' за смену · снять';
+  o.next = 1e9; const fc = d.traffic.cars.find(c => c.fleet === fid); out.car = !!fc && !!(fc.riders && fc.riders.length) && fc.mesh.geometry === d.model('taxi-' + fid).geo;
+  out.lock = lock.can === false && lock.why === 'Автопарк — с уровня 3';
+  const b0 = S.fleetBank; d.sim(43); out.bank = Math.abs((S.fleetBank - b0) - net / DAY * 43) < 0.05;
+  // рассвет: итог смены, деньги автопарка на руки, новая смена
+  const mm = S.money, bank = Math.floor(S.fleetBank); let card = null; for (let i = 0; i < 80 && !d.G.shiftCard; i++) d.sim(1); card = d.G.shiftCard;
+  out.card = card && card.trips === 1 && card.earned >= fare && card.planDone && card.fleet >= bank && card.fleetCars.join() === fname; out.paid = S.money - mm === card.fleet; out.next = Sh.cur.trips0 === S.stats.trips;
+  out.lowLock = lock.why; out.n = card && card.n;
+  // сел сам в машину автопарка — водитель отдыхает, машина ушла из потока; в сохранении — только купленные
+  d.H.select(fid); out.sel = S.fleet.length === 0 && !d.traffic.cars.some(c => c.fleet === fid); d.H.select(car0);
+  S.owned = owned0; S.fleet = fleet0; d.fleetSync(); out.cleared = !d.traffic.cars.some(c => c.fleet);
+  o.next = 1e9; return out`);
+const SHA = JSON.stringify(shA);
+ok('смена: план $60 + $15 за уровень, выполнил — премия $15; на рассвете — итог (поездки, заработок, автопарк), деньги автопарка на руки, новая смена',
+  shA.plan && shA.planPay === 15 && shA.best && shA.card && shA.paid && shA.next, SHA);
+ok('автопарк: в автосалоне «Нанять водителя · +$N за смену» (с 3-го уровня) — машина ездит в потоке с водителем и приносит доход; сел сам — водитель отдыхает',
+  shA.lowHire === 0 && shA.lock && shA.btn0 && shA.btn1 && shA.car && shA.bank && shA.sel && shA.cleared, SHA);
+await ev(`if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9; d.G.shiftCard = { n: 7, trips: 9, earned: 214, tips: 41, best: { total: 46, from: 'Казино', to: 'Марина' }, stars: 4.8, km: 6.3, fines: 12, fleet: 32, plan: 120, planDone: true, record: true }; d.rivals.off = false; return 1`);
+await frames(page, 2, 240000);
+const shB = await ev(`const c = document.querySelector('#shiftc'); const r = { vis: !c.classList.contains('hide'), head: document.querySelector('#sc-h').textContent, rows: [...c.querySelectorAll('.r2')].map(x => x.textContent).join('|'), plan: c.querySelector('.sc-plan').textContent, status: document.querySelector('#status').classList.contains('hide') };
+  c.click(); r.closed = c.classList.contains('hide') && !document.querySelector('#status').classList.contains('hide'); d.rivals.off = true;
+  d.H.pause(); r.pause = (document.querySelector('#p-career .cr-shift') || {}).textContent || ''; d.H.pause(); d.shift.off = true; return r`);
+ok('итог смены на экране: «Итог смены №7», строки поездок, заработка, автопарка и места за день, план и рекорд; закрывается касанием; на паузе — строка смены',
+  shB.vis && shB.head === 'Итог смены №7' && shB.rows.includes('Поездок9') && shB.rows.includes('Автопарк+$32') && /Место за день\d-е из 3/.test(shB.rows) && shB.plan === 'План смены $120 выполнен · рекорд смены!' && shB.status && shB.closed && shB.pause.startsWith('Смена №'), JSON.stringify(shB));
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);

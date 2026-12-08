@@ -106,6 +106,8 @@ export class Minimap {
         const q = P(c.x, c.z), hot = c.hot, r = (hot ? 9 : 6.5) / k;
         g.fillStyle = hot ? (Math.floor(t * 4) % 2 ? '#ff5a4a' : '#5a9aff') : '#6fa8ff'; g.strokeStyle = '#f6e6cf'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); g.stroke();
       }
+      // свой автопарк (этап 11.7): жёлтые точки
+      for (const c of extra.fleet || []) { const q = P(c.x, c.z), rr = 6 / k; g.fillStyle = '#ffc94a'; g.strokeStyle = '#3a1428'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], rr, 0, 7); g.fill(); g.stroke(); }
       // соперники-таксисты (этап 11.6): точки цвета их фирм; кто едет к пассажиру — крупнее
       for (const r of extra.rivals || []) { const q = P(r.c.x, r.c.z), rr = (r.st === 'go' ? 8 + Math.sin(t * 6) * 1.5 : 6) / k; g.fillStyle = r.col; g.strokeStyle = '#3a1428'; g.lineWidth = 2.5 / k; g.beginPath(); g.arc(q[0], q[1], rr, 0, 7); g.fill(); g.stroke(); }
       // машина, за которой едем (заказ «За той машиной!», этап 11.4): красная точка с пульсом

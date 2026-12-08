@@ -15,7 +15,7 @@ function fresh() {
   const up = {}; for (const c of CAR_ORDER) up[c] = { tires: 0, brakes: 0, engine: 0, susp: 0 };
   // топливо и вмятины — у каждой машины свои
   const fuel = {}, dents = {}, bat = {}, paint = {}, rims = {}; for (const c of CAR_ORDER) { fuel[c] = CARS[c].tank; bat[c] = CARS[c].bat || 0; dents[c] = []; paint[c] = 'stock'; rims[c] = 'stock'; }
-  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, bat, paint, rims, dents, xp: 0, daily: null, story: { done: 0 }, regs: {}, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0, bonus: 0 }, set: { zoom: 1, cam: 'iso', arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
+  return { v: 1, money: 84, owned: ['palma'], car: 'palma', up, fuel, bat, paint, rims, dents, xp: 0, daily: null, story: { done: 0 }, regs: {}, fleet: [], fleetBank: 0, shiftN: 0, shiftBest: 0, stats: { trips: 0, earned: 0, tips: 0, km: 0, rating: 4.7, rated: 0, fines: 0, tickets: 0, escapes: 0, bonus: 0 }, set: { zoom: 1, cam: 'iso', arrows: true, mapRot: false, rain: true, quality: 'auto', music: 0.45, sfx: 0.8, touch: 'stick', seenHelp: false } };
 }
 export const S = fresh();
 export const refunds = []; // что вернули при загрузке за снятые с продажи машины: [{ id, name, sum }]
@@ -52,6 +52,9 @@ export function load() {
       ? { day: D.day, tasks: D.tasks.map(t => ({ ...t, have: Math.max(0, Math.min(t.need, t.have)), done: !!t.done })), bonus: !!D.bonus, streak: Math.max(0, D.streak | 0), told: !!D.told } : null;
     S.stats.rating = Number.isFinite(S.stats.rating) ? Math.max(1, Math.min(5, S.stats.rating)) : f.stats.rating;
     S.story = { done: d.story && Number.isFinite(d.story.done) ? Math.max(0, Math.min(STORY.length, d.story.done | 0)) : 0 }; // сюжет: сколько глав пройдено
+    // автопарк и смены (этап 11.7): у каких купленных машин нанят водитель, копилка автопарка, сколько смен отработано, лучшая смена
+    S.fleet = Array.isArray(d.fleet) ? [...new Set(d.fleet.filter(c => S.owned.includes(c)))] : [];
+    S.fleetBank = Number.isFinite(d.fleetBank) ? Math.max(0, d.fleetBank) : 0; S.shiftN = Number.isFinite(d.shiftN) ? Math.max(0, d.shiftN | 0) : 0; S.shiftBest = Number.isFinite(d.shiftBest) ? Math.max(0, d.shiftBest) : 0;
     // таблица дня с соперниками-таксистами (этап 11.6): день и суммы; старый день rivals.js обнулит сам
     S.rivals = null; { const RV = d.rivals; if (RV && typeof RV.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(RV.day)) { S.rivals = { day: RV.day }; for (const k in RV) if (k !== 'day' && /^[a-z]{2,10}$/.test(k) && Number.isFinite(RV[k])) S.rivals[k] = Math.max(0, RV[k]); } }
     // постоянные клиенты (этап 11.5): поездки, сердечки (0–5), подарок уже вручён
