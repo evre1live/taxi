@@ -292,11 +292,11 @@ async function boot() {
   const openMap = () => {
     if (G.state !== 'play' && G.state !== 'pause') return;
     G.mapRet = G.state; mapv.open(car.x, car.z); setState('map'); G.mapUndo = hideMoving(); G.mapStill = 0; mapStyle.set(true, engine.night);
-    G.mapPost = [engine.post.grade, engine.post.vig]; engine.post.grade = 0; engine.post.vig = 0; // ровные цвета карты, без цветокоррекции и затемнения краёв
+    G.mapPost = [engine.post.vig, engine.post.aoK]; engine.post.vig = 0; engine.post.aoK = 0; // карта: без затемнения краёв и теней в углах. Цветокоррекция остаётся — раньше её здесь выключали, но до шейдера это не доходило (см. post.js), и цвета карты подбирались с ней
     engine.setView('iso'); const c = engine.ortho; c.near = 5; c.far = 2500; c.updateProjectionMatrix(); ui.mapInfo(wayText(), !!G.way); // карта — всегда в изометрии
   };
   const closeMap = () => {
-    if (G.state !== 'map') return; mapStyle.set(false); if (G.mapUndo) { G.mapUndo(); G.mapUndo = null; } if (G.mapPost) { [engine.post.grade, engine.post.vig] = G.mapPost; G.mapPost = null; }
+    if (G.state !== 'map') return; mapStyle.set(false); if (G.mapUndo) { G.mapUndo(); G.mapUndo = null; } if (G.mapPost) { [engine.post.vig, engine.post.aoK] = G.mapPost; G.mapPost = null; }
     engine.mode = ''; // вид камеры — заново со следующего кадра: карта открывалась в изометрии, а прятала и вернула небо и отражения того вида, что был до неё
     const c = engine.ortho; c.near = 120; c.far = 520; c.updateProjectionMatrix(); mapv.close(); setState(G.mapRet === 'pause' ? 'pause' : 'play');
   };

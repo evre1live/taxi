@@ -439,7 +439,7 @@ svg{display:block}
   .pausebox{left:50%;top:calc(var(--s)*300);transform:translateX(-50%);width:calc(var(--s)*520)}
   .curr{right:auto;left:50%;transform:translateX(-50%);bottom:calc(var(--s)*80);width:calc(var(--s)*520)}
   .career,.touch #p-career{right:auto;left:50%;top:calc(var(--s)*36);transform:translateX(-50%);width:calc(var(--h)*600)}
-  #p-career,.touch #p-career{top:calc(var(--s)*780)} .touch #p-career .cr-next{display:block}
+  #p-career,.touch #p-career{top:calc(var(--s)*780);right:auto;transform:translateX(-50%)} .touch #p-career .cr-next{display:block} /* right и transform — и для окна без касаний (узкое окно на компьютере): там панель уезжала за правый край */
   .tabs{gap:calc(var(--s)*10)} .tabs button{padding:0 calc(var(--s)*22)!important;font-size:calc(var(--s)*40)!important}
   .set-body{right:calc(var(--s)*48);width:auto;bottom:auto;height:calc(var(--s)*560)}
   .prev-l{left:calc(var(--s)*52);top:calc(var(--s)*838)}

@@ -65,6 +65,7 @@ export class Engine {
     this.shadowSkip = q === 'low'; this.renderer.shadowMap.autoUpdate = !this.shadowSkip; this.renderer.shadowMap.needsUpdate = true;
     // обработка кадра (свечение, цвет) — на средней и высокой графике; на слабой кадр идёт прямо на экран, как раньше
     this.post.on = this.post.ok && !weak && !this.noPost; this.post.samples = q === 'high' ? 4 : 2; if (!this.post.on) this.post.dispose();
+    this.post.aoOn = q === 'high'; // затенение в углах проходом по кадру (этап 13.2) — только на высокой графике
     U.uHdr.value = this.post.on ? HDR : 1;
     this.env.setQuality(q, this.post.ok && !this.noPost);
     this.resize();
