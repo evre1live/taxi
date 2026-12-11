@@ -7,6 +7,9 @@ export const U = { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 
   uRain: { value: 0 }, uWet: { value: 0 }, uWetQ: { value: 1 }, // дождь: сила, намокание земли, подробно ли рисовать (лужи и рябь) — weather.js
   uAo: { value: null }, uAoB: { value: new THREE.Vector4(0, 0, 1, 1) }, uAoK: { value: 0 }, // карта затенения углов (ao.js): высоты города, размытые узко и широко
   uLm: { value: null }, uLmB: { value: new THREE.Vector4(0, 0, 1, 1) }, uLmS: { value: 1 }, uLmK: { value: 0 } }; // ночной свет фонарей и неона (lightmap.js); uLmK — сила (0 днём)
+// отражения на машинах (этап 13, envcube.js): панорама вокруг машины игрока; uEnvK = (сила, на сколько уровней карта мельче 256 точек, 1 — в карте одно небо, запас);
+// uSunW — направление на солнце (блик на лаке)
+U.uEnv = { value: null }; U.uEnvK = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uSunW = { value: new THREE.Vector3(0, 1, 0) };
 
 // Ночной свет: карта света города (lightmap.js) по месту точки прибавляется к её освещению — земля и стены у фонарей
 // и вывесок светлеют. Свет фонарей падает сверху: выше девяти метров его уже нет, стены получают меньше, чем земля.
@@ -65,19 +68,30 @@ export function makeMain(opts = {}) {
     patchCommon(sh, true);
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2));\n vGlow = aFx.x;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uHdr;\nvarying float vGlow;')
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uHdr;\nvarying float vGlow;\nuniform samplerCube uEnv; uniform vec4 uEnvK; float gWin = 0.0;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (vGlow > 0.02) {
     float hk = 1.0 + (uHdr - 1.0) * uNight;
     if (vGlow < 0.26) { // окна: днём стекло, вечером тёплый свет
       vec3 wcol = vGlow < 0.075 ? vec3(1.0,0.78,0.42) : vGlow < 0.125 ? vec3(1.0,0.60,0.30) : vGlow < 0.175 ? vec3(1.0,0.64,0.62) : vGlow < 0.225 ? vec3(0.50,0.72,1.0) : vec3(1.0,0.86,0.55);
-      totalEmissiveRadiance += wcol * uNight * 0.95 * hk; diffuseColor.rgb *= (1.0 - 0.85*uNight);
+      totalEmissiveRadiance += wcol * uNight * 0.95 * hk; diffuseColor.rgb *= (1.0 - 0.85*uNight); gWin = 1.0 - 0.75 * uNight;
     } else if (vGlow < 0.51) { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.25)*4.0) * (0.3 + uNight) * 1.1 * hk; }
     else { totalEmissiveRadiance += vColor.rgb * ((vGlow-0.5)*2.0) * (0.5+0.8*uNight) * hk; }
+  }`)
+      // стёкла окон отражают панораму вокруг машины игрока (этап 13, envcube.js): небо и улицу, сильнее под острым углом взгляда;
+      // вечером, когда окна светятся изнутри, отражение слабее
+      .replace('#include <envmap_fragment>', `#include <envmap_fragment>
+  if (gWin > 0.0 && uEnvK.x > 0.0) {
+    vec3 wr = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
+    vec3 we = textureLod(uEnv, wr, max(0.0, 1.2 - uEnvK.y)).rgb;
+    if (uEnvK.z > 0.5) we *= mix(0.16, 1.0, smoothstep(-0.10, 0.08, wr.y));
+    float wf = (0.14 + 0.86 * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 4.0)) * gWin * uEnvK.x;
+    outgoingLight = mix(outgoingLight, we, wf * 0.85);
   }`);
+    sh.uniforms.uEnv = U.uEnv; sh.uniforms.uEnvK = U.uEnvK;
     aoPatch(sh); lightPatch(sh);
   };
-  m.customProgramCacheKey = () => 'main' + (opts.side || 0) + (opts.transparent ? 't' : '');
+  m.customProgramCacheKey = () => 'main13' + (opts.side || 0) + (opts.transparent ? 't' : '');
   return m;
 }
 export function makeDepth() {

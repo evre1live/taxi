@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const VS = `varying vec3 vDir;
 void main() { vDir = normalize((modelMatrix * vec4(position, 1.0)).xyz - cameraPosition); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }`; // всегда на дальней плоскости: ничего не заслоняет
-const FS = `uniform vec3 uZen; uniform vec3 uHor; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uNight; uniform float uTime; uniform float uFlash; uniform vec4 uBolt;
+const FS = `uniform vec3 uZen; uniform vec3 uHor; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uNight; uniform float uTime; uniform float uFlash; uniform vec4 uBolt; uniform float uDisc;
 varying vec3 vDir;
 float h1(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void main() {
@@ -13,7 +13,7 @@ void main() {
   vec3 c = mix(uHor, uZen, smoothstep(-0.02, 0.62, h));
   float s = max(dot(d, uSun), 0.0);
   c += uSunCol * (pow(s, 7.0) * 0.32 + pow(s, 60.0) * 0.5) * (1.0 - 0.6 * uNight); // сияние вокруг солнца, на закате шире
-  c += uSunCol * smoothstep(0.9993, 0.99965, s) * (2.2 - 1.6 * uNight); // диск (ночью — луна, бледнее)
+  c += uSunCol * smoothstep(0.9993, 0.99965, s) * (2.2 - 1.6 * uNight) * uDisc; // диск (ночью — луна, бледнее). В панораме для отражений диска нет — блик солнца считает сам лак
   if (uNight > 0.35 && h > 0.04) { // звёзды: точки на сетке направлений, мерцают
     vec3 q = floor(d * 260.0); float r = h1(q);
     float tw = 0.6 + 0.4 * sin(uTime * 2.0 + r * 40.0);
@@ -40,7 +40,7 @@ function mix3(out, arr, n) { const t = n < 0.5 ? n * 2 : n * 2 - 1; _a.setHex(n 
 
 export class Sky {
   constructor() {
-    this.uni = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector4() } };
+    this.uni = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector4() }, uDisc: { value: 1 } };
     const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: this.uni, side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), m);
     this.mesh.name = 'sky'; this.mesh.frustumCulled = false; this.mesh.renderOrder = -1000; this.mesh.visible = false;

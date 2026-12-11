@@ -1,4 +1,5 @@
-// Сценки-комиксы (этап 11.8). Панель рисуется кодом: фон (улица, море с маяком, ночной город, порт, сцена фестиваля, гараж),
+// Сценки-комиксы (этап 11.8). С этапа 13 кадры — картинки из GPT Image (assets/comics, tools/comics.py); ниже — прежний рисунок кодом,
+// он остался запасным. Панель рисуется кодом: фон (улица, море с маяком, ночной город, порт, сцена фестиваля, гараж),
 // герои по пояс (облик — как у людей в игре: кожа, волосы, шляпа, одежда, очки), такси сбоку, эффекты (дым, «бум», сердечки, ноты,
 // искры салюта), растр точками поверх. Подписи и облачка речи — HTML поверх рисунка, чтобы текст переносился сам.
 // Панели одной сценки появляются по очереди; касание — следующая, после последней — закрыть.
@@ -98,7 +99,7 @@ function taxi(o) {
 function fx(e) {
   if (!e) return '';
   if (e.t === 'boom') { const x = e.x, y = e.y, R = e.r || 40; const pts = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2, rr = i % 2 ? R * 0.55 : R; return `${x + Math.cos(a) * rr},${y + Math.sin(a) * rr}`; }).join(' ');
-    return `<polygon points="${pts}" fill="#ffd24a" stroke="#3a1728" stroke-width="3"/><text x="${x}" y="${y + 7}" font-size="${R * 0.42}" font-weight="900" fill="#e35d4f" text-anchor="middle" font-family="sans-serif">${e.text || 'БУМ!'}</text>`; }
+    return `<polygon points="${pts}" fill="#ffd24a" stroke="#3a1728" stroke-width="3"/><text x="${x}" y="${y + 7}" font-size="${Math.min(R * 0.42, R * 1.75 / Math.max(3, (e.text || 'БУМ!').length))}" font-weight="900" fill="#e35d4f" text-anchor="middle" font-family="sans-serif">${e.text || 'БУМ!'}</text>`; }
   if (e.t === 'hearts') return [0, 1, 2].map(i => `<path transform="translate(${e.x + i * 26 - 26} ${e.y - i * 18}) scale(${0.7 + i * 0.15})" d="M0 12 C-18 0 -12 -14 0 -6 C12 -14 18 0 0 12z" fill="#ff5a8a" stroke="#3a1728" stroke-width="2"/>`).join('');
   if (e.t === 'notes') return [0, 1, 2].map(i => `<g transform="translate(${e.x + i * 30} ${e.y - (i % 2) * 22})"><path d="M0 0 v-30 l16 -6 v28" stroke="#3a1728" stroke-width="3" fill="none"/><ellipse cx="-4" cy="2" rx="7" ry="5" fill="#3a1728"/><ellipse cx="12" cy="-6" rx="7" ry="5" fill="#3a1728"/></g>`).join('');
   if (e.t === 'sparks') return [[90, 60, '#ff4fc4'], [200, 40, '#ffd24a'], [320, 70, '#62eeae']].map(([x, y, c]) => Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return `<path d="M${x + Math.cos(a) * 10} ${y + Math.sin(a) * 10} L${x + Math.cos(a) * 34} ${y + Math.sin(a) * 34}" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`; }).join('')).join('');
@@ -107,12 +108,19 @@ function fx(e) {
 }
 const DOTS = `<defs><pattern id="ht" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.25" fill="#3a1728"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#ht)" opacity=".1"/>`;
 
-// одна панель: { bg, t (время/погода), cars: [taxi], people: [person], fx: [..], cap: подпись, say: [{ text, x, y, tail: 'l'|'r'|'b' }] } → HTML
+// одна панель: { img, bg, t (время/погода), cars: [taxi], people: [person], fx: [..], cap: подпись, say: [{ text, x, y, tail: 'l'|'r'|'b' }] } → HTML.
+// С этапа 13 кадр — картинка (img): она лежит поверх прежнего рисунка кодом, который остаётся запасным (нет сети — картинка не пришла).
+// Поверх картинки — только «бум» со словом (звёздочка-эффект), подпись и облачка речи.
 export function panelHTML(p) {
-  const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${(BG[p.bg] || BG.street)(p.t || 'day')}${(p.cars || []).map(taxi).join('')}${(p.people || []).map(person).join('')}${(p.fx || []).map(fx).join('')}${DOTS}</svg>`;
-  const cap = p.cap ? `<div class="cm-cap">${p.cap}</div>` : '';
+  const old = `<svg class="cm-old" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${(BG[p.bg] || BG.street)(p.t || 'day')}${(p.cars || []).map(taxi).join('')}${(p.people || []).map(person).join('')}${(p.fx || []).map(fx).join('')}${DOTS}</svg>`;
+  const boom = (p.fx || []).filter(e => e && e.t === 'boom');
+  const img = p.img ? `<img class="cm-img" src="comics/${p.img}.webp" alt="" draggable="false" onerror="this.parentNode.classList.add('noimg');this.remove()">`
+    + (boom.length ? `<svg class="cm-fx" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${boom.map(fx).join('')}</svg>` : '') : '';
+  const cap = p.cap ? `<div class="cm-cap${p.capB ? ' b' : ''}">${p.cap}</div>` : '';
   const say = (p.say || []).map(b => `<div class="cm-say t-${b.tail || 'b'}" style="left:${b.x}%;top:${b.y}%">${b.text}</div>`).join('');
-  return `<div class="cm-p">${svg}${cap}${say}</div>`;
+  return `<div class="cm-p${p.img ? ' pic' : ''}">${old}${img}${cap}${say}</div>`;
 }
+// картинки сценок заранее: к первому кадру они уже в памяти браузера
+export function preloadComic(list) { for (const sc of list) for (const p of (sc && sc.panels) || []) if (p.img) { const i = new Image(); i.decoding = 'async'; i.src = `comics/${p.img}.webp`; } }
 // сценка: { title, panels: [...] } → HTML ленты панелей
 export function stripHTML(sc) { return `<div class="cm-title">${sc.title || ''}</div><div class="cm-row">${sc.panels.map(panelHTML).join('')}</div><div class="cm-hint">коснитесь — дальше</div>`; }

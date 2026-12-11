@@ -4,6 +4,7 @@ import { CAM, CF, CR } from './config.js';
 import { Post } from './post.js';
 import { U } from './gfx.js';
 import { Sky } from './sky.js';
+import { EnvCube } from './envcube.js';
 
 const HDR = 2.8; // во сколько раз вечерние огни ярче белого при включённой обработке кадра
 
@@ -47,6 +48,7 @@ export class Engine {
     this.sunDir = new THREE.Vector3();
     this.night = 0;
     this.post = new Post(r);
+    this.env = new EnvCube(r, this.sky); // отражения на машинах (этап 13)
     this.setNight(0);
     this.setQuality('high');
   }
@@ -55,7 +57,8 @@ export class Engine {
     const weak = q === 'low' || q === 'min';
     const dpr = Math.min(window.devicePixelRatio || 1, weak ? 1 : q === 'mid' ? 1.5 : 2);
     this.baseRatio = dpr; this.pixelRatio = dpr * this.scale;
-    const ms = weak ? 1024 : 2048;
+    // карта теней: на высокой графике 4096 точек (этап 13: тени листьев, столбов и людей вдвое чётче), на средней 2048, на слабой 1024
+    const ms = weak ? 1024 : q === 'high' && this.renderer.capabilities.maxTextureSize >= 8192 ? 4096 : 2048;
     this.sun.castShadow = q !== 'min'; // на самом слабом уровне теней нет вовсе
     if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     this.sun.shadow.radius = weak ? 1.2 : 2.2;
@@ -63,6 +66,7 @@ export class Engine {
     // обработка кадра (свечение, цвет) — на средней и высокой графике; на слабой кадр идёт прямо на экран, как раньше
     this.post.on = this.post.ok && !weak && !this.noPost; this.post.samples = q === 'high' ? 4 : 2; if (!this.post.on) this.post.dispose();
     U.uHdr.value = this.post.on ? HDR : 1;
+    this.env.setQuality(q, this.post.ok && !this.noPost);
     this.resize();
   }
   // чёткость кадра (этап 12.1): 1 — все точки уровня графики, меньше — кадр мельче и растягивается на экран
@@ -115,7 +119,7 @@ export class Engine {
     this.night = n; this.shadowDirty = true;
     const el = lerp(36, 21, Math.min(1, n * 2)) * PI / 180; // солнце садится к закату; ночью свет луны с той же стороны
     const hx = -0.6, hz = 0.8;
-    this.sunDir.set(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el)).normalize();
+    this.sunDir.set(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el)).normalize(); U.uSunW.value.copy(this.sunDir);
     // цвета заданы в линейном пространстве (доля света на белой поверхности): день → закат → ночь
     const t = n < 0.5 ? n * 2 : n * 2 - 1;
     const L3 = (o, d, e, f) => { const a = n < 0.5 ? d : e, b = n < 0.5 ? e : f; o.setRGB(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)); };

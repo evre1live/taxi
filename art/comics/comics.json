@@ -1,0 +1,129 @@
+{
+ "note": "Комиксы второго сезона (этап 13) нарисованы в GPT Image через ElevenLabs. Владелец выбрал стиль А — «рисованный комикс 80-х» (11.12.2026). Подписи и реплики — отдельным слоем HTML (season2.js), в картинках текста нет.",
+ "model": "gpt-image-2.6-sunburst",
+ "quality": "high",
+ "flow": "xNTFqo5n5KY2SecQT4TA",
+ "spent": {
+  "trials": 468,
+  "heroes": 248,
+  "sheets": 1716,
+  "total": 2432,
+  "approved": 3600
+ },
+ "prices": "списано по факту: 4:3 1K — 119, 4:3 2K — 211, каждая картинка-образец на входе +37 (оценка estimate_only показывает вдвое больше)",
+ "trial": {
+  "panel": "jorge-in-3",
+  "file": "A",
+  "node": "8TsO3OWS87rHSdgunaFb",
+  "gen": "ZkuabCrPgtwBAoGgbFSG",
+  "size": [
+   1024,
+   768
+  ],
+  "note": "проба стиля А — она же готовый кадр; образец машины — концепт такси «Пальма» (генерация J5hvPEmAGoTl9oNwaKYl)"
+ },
+ "heroes": {
+  "file": "geroi",
+  "node": "j1sW3fT8TJkbG9ga5CKJ",
+  "gen": "lXe4yrRxpuo0GsriOl1i",
+  "size": [
+   2048,
+   1536
+  ],
+  "note": "лист героев: Роза, Марко, Хорхе, Бьянка, мэр, Санчо, Рита, Нельсон и такси — образец для всех листов"
+ },
+ "sheets": {
+  "S1": {
+   "node": "DiGyYBqToHyJofGL11Ty",
+   "gen": "zAmcb7YG2zBBX3LGIaeT",
+   "refs": [
+    "heroes",
+    "trial"
+   ],
+   "panels": [
+    "start-1",
+    "start-2",
+    "jorge-in-1",
+    "jorge-in-2"
+   ]
+  },
+  "S2": {
+   "node": "kFefAPouwTQ02yJOpOx9",
+   "gen": "dJi5PR5adYw6wTCl8rEz",
+   "refs": [
+    "heroes",
+    "S1"
+   ],
+   "panels": [
+    "jorge-out",
+    "letter-in-1",
+    "letter-in-2",
+    "letter-in-3"
+   ]
+  },
+  "S3": {
+   "node": "j0PSoTzBqHbu7TWTvfKr",
+   "gen": "kAsrIfD4JJqbrGoCifm4",
+   "refs": [
+    "heroes",
+    "S1"
+   ],
+   "panels": [
+    "letter-out",
+    "guitar-in-1",
+    "guitar-in-2",
+    "guitar-in-3"
+   ]
+  },
+  "S4": {
+   "node": "F6YWf6gI7ZZL3994eWRF",
+   "gen": "ZIu270sLGWw9onb245Mf",
+   "refs": [
+    "heroes",
+    "S1"
+   ],
+   "panels": [
+    "guitar-out",
+    "mayor-in-1",
+    "mayor-in-2",
+    "mayor-in-3"
+   ]
+  },
+  "S5": {
+   "node": "OfzWCUUBhu2YcwH17LDU",
+   "gen": "LTNmiPDPB5gYDalQaulp",
+   "refs": [
+    "heroes",
+    "S1"
+   ],
+   "panels": [
+    "mayor-out",
+    "fireworks-in-1",
+    "fireworks-in-2",
+    "fireworks-out"
+   ]
+  },
+  "S6": {
+   "node": "JJfFddDtGwqSZf6DFWQU",
+   "gen": "N8cxgcwpPpI2KhL0XK97",
+   "refs": [
+    "heroes",
+    "S1"
+   ],
+   "panels": [
+    "festival-in-1",
+    "festival-in-2",
+    "festival-out-1",
+    "festival-out-2"
+   ]
+  }
+ },
+ "prompts": {
+  "S1": "A comic-book page with exactly four panels in a 2x2 grid, for the story mode of a taxi driving video game set in Palma Bay, a fictional pastel beach city in 1984 (Miami-like: palm trees, low art-deco buildings in coral, pink and turquoise, the ocean with sailboats).\n\nLayout: all four panels are the same size, each a horizontal 4:3 rectangle with a thin black ink border. They are separated by one straight vertical white gutter in the exact centre of the page and one straight horizontal white gutter in the exact centre, with a narrow white margin around the page. Nothing crosses the gutters; no inset panels, no page title, no page number.\n\nArt style: exactly the style of the reference sheet — a hand-inked retro comic-book illustration in the spirit of 1980s adventure comics: confident black ink outlines of varying weight, flat cel colours with two-tone shadows, fine halftone dot shading, a slightly off-register print feel, a palette of sunny yellow, coral, hot pink, turquoise, mint green and deep violet shadows. Every panel is a fully painted scene with a detailed background (never the plain paper background of the reference sheet).\n\nCharacters: the named characters (ROSA, MARCO, JORGE, BIANCA, MAYOR, SANCHO, RITA, NELSON) and the yellow PALMA TAXI must look exactly like on the reference sheet — same faces, hair, hats, glasses, clothes and colours. The driver of the yellow taxi is never shown clearly: only a dim silhouette behind tinted glass.\n\nText rules: no speech bubbles, no caption boxes, no sound-effect words, no name labels, no signature — text will be added later. The only lettering allowed is \"TAXI\" on taxi roof signs and \"PALMA TAXI\" on the yellow taxi's door emblem; shop signs and neon signs are blank or abstract shapes. In every panel keep the upper third calm and simple (sky, wall or darkness), with the characters' heads below it.\n\nReference images: one is the character model sheet (eight labelled characters and the yellow taxi on a paper background). The other is an earlier finished panel of this comic (Jorge hailing the yellow taxi, his mint-green taxi smoking at the left edge): match its drawing style, colours and city look, and keep the mint-green taxi identical.\n\nPanel 1 (top left): Dusk. Wide establishing shot of the palm-lined seaside boulevard being decorated for the Festival of Lights: strings of glowing coloured bulbs and paper lanterns stretched between palm trees and art-deco hotels, two workers on a ladder hanging a garland, a violet-orange sunset sky. The yellow PALMA TAXI drives along the boulevard in the lower right, headlights on.\n\nPanel 2 (top right): Day, on a sunny sidewalk: ROSA on the left and MARCO on the right (his guitar slung on his back), both shown from the waist up, turning toward the viewer and waving happily as if recognising an old friend; pastel shopfronts and palms behind them.\n\nPanel 3 (bottom left): Day. JORGE's taxi — a mint-green boxy 1980s four-door sedan taxi with a dark-green-and-white checker stripe and a roof sign \"TAXI\", the same car as the mint-green taxi in the finished reference panel — has broken down in the middle of a sunny street: hood open, a big cloud of grey-white smoke rising from the engine, annoyed drivers queuing behind it. Nobody stands next to the car. The upper right of the panel is open sky.\n\nPanel 4 (bottom right): Day. Close-up of JORGE in the left half of the panel, standing in front of the open smoking hood of his mint-green sedan taxi: shocked and exasperated, both hands clutching his green cap, eyes wide, mouth open. The right half behind him is a plain pastel wall and sky.",
+  "S2": "A comic-book page with exactly four panels in a 2x2 grid, for the story mode of a taxi driving video game set in Palma Bay, a fictional pastel beach city in 1984 (Miami-like: palm trees, low art-deco buildings in coral, pink and turquoise, the ocean with sailboats).\n\nLayout: all four panels are the same size, each a horizontal 4:3 rectangle with a thin black ink border. They are separated by one straight vertical white gutter in the exact centre of the page and one straight horizontal white gutter in the exact centre, with a narrow white margin around the page. Nothing crosses the gutters; no inset panels, no page title, no page number.\n\nArt style: exactly the style of the reference sheet — a hand-inked retro comic-book illustration in the spirit of 1980s adventure comics: confident black ink outlines of varying weight, flat cel colours with two-tone shadows, fine halftone dot shading, a slightly off-register print feel, a palette of sunny yellow, coral, hot pink, turquoise, mint green and deep violet shadows. Every panel is a fully painted scene with a detailed background (never the plain paper background of the reference sheet).\n\nCharacters: the named characters (ROSA, MARCO, JORGE, BIANCA, MAYOR, SANCHO, RITA, NELSON) and the yellow PALMA TAXI must look exactly like on the reference sheet — same faces, hair, hats, glasses, clothes and colours. The driver of the yellow taxi is never shown clearly: only a dim silhouette behind tinted glass.\n\nText rules: no speech bubbles, no caption boxes, no sound-effect words, no name labels, no signature — text will be added later. The only lettering allowed is \"TAXI\" on taxi roof signs and \"PALMA TAXI\" on the yellow taxi's door emblem; shop signs and neon signs are blank or abstract shapes. In every panel keep the upper third calm and simple (sky, wall or darkness), with the characters' heads below it.\n\nReference images: one is the character model sheet (eight labelled characters and the yellow taxi on a paper background). The other is an earlier finished page of this comic: match its page layout, drawing style, colours and city look exactly, but draw the new scenes described below.\n\nPanel 1 (top left): Night, outside a nightclub glowing with pink and cyan neon tubes (abstract shapes, no letters): JORGE on the left, shown from the waist up, bragging with a broad smile and pointing his thumb back over his shoulder; BIANCA on the right, leaning on her lilac taxi, eyebrows raised in amused disbelief, arms crossed. Dark violet sky with palm silhouettes above them.\n\nPanel 2 (top right): Day, at a small antique market stall with old clocks, books and postcards: ROSA in the left half, astonished, holding an old yellowed envelope and an unfolded letter in both hands, mouth open, eyebrows raised above her glasses. The handwriting is only fine illegible scribble. Plain awning and sky in the upper right.\n\nPanel 3 (bottom left): Day. Still life on a sunlit windowsill, in the lower half of the panel: the old unfolded letter (fine illegible scribbled lines), its envelope, and a faded sepia photograph of two young taxi drivers standing beside a rounded 1940s taxi. Through the window, filling the upper half: calm sea, a white lighthouse on a distant cape, pale sky.\n\nPanel 4 (bottom right): Day, at the kerb of a sunny street: ROSA on the left, shown from the knees up, pressing the letter to her chest with one hand and pointing ahead with the other, smiling with determination; the yellow PALMA TAXI waits on the right with its rear door open. Far in the distance, at the end of the bay, a tiny white lighthouse.",
+  "S3": "A comic-book page with exactly four panels in a 2x2 grid, for the story mode of a taxi driving video game set in Palma Bay, a fictional pastel beach city in 1984 (Miami-like: palm trees, low art-deco buildings in coral, pink and turquoise, the ocean with sailboats).\n\nLayout: all four panels are the same size, each a horizontal 4:3 rectangle with a thin black ink border. They are separated by one straight vertical white gutter in the exact centre of the page and one straight horizontal white gutter in the exact centre, with a narrow white margin around the page. Nothing crosses the gutters; no inset panels, no page title, no page number.\n\nArt style: exactly the style of the reference sheet — a hand-inked retro comic-book illustration in the spirit of 1980s adventure comics: confident black ink outlines of varying weight, flat cel colours with two-tone shadows, fine halftone dot shading, a slightly off-register print feel, a palette of sunny yellow, coral, hot pink, turquoise, mint green and deep violet shadows. Every panel is a fully painted scene with a detailed background (never the plain paper background of the reference sheet).\n\nCharacters: the named characters (ROSA, MARCO, JORGE, BIANCA, MAYOR, SANCHO, RITA, NELSON) and the yellow PALMA TAXI must look exactly like on the reference sheet — same faces, hair, hats, glasses, clothes and colours. The driver of the yellow taxi is never shown clearly: only a dim silhouette behind tinted glass.\n\nText rules: no speech bubbles, no caption boxes, no sound-effect words, no name labels, no signature — text will be added later. The only lettering allowed is \"TAXI\" on taxi roof signs and \"PALMA TAXI\" on the yellow taxi's door emblem; shop signs and neon signs are blank or abstract shapes. In every panel keep the upper third calm and simple (sky, wall or darkness), with the characters' heads below it.\n\nReference images: one is the character model sheet (eight labelled characters and the yellow taxi on a paper background). The other is an earlier finished page of this comic: match its page layout, drawing style, colours and city look exactly, but draw the new scenes described below.\n\nPanel 1 (top left): Sunset at the foot of the white lighthouse, the sea glowing orange and violet: NELSON on the left, shown from the waist up, reading the old letter with a bittersweet smile and moist eyes; ROSA on the right, a hand gently on his shoulder, smiling warmly.\n\nPanel 2 (top right): Day. MARCO slightly left of centre, shown from the waist up, panicking: one hand on his pink cap, the other pointing down the street; he wears his backpack but has no guitar. Far down the street a lilac taxi is driving away, a guitar case visible through its rear window. The upper left corner is open sky.\n\nPanel 3 (bottom left): Night. BIANCA's lilac taxi — a compact 1980s hatchback taxi with a black-and-white checker stripe and a roof sign \"TAXI\" — speeds along a neon-lit palm avenue, seen from the side with speed lines; BIANCA at the wheel, a guitar case on the back seat visible through the window. The upper part is dark sky with a soft neon glow.\n\nPanel 4 (bottom right): Dusk, pink-violet sky: MARCO on the left, shown from the waist up, leaning toward the open front passenger window of the yellow PALMA TAXI (on the right), pointing forward urgently with a hopeful grin.",
+  "S4": "A comic-book page with exactly four panels in a 2x2 grid, for the story mode of a taxi driving video game set in Palma Bay, a fictional pastel beach city in 1984 (Miami-like: palm trees, low art-deco buildings in coral, pink and turquoise, the ocean with sailboats).\n\nLayout: all four panels are the same size, each a horizontal 4:3 rectangle with a thin black ink border. They are separated by one straight vertical white gutter in the exact centre of the page and one straight horizontal white gutter in the exact centre, with a narrow white margin around the page. Nothing crosses the gutters; no inset panels, no page title, no page number.\n\nArt style: exactly the style of the reference sheet — a hand-inked retro comic-book illustration in the spirit of 1980s adventure comics: confident black ink outlines of varying weight, flat cel colours with two-tone shadows, fine halftone dot shading, a slightly off-register print feel, a palette of sunny yellow, coral, hot pink, turquoise, mint green and deep violet shadows. Every panel is a fully painted scene with a detailed background (never the plain paper background of the reference sheet).\n\nCharacters: the named characters (ROSA, MARCO, JORGE, BIANCA, MAYOR, SANCHO, RITA, NELSON) and the yellow PALMA TAXI must look exactly like on the reference sheet — same faces, hair, hats, glasses, clothes and colours. The driver of the yellow taxi is never shown clearly: only a dim silhouette behind tinted glass.\n\nText rules: no speech bubbles, no caption boxes, no sound-effect words, no name labels, no signature — text will be added later. The only lettering allowed is \"TAXI\" on taxi roof signs and \"PALMA TAXI\" on the yellow taxi's door emblem; shop signs and neon signs are blank or abstract shapes. In every panel keep the upper third calm and simple (sky, wall or darkness), with the characters' heads below it.\n\nReference images: one is the character model sheet (eight labelled characters and the yellow taxi on a paper background). The other is an earlier finished page of this comic: match its page layout, drawing style, colours and city look exactly, but draw the new scenes described below.\n\nPanel 1 (top left): Night, an open-air stage with coloured spotlights: MARCO in the right half, playing his acoustic guitar and singing into a microphone with a wide grin, musical notes floating around him; cheering crowd silhouettes with raised hands along the bottom edge. The upper left is dark sky with light beams.\n\nPanel 2 (top right): Day, on the steps of the grand City Hall — white and coral, with columns and a clock tower: the MAYOR slightly left of centre, shown from the knees up, impatiently checking his wristwatch, a folder with speech papers under his arm, frowning down the street.\n\nPanel 3 (bottom left): Day. A long black limousine hopelessly stuck in a dense traffic jam on a palm-lined avenue: cars bumper to bumper, small exhaust puffs, the chauffeur leaning out of the window and shrugging. In the lower right corner, in a free side lane, the yellow PALMA TAXI ready to go. Open sky above.\n\nPanel 4 (bottom right): Day, in front of City Hall: the MAYOR on the left, shown from the knees up, about to get into the open rear door of the yellow PALMA TAXI (on the right), holding his speech papers in one hand and raising the index finger of the other as a polite reminder, a slight smile.",
+  "S5": "A comic-book page with exactly four panels in a 2x2 grid, for the story mode of a taxi driving video game set in Palma Bay, a fictional pastel beach city in 1984 (Miami-like: palm trees, low art-deco buildings in coral, pink and turquoise, the ocean with sailboats).\n\nLayout: all four panels are the same size, each a horizontal 4:3 rectangle with a thin black ink border. They are separated by one straight vertical white gutter in the exact centre of the page and one straight horizontal white gutter in the exact centre, with a narrow white margin around the page. Nothing crosses the gutters; no inset panels, no page title, no page number.\n\nArt style: exactly the style of the reference sheet — a hand-inked retro comic-book illustration in the spirit of 1980s adventure comics: confident black ink outlines of varying weight, flat cel colours with two-tone shadows, fine halftone dot shading, a slightly off-register print feel, a palette of sunny yellow, coral, hot pink, turquoise, mint green and deep violet shadows. Every panel is a fully painted scene with a detailed background (never the plain paper background of the reference sheet).\n\nCharacters: the named characters (ROSA, MARCO, JORGE, BIANCA, MAYOR, SANCHO, RITA, NELSON) and the yellow PALMA TAXI must look exactly like on the reference sheet — same faces, hair, hats, glasses, clothes and colours. The driver of the yellow taxi is never shown clearly: only a dim silhouette behind tinted glass.\n\nText rules: no speech bubbles, no caption boxes, no sound-effect words, no name labels, no signature — text will be added later. The only lettering allowed is \"TAXI\" on taxi roof signs and \"PALMA TAXI\" on the yellow taxi's door emblem; shop signs and neon signs are blank or abstract shapes. In every panel keep the upper third calm and simple (sky, wall or darkness), with the characters' heads below it.\n\nReference images: one is the character model sheet (eight labelled characters and the yellow taxi on a paper background). The other is an earlier finished page of this comic: match its page layout, drawing style, colours and city look exactly, but draw the new scenes described below.\n\nPanel 1 (top left): Night, a stadium stage under floodlights: the MAYOR in the right half at a microphone stand, arms spread wide, a triumphant grin, confetti and sparkles in the air, the crowd below. The left half is the dark stands and night sky with a few light beams.\n\nPanel 2 (top right): Day, the cargo port with cranes and a freighter behind: SANCHO in the left half, shown from the knees up, one boot on a big red wooden crate decorated with painted rocket pictograms (no words), grinning and jerking his thumb at the crate. Open sky in the upper right.\n\nPanel 3 (bottom left): Day, at the port. Close view from behind of the open trunk of the yellow PALMA TAXI, in the lower half of the panel: the big red crate with rocket pictograms sits inside, a few rocket tips sticking out, tiny nervous sparks and sweat-drop marks around it. The upper half is plain open sky.\n\nPanel 4 (bottom right): Night at the festival square, garlands of light bulbs overhead: SANCHO in the left half, shown from the waist up, proudly holding up one firework rocket and giving a thumbs-up, the opened red crate beside him. Dark sky with a few sparkles in the upper right.",
+  "S6": "A comic-book page with exactly four panels in a 2x2 grid, for the story mode of a taxi driving video game set in Palma Bay, a fictional pastel beach city in 1984 (Miami-like: palm trees, low art-deco buildings in coral, pink and turquoise, the ocean with sailboats).\n\nLayout: all four panels are the same size, each a horizontal 4:3 rectangle with a thin black ink border. They are separated by one straight vertical white gutter in the exact centre of the page and one straight horizontal white gutter in the exact centre, with a narrow white margin around the page. Nothing crosses the gutters; no inset panels, no page title, no page number.\n\nArt style: exactly the style of the reference sheet — a hand-inked retro comic-book illustration in the spirit of 1980s adventure comics: confident black ink outlines of varying weight, flat cel colours with two-tone shadows, fine halftone dot shading, a slightly off-register print feel, a palette of sunny yellow, coral, hot pink, turquoise, mint green and deep violet shadows. Every panel is a fully painted scene with a detailed background (never the plain paper background of the reference sheet).\n\nCharacters: the named characters (ROSA, MARCO, JORGE, BIANCA, MAYOR, SANCHO, RITA, NELSON) and the yellow PALMA TAXI must look exactly like on the reference sheet — same faces, hair, hats, glasses, clothes and colours. The driver of the yellow taxi is never shown clearly: only a dim silhouette behind tinted glass.\n\nText rules: no speech bubbles, no caption boxes, no sound-effect words, no name labels, no signature — text will be added later. The only lettering allowed is \"TAXI\" on taxi roof signs and \"PALMA TAXI\" on the yellow taxi's door emblem; shop signs and neon signs are blank or abstract shapes. In every panel keep the upper third calm and simple (sky, wall or darkness), with the characters' heads below it.\n\nReference images: one is the character model sheet (eight labelled characters and the yellow taxi on a paper background). The other is an earlier finished page of this comic: match its page layout, drawing style, colours and city look exactly, but draw the new scenes described below.\n\nPanel 1 (top left): Night, at the casino entrance glowing with warm marquee bulbs (no readable signs): RITA in the left half, shown from the knees up, in her long purple evening dress with a light shawl over her shoulders, raising one hand elegantly to hail a taxi, a warm smile. The front corner of the yellow PALMA TAXI enters the panel at the right edge.\n\nPanel 2 (top right): Night, the festival square full of people under garlands of lights and paper lanterns, a stage glowing far in the background: in the front row, in the lower half of the panel, ROSA, MARCO with his guitar, SANCHO, JORGE and BIANCA stand together, smiling and waving toward the viewer. The upper half is the night sky crossed by garlands.\n\nPanel 3 (bottom left): Night, on the festival stage: RITA on the left at a microphone, in her long purple evening dress with a light shawl over her shoulders, singing joyfully with one arm raised; the MAYOR on the right, smiling and holding out toward the viewer a golden trophy cup topped with a small golden taxi; musical notes and spotlights around them.\n\nPanel 4 (bottom right): Night finale: the yellow PALMA TAXI parked on the seafront promenade in the lower half of the panel, seen in three-quarter front view from a low angle; huge colourful fireworks, one of them heart-shaped, burst over the bay and the lit city skyline, reflecting on the water and on the car's paint."
+ }
+}

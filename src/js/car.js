@@ -18,10 +18,29 @@ export function carMaterials() {
     xrayMat = new THREE.MeshBasicMaterial({ color: 0x62eeae, opacity: 0.4, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthFunc: THREE.GreaterDepth, depthWrite: false, toneMapped: false,
       stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
     beamMat = addKeepA(new THREE.MeshBasicMaterial({ map: TEX.beam, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: 0x000000 }));
-    // мягкая тень под днищем: машина «стоит» на дороге и вечером, когда тень от солнца слабая
-    blobMat = new THREE.MeshBasicMaterial({ map: TEX.glow, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
+    // тень под днищем: машина «стоит» на дороге и вечером, когда тень от солнца слабая. С этапа 13 тень повторяет очертания кузова:
+    // под ним плотная, к краям сходит на нет за полметра (раньше было круглое мягкое пятно, едва заметное у колёс).
+    // aBox вершины: её место в метрах от середины кузова и полуразмеры кузова (blobGeo); в дымке тень тает вместе с машиной
+    blobMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: true,
+      uniforms: { ...THREE.UniformsLib.fog, uK: { value: 0.62 } },
+      vertexShader: `attribute vec4 aBox; varying vec4 vBox; varying float vDep;
+void main() { vBox = aBox; vec4 mv = modelViewMatrix * vec4(position, 1.0); vDep = -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float uK; uniform float fogNear; uniform float fogFar; varying vec4 vBox; varying float vDep;
+void main() {
+  vec2 q = abs(vBox.xy) - (vBox.zw - 0.3); float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.3; // расстояние до скруглённого очертания кузова
+  float a = 1.0 - smoothstep(-0.3, 0.6, d); a *= a * (1.0 - smoothstep(fogNear, fogFar, vDep));
+  gl_FragColor = vec4(0.0, 0.0, 0.0, a * uK);
+}` });
   }
   return { sharedMat, xrayMat, beamMat, blobMat };
+}
+// прямоугольник тени под машиной: шириной W и длиной len (плюс поля, где тень сходит на нет), середина по длине — zc, высота над дорогой — y
+export function blobGeo(W, len, zc, y) {
+  const g = new THREE.PlaneGeometry(W + 1.5, len + 1.7); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position, a = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) { a[i * 4] = p.getX(i); a[i * 4 + 1] = p.getZ(i); a[i * 4 + 2] = W / 2; a[i * 4 + 3] = len / 2; }
+  g.setAttribute('aBox', new THREE.BufferAttribute(a, 4)); g.translate(0, y, zc);
+  return g;
 }
 // треугольники модели рядом с частью (дверью, колесом): часть рисуется ими, а точную границу режет шейдер
 function subGeo(geo, inside) {
@@ -165,7 +184,7 @@ export class PlayerCar {
     this.len = S.L1 - S.L0; this.wid = S.W;
     this.wheelR = this.wheels.length ? this.wheels.reduce((a, w) => a + w.userData.r, 0) / this.wheels.length : S.wr; // колесо катится по своему радиусу
     this.groundWheels(0, true);
-    const sg = new THREE.PlaneGeometry(S.W + 1.5, this.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0, (S.L0 + S.L1) / 2);
+    const sg = blobGeo(S.W, this.len, (S.L0 + S.L1) / 2, 0);
     this.blob = new THREE.Mesh(sg, M.blobMat); this.blob.renderOrder = 1; this.blob.userData.own = true; this.group.add(this.blob);
     this.recalc();
     if (dents && dents.length) { this.dents = dents.slice(0, 4).map(d => ({ ...d })); this.applyDents(); }

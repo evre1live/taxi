@@ -74,14 +74,18 @@ export function parseMesh(buf) {
 // dent — вмятины: { uDentP[4]: (место, радиус), uDentD[4]: смещение } — только у машины игрока
 // paint — перекраска кузова и дисков (paintUniforms): своя у каждой машины игрока, у потока её нет
 // spin — колёса-детали крутятся прямо в шейдере (у машин потока одна сетка на машину): { uWheelC[4]: (центр, 1 — переднее), uSpin: (угол качения, угол руля) }
+// Блеск (этап 13): лак кузова, стёкла и диски отражают панораму города вокруг машины игрока (envcube.js) и дают блик солнца;
+// резина матовая. opts.matte — без блеска (тёмная изнанка пустого кузова).
 export function carMat(map, opts = {}, cut = null, keep = -1, sig = null, dent = null, paint = null, spin = null) {
+  const matte = !!opts.matte; if ('matte' in opts) { opts = { ...opts }; delete opts.matte; }
   const m = new THREE.MeshLambertMaterial({ map, ...opts });
   m.shadowSide = THREE.DoubleSide;
   if (map && map.userData.nrm) { m.normalMap = map.userData.nrm; m.normalScale.set(1, -1); } // карта нормалей Tripo (этап 12.5), у текстуры перевёрнут v — зелёный наоборот
   const own = { ...(cut ? { ...cut, uKeep: { value: keep } } : {}), ...(sig || { uSig: SIG0.uSig, uLamp: SIG0.uLamp }), ...(dent || {}), ...(paint || {}), ...(spin || {}) };
-  m.defines = {}; if (cut) m.defines.CAR_CUT = ''; if (dent) m.defines.CAR_DENT = ''; if (paint) m.defines.CAR_PAINT = ''; if (spin) m.defines.CAR_SPIN = '';
+  m.defines = {}; if (cut) m.defines.CAR_CUT = ''; if (dent) m.defines.CAR_DENT = ''; if (paint) m.defines.CAR_PAINT = ''; if (spin) m.defines.CAR_SPIN = ''; if (matte) m.defines.CAR_MATTE = '';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = U.uNight; sh.uniforms.uHdr = U.uHdr; sh.uniforms.uTime = U.uTime;
+    sh.uniforms.uEnv = U.uEnv; sh.uniforms.uEnvK = U.uEnvK; sh.uniforms.uSunW = U.uSunW; sh.uniforms.uWet = U.uWet;
     Object.assign(sh.uniforms, own);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -90,7 +94,7 @@ varying vec3 vLoc;
 uniform vec4 uDentP[4]; uniform vec3 uDentD[4]; varying float vDent;
 #endif
 #ifdef CAR_SPIN
-attribute float aWheel; uniform vec4 uWheelC[4]; uniform vec2 uSpin;
+attribute float aWheel; uniform vec4 uWheelC[4]; uniform vec2 uSpin; varying float vWheelK;
 // колесо k: качение вокруг своей оси (X), переднее — ещё и поворот руля вокруг вертикали через центр колеса
 vec3 wheelTurn(vec3 v, int k, bool point) {
   vec3 c = uWheelC[k].xyz, p = point ? v - c : v; float cs = cos(uSpin.x), sn = sin(uSpin.x);
@@ -106,6 +110,7 @@ vec3 wheelTurn(vec3 v, int k, bool point) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
  vLoc = position;
 #ifdef CAR_SPIN
+ vWheelK = aWheel;
  if (aWheel > 0.5) transformed = wheelTurn(transformed, int(aWheel - 0.5), true);
 #endif
 #ifdef CAR_DENT
@@ -114,7 +119,14 @@ vec3 wheelTurn(vec3 v, int k, bool point) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uNight; uniform float uHdr; uniform float uTime; uniform vec4 uSig; uniform vec3 uLamp;
+uniform samplerCube uEnv; uniform vec4 uEnvK; uniform vec3 uSunW; uniform float uWet;
 varying vec3 vLoc;
+// блеск точки: gGloss — насколько гладкая (1 — лак, 0 — резина), gGlass — стекло, gMetal — металл диска, gDirt — грязь; gSpec — блик солнца
+// gNs — нормаль для отражений: мелкий рельеф карты нормалей в ней приглушён, иначе отражение дробится, как в мятой фольге
+float gGloss = 0.0; float gGlass = 0.0; float gMetal = 0.0; float gDirt = 0.0; vec3 gSpec = vec3(0.0); vec3 gNs = vec3(0.0, 0.0, 1.0);
+#ifdef CAR_SPIN
+varying float vWheelK;
+#endif
 #ifdef CAR_DENT
 varying float vDent;
 #endif
@@ -168,7 +180,7 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
   if (uDirt.x > 0.002 && diffuseColor.a > 0.97) {
     float low = 1.0 - smoothstep(uDirt.y, uDirt.z, vLoc.y), n = dn3(vLoc * 3.3 + uDirt.w) * 0.62 + dn3(vLoc * 11.0 - uDirt.w) * 0.38;
     float k = clamp(uDirt.x * (0.45 + 1.2 * low) * 1.25 - (1.0 - n) * 0.7, 0.0, 0.88);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.095, 0.06) * (0.75 + 0.5 * n), k);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.095, 0.06) * (0.75 + 0.5 * n), k); gDirt = k;
   }
 #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -181,10 +193,70 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
     totalEmissiveRadiance += vec3(1.0, 0.5, 0.06) * bl * 1.3 * glare; }
 #ifdef CAR_DENT
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.47, 0.47) + 0.03, vDent * 0.85);
+#endif
+#ifndef CAR_MATTE
+  { // блеск (этап 13): кузов — лак, стекло (альфа текстуры 250) зеркальнее, в колёсах тёмное — резина (матовая), светлое — металл диска
+    float ga = diffuseColor.a, gmx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), gwh = 0.0;
+    gGloss = 1.0; gGlass = step(0.972, ga) * (1.0 - step(0.99, ga)); gNs = normalize(mix(nonPerturbedNormal, normal, 0.1));
+#ifdef CAR_PAINT
+    if (pWheel(uPWheel[0]) || pWheel(uPWheel[1]) || pWheel(uPWheel[2]) || pWheel(uPWheel[3])) gwh = 1.0;
+#endif
+#ifdef CAR_CUT
+    if (uKeep > 9.5) gwh = 1.0;
+#endif
+#ifdef CAR_SPIN
+    if (vWheelK > 0.5) gwh = 1.0;
+#endif
+    if (gwh > 0.5) { gGlass = 0.0; gGloss = mix(0.05, 1.0, smoothstep(0.03, 0.12, gmx)); gMetal = 0.7 * smoothstep(0.06, 0.25, gmx); }
+    gGloss *= 1.0 - 0.9 * gDirt;
+#ifdef CAR_DENT
+    gGloss *= 1.0 - 0.6 * vDent;
+#endif
+  }
+#endif`)
+      // блик солнца на лаке и стекле: к обычному свету Ламберта прибавляется зеркальная часть — узкий яркий блик и широкий мягкий.
+      // Считается только для солнца (второй, боковой свет бликов не даёт); тень от домов гасит блик вместе со светом
+      .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>
+#ifndef CAR_MATTE
+void RE_Direct_Car( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
+  RE_Direct_Lambert( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  if (uEnvK.x > 0.0 && dot(directLight.direction, normalize((viewMatrix * vec4(uSunW, 0.0)).xyz)) > 0.99) {
+    float nl = saturate(dot(gNs, directLight.direction)), nh = saturate(dot(gNs, normalize(directLight.direction + geometryViewDir)));
+    float sp = pow(nh, mix(110.0, 420.0, gGlass)) * mix(0.9, 2.0, gGlass) + pow(nh, 22.0) * 0.11;
+    if (isOrthographic) sp *= 0.3; // в классическом виде блик ложится на всю плоскость сразу — делаем его мягче
+    gSpec += directLight.color * (RECIPROCAL_PI * sp * smoothstep(0.0, 0.15, nl) * gGloss * uEnvK.x);
+  }
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Car
+#endif`)
+      // отражение панорамы: по отражённому лучу, сильнее под скользящим углом (как у настоящего лака); на матовых местах — размытое
+      .replace('#include <envmap_fragment>', `#include <envmap_fragment>
+#ifndef CAR_MATTE
+  if (uEnvK.x > 0.0) {
+    float gnv = saturate(dot(gNs, geometryViewDir)), gw = 0.5 * uWet;
+    vec3 grW = inverseTransformDirection(reflect(-geometryViewDir, gNs), viewMatrix);
+    // кузов из Tripo неровный: резкое отражение на нём дробится в полосы, поэтому у лака оно сильно размыто (мягкие пятна света:
+    // небо сверху, тёплые дома сбоку, неон ночью), а у стекла и дисков — чёткое
+    float gdark = 1.0 - smoothstep(0.02, 0.25, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+    float glod = mix(mix(3.4, 2.6, gw), 0.9, gGlass); glod = mix(glod, 2.3, gMetal) + (1.0 - gGloss) * 2.0;
+    vec3 genv = textureLod(uEnv, grW, clamp(glod - uEnvK.y, 0.0, 6.0)).rgb, gavg = textureLod(uEnv, grW, 5.6 - uEnvK.y).rgb;
+    if (uEnvK.z > 0.5) { float gk = mix(0.16, 1.0, smoothstep(-0.10, 0.08, grW.y)); genv *= gk; gavg *= mix(0.16, 1.0, smoothstep(-0.5, 0.5, grW.y)); } // в панораме одно небо: вместо земли — тёмное
+    // Стекло тёмное: отражение его заменяет — тем сильнее, чем острее угол взгляда.
+    // Лак: средний тон краски уже задан светом, поэтому от отражения берётся его рисунок (разница с размытым фоном: небо светлее,
+    // дома и пальмы темнее) — краска не белеет и не тускнеет, а на ней читаются отражения; у края кузова, под скользящим углом,
+    // отражение настоящее. На тёмной краске оно сильнее.
+    float gedge = pow(1.0 - gnv, 5.0) * 0.9, gfg = (0.15 + 0.05 * gw + 0.85 * gedge) * gGlass;
+    float gpk = (1.0 - gGlass) * gGloss * uEnvK.x;
+    outgoingLight = outgoingLight * (1.0 - 0.55 * gfg * uEnvK.x - 0.5 * gedge * gpk) + genv * (gfg * gGloss * uEnvK.x + (gedge + 0.05 * gdark + 0.03 * gw) * gpk);
+    outgoingLight = max(outgoingLight + clamp(genv - gavg, vec3(-0.3), vec3(0.7)) * (0.75 * (1.0 + gw) * gpk * (1.0 - gMetal)), vec3(0.0));
+    outgoingLight = mix(outgoingLight, genv * min(diffuseColor.rgb * 1.5 + 0.06, vec3(1.0)), gMetal * gGloss * uEnvK.x * 0.8);
+    outgoingLight += gSpec;
+  }
 #endif`);
     lightPatch(sh);
   };
-  m.customProgramCacheKey = () => 'carTex' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '') + (paint ? 'paint' : '') + (spin ? 'spin' : '');
+  m.customProgramCacheKey = () => 'carTex13' + (opts.side || 0) + (cut ? 'cut' : '') + (dent ? 'dent' : '') + (paint ? 'paint' : '') + (spin ? 'spin' : '') + (matte ? 'matte' : '');
   return m;
 }
 // материал здания или предмета из Tripo: цвет из текстуры; в альфа-канале — маска огней (неон, лампочки, окна): вечером светятся.
@@ -286,7 +358,7 @@ const hsvOf = (color) => { const r = (color >> 16 & 255) / 255, g = (color >> 8 
 let DARK_TEX = null;
 export function innerMat(cut = null, keep = -1, dent = null) {
   if (!DARK_TEX) { DARK_TEX = new THREE.DataTexture(new Uint8Array([34, 27, 36, 255]), 1, 1); DARK_TEX.colorSpace = THREE.SRGBColorSpace; DARK_TEX.needsUpdate = true; }
-  return carMat(DARK_TEX, { side: THREE.BackSide }, cut, keep, null, dent, null);
+  return carMat(DARK_TEX, { side: THREE.BackSide, matte: true }, cut, keep, null, dent, null);
 }
 // перекраска кузова и дисков для carMat: me — описание модели (колёса, высота стёкол); красить — setPaint
 export function paintUniforms(me) {

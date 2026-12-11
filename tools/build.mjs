@@ -63,13 +63,17 @@ const ad = join(root, 'assets/audio');
 if (existsSync(ad)) { mkdirSync(join(out, 'audio'), { recursive: true }); for (const f of readdirSync(ad)) if (/\.mp3$/.test(f)) copyFileSync(join(ad, f), join(out, 'audio', f)); }
 if (existsSync(join(ad, 'manifest.json')) && JSON.parse(readFileSync(join(ad, 'manifest.json'), 'utf8')).fake) console.warn('  ВНИМАНИЕ: в assets/audio — заглушки вместо записей. Публиковать такую сборку нельзя.');
 
+// кадры комиксов (этап 13): картинки из GPT Image, нарезанные tools/comics.py
+const cd = join(root, 'assets/comics');
+if (existsSync(cd)) { mkdirSync(join(out, 'comics'), { recursive: true }); for (const f of readdirSync(cd)) if (/\.webp$/.test(f)) copyFileSync(join(cd, f), join(out, 'comics', f)); }
+
 // статические файлы (если есть)
 const st = join(root, 'src/static');
 if (existsSync(st)) for (const f of readdirSync(st)) copyFileSync(join(st, f), join(out, f));
 // хранилище файлов игры в телефоне (sw.js, этап 12.1): номер сборки и отпечатки моделей и звуков (музыка — мимо, она играет по частям)
 {
   const files = {};
-  for (const d of ['models', 'audio']) { const dd = join(out, d); if (existsSync(dd)) for (const f of readdirSync(dd).sort()) if (!/^music-/.test(f) && /\.(json|webp|mp3|png)$/.test(f)) files[d + '/' + f] = hash(readFileSync(join(dd, f))); }
+  for (const d of ['models', 'audio', 'comics']) { const dd = join(out, d); if (existsSync(dd)) for (const f of readdirSync(dd).sort()) if (!/^music-/.test(f) && /\.(json|webp|mp3|png)$/.test(f)) files[d + '/' + f] = hash(readFileSync(join(dd, f))); }
   const sw = readFileSync(join(root, 'src/sw.js'), 'utf8').replace(/__BUILD_ID__/g, buildId).replace('__FILES__', JSON.stringify(files));
   writeFileSync(join(out, 'sw.js'), sw);
 }

@@ -1726,6 +1726,58 @@ const vcD = await eva(`const s = d.sound, M = d.voiceMan, out = { snd: !!(s.ctx 
 ok('голос звучит: новая реплика обрывает прежнюю ещё до её начала, реплика с задержкой раскодируется заранее и ждёт своего срока; проба раскодировщика не прошла или кусок не раскодировался — играет запасной путь (вся дорожка), и звук в нём тот же',
   !vcD.snd || (vcD.two === 'true,true,2,1,askf_tip' && vcD.delay === 'fix_done,true' && vcD.cut === 'gas_done' && vcD.none === 'false,false' && vcD.fall === 'full,true,true,true,788' && vcD.fall2 === 'full,true,true,true' && vcD.same.startsWith('clip,true,true,') && Math.abs(+vcD.same.split(',')[3]) < 0.5),
   vcD.snd ? JSON.stringify(vcD) : 'звука в проверочном браузере нет');
+// 7ая. Этап 13: отражения на машинах (панорама города вокруг машины игрока), тень под машиной, карта теней, комиксы-картинки
+const g13 = await eva(`const E = d.engine, env = E.env, U = d.U, R = E.renderer, out = {}, wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const fr = async (n) => { const f0 = window.__frames; const t0 = Date.now(); while (window.__frames < f0 + n && Date.now() - t0 < 120000) await wait(20); };
+  if (d.G.state !== 'play') d.setState('play'); const cam0 = d.S.set.cam, q0 = E.quality, n0 = E.night, fn0 = d.G.forceNight; out.pos = [d.car.x, d.car.z, d.car.a]; d.S.set.cam = 'iso'; d.tp('cafe'); d.sim(0.3); await fr(3);
+  // слабая графика: в панораме одно небо, по кадрам она не снимается — только когда меняется время суток
+  E.setQuality('low'); await fr(3); let s0 = env.shots; await fr(5);
+  out.low = [env.ok, env.kind, env.size, U.uEnvK.value.x, U.uEnvK.value.z, env.shots - s0, E.sun.shadow.mapSize.x].join();
+  s0 = env.shots; d.night(n0 > 0.5 ? 0.1 : 0.9); await fr(3); out.lowSky = env.shots - s0; d.G.forceNight = fn0; await fr(2);
+  // средняя: город 128 точек, грань через кадр
+  E.setQuality('mid'); await fr(3); s0 = env.shots; await fr(6); out.mid = [env.kind, env.size, U.uEnvK.value.y, U.uEnvK.value.z, E.sun.shadow.mapSize.x].join(); out.midN = env.shots - s0;
+  // высокая: город 256 точек, грань за кадр, карта теней 4096
+  E.setQuality('high'); await fr(3); s0 = env.shots; await fr(6); out.high = [env.kind, env.size, U.uEnvK.value.y, U.uEnvK.value.z].join(); out.highN = env.shots - s0;
+  out.sm = [E.sun.shadow.mapSize.x, R.capabilities.maxTextureSize >= 8192 ? 4096 : 2048].join();
+  out.tex = U.uEnv.value === env.rt.texture && env.rt.texture.isCubeTexture === true && env.rt.texture.generateMipmaps === true;
+  // после съёмки всё на месте: машина и люди видны, небо — как у вида, диск солнца на небе, тени пересчитываются сами
+  out.kept = [d.car.group.visible, d.people.types.every(t => t.mesh.visible), E.sky.mesh.visible === (E.mode === 'chase'), E.sky.uni.uDisc.value, R.shadowMap.autoUpdate, U.uEnvK.value.x].join();
+  // материалы: у кузова блеск есть, у тёмной изнанки нет; тень под машиной — по очертаниям кузова
+  const body = d.car.bodyG.children.find(m => m.isMesh && m.material && m.material.defines && m.material.map); const inner = d.car.bodyG.children.find(m => m.isMesh && m.material && m.material.defines && 'CAR_MATTE' in m.material.defines);
+  out.mat = [!!body && !('CAR_MATTE' in body.material.defines), inner ? 'изнанка матовая' : 'изнанки нет', d.car.blob.material.isShaderMaterial === true, !!d.car.blob.geometry.attributes.aBox,
+    d.traffic.cars.filter(c => c.mesh).every(c => c.mesh.children.some(ch => ch.geometry && ch.geometry.attributes.aBox))].join();
+  // гараж: у зала своя панорама, после кадра гаража городская возвращается на место
+  d.H.garage(); await fr(3); out.gar = [d.G.state, !!d.show.envTex, d.show.envTex !== env.rt.texture, U.uEnv.value === env.rt.texture, U.uEnvK.value.x].join(); d.H.back(); await fr(2);
+  // вид «сзади»: машина крупно — для сравнения кадров с отражениями и без
+  d.S.set.cam = 'chase'; d.G.camSnap = true; d.sim(0.3); await fr(8); out.cam0 = cam0; out.q0 = q0; return out`);
+const g13P = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) g13P.push([960 * (0.3 + 0.05 * i), 540 * (0.5 + 0.07 * j)]);
+await ev(`d.U.uEnvK.value.x = 0;`); await frames(page, 3, 240000); const g13off = await pix(g13P);
+await ev(`d.U.uEnvK.value.x = 1;`); await frames(page, 3, 240000); const g13on = await pix(g13P);
+const g13d = g13P.map((_, i) => Math.abs(g13on[i][0] - g13off[i][0]) + Math.abs(g13on[i][1] - g13off[i][1]) + Math.abs(g13on[i][2] - g13off[i][2])), g13ch = g13d.filter(v => v > 12).length;
+await ev(`d.S.set.cam = '${g13.cam0}'; d.G.camSnap = true; d.engine.setQuality('${g13.q0}'); d.car.place(${g13.pos.join(', ')}); d.G.cam.x = d.car.x; d.G.cam.z = d.car.z; d.sim(0.2);`); await frames(page, 2, 240000);
+ok('отражения на машинах: вокруг машины игрока снимается панорама города — на высокой графике грань за кадр (256 точек), на средней через кадр (128), на слабой в ней одно небо; после съёмки машина, люди, небо и тени на месте',
+  g13.low === 'true,sky,64,1,1,0,1024' && g13.lowSky === 6 && g13.mid === 'city,128,1,0,2048' && g13.midN >= 2 && g13.midN <= 4 && g13.high === 'city,256,0,0' && g13.highN >= 5 && g13.highN <= 8 && g13.tex
+  && g13.kept === 'true,true,true,1,true,1', JSON.stringify(g13));
+ok('карта теней: на высокой графике 4096 точек (если видеокарта умеет), на средней 2048, на слабой 1024; тень под машиной повторяет очертания кузова; у тёмной изнанки кузова блеска нет',
+  g13.sm.split(',')[0] === g13.sm.split(',')[1] && g13.mat.startsWith('true,') && g13.mat.endsWith(',true,true,true'), JSON.stringify({ sm: g13.sm, mat: g13.mat }));
+ok('отражения видны в кадре: с панорамой машина выглядит иначе, чем без неё; в гараже — своя панорама зала, после него городская на месте',
+  g13ch >= 3 && g13.gar === 'garage,true,true,true,1', `точек кадра изменилось ${g13ch} из ${g13P.length}, наибольшая разница ${Math.max(...g13d)}; гараж ${g13.gar}`);
+// комиксы второго сезона — картинки из GPT Image (assets/comics); подписи и реплики поверх, прежний рисунок кодом — запасной
+const cm13 = await eva(`const out = {}, wait = (ms) => new Promise(r => setTimeout(r, ms)), C = d.COMICS, all = [];
+  for (const k in C) for (const sc of (k === 'start' ? [C[k]] : [C[k].in, C[k].out])) for (const p of sc.panels) all.push(p);
+  out.n = all.length; out.imgs = new Set(all.map(p => p.img)).size; out.noimg = all.filter(p => !p.img || !/^[a-z0-9-]+$/.test(p.img)).length;
+  const bad = []; for (const p of all) { try { const r = await fetch('comics/' + p.img + '.webp'); const b = await r.blob(); const bm = await createImageBitmap(b); if (!r.ok || bm.width !== 960 || bm.height !== 720 || b.size < 40000 || b.size > 450000) bad.push(p.img + ':' + bm.width + 'x' + bm.height + ':' + b.size); } catch (e) { bad.push(p.img + ':' + e.message); } }
+  out.bad = bad;
+  if (d.G.state !== 'play') d.setState('play'); d.playComic([C.jorge.in]); while (d.ui.comicNext()) {}
+  const P = [...document.querySelectorAll('#cm-wrap .cm-p')]; const t0 = Date.now(); while (!P.every(p => { const i = p.querySelector('img.cm-img'); return i && i.complete && i.naturalWidth > 0; }) && Date.now() - t0 < 20000) await wait(50);
+  out.panels = P.length; out.pic = P.filter(p => p.classList.contains('pic') && p.querySelector('img.cm-img').naturalWidth === 960 && getComputedStyle(p.querySelector('svg.cm-old')).visibility === 'hidden').length;
+  out.boom = (P[0].querySelector('svg.cm-fx') || { textContent: '' }).textContent; out.say = P[2].querySelector('.cm-say').textContent; out.cap = P[0].querySelector('.cm-cap').textContent;
+  // картинка не пришла (нет сети): панель показывает прежний рисунок кодом
+  const im = P[1].querySelector('img.cm-img'); im.dispatchEvent(new Event('error')); out.fall = [P[1].classList.contains('noimg'), !P[1].querySelector('img.cm-img'), getComputedStyle(P[1].querySelector('svg.cm-old')).visibility].join();
+  d.comicEnd(); out.end = d.G.state; return out`);
+ok('комиксы — картинки: у всех 25 кадров второго сезона свой рисунок 960×720 (файлы на месте и раскодируются), подписи, реплики и «ПФФ!» лежат поверх; не пришла картинка — виден прежний рисунок кодом',
+  cm13.n === 25 && cm13.imgs === 25 && cm13.noimg === 0 && cm13.bad.length === 0 && cm13.panels === 3 && cm13.pic === 3 && cm13.boom === 'ПФФ!' && cm13.say === 'Эй, жёлтое такси! Подбросишь конкурента?' && cm13.cap === 'Мятное такси встало посреди улицы.'
+  && cm13.fall === 'true,true,visible' && cm13.end === 'play', JSON.stringify(cm13));
 // 8. сохранение переживает перезагрузку
 // сторож тишины: плеер «играет», но звука нет — игра сама уходит на музыку из кода
 await ev(`const s = d.sound; s.mprobe.getFloatTimeDomainData = (b) => b.fill(0); s.scene = null; s.setScene('menu');`);
@@ -1847,6 +1899,9 @@ ok('звук — настоящие записи, не заглушки', !man.f
 ok('звук: записи дождя, сирены, заправки и служебные реплики собраны', ['whistle', 'ticket', 'nozzle', 'pump_ding', 'stall', 'tow', 'repair', 'thunder'].every(k => man.sfx[k] && man.sfx[k].length) && ['rain', 'wet', 'siren', 'pump'].every(k => man.loops[k] && man.loops[k].end - man.loops[k].start > 3)
   && ['cop_stop', 'cop_stop2', 'cop_chase', 'cop_ticket', 'cop_run', 'gas_hello', 'gas_done', 'fix_done'].every(k => man.voice && man.voice.lines[k] && man.voice.lines[k][1] > 1.5 && man.voice.lines[k][1] < 3.2), 'звуков ' + Object.keys(man.sfx).length + ', петель ' + Object.keys(man.loops).length + ', реплик ' + Object.keys((man.voice || { lines: {} }).lines).length);
 ok('звук: записи электромотора, зарядки, разъёма и сигнала «заряжено» собраны', ['ev_plug', 'ev_charged'].every(k => man.sfx[k] && man.sfx[k].length) && man.loops.ev_motor && man.loops.ev_motor.end - man.loops.ev_motor.start > 4 && man.loops.ev_charge && man.loops.ev_charge.end - man.loops.ev_charge.start > 1.2, JSON.stringify([man.sfx.ev_plug, man.sfx.ev_charged, man.loops.ev_motor, man.loops.ev_charge]));
+{ const fs = await import('node:fs'), root = new URL('../', import.meta.url), names = [...fs.readFileSync(new URL('src/js/season2.js', root), 'utf8').matchAll(/img: '([a-z0-9-]+)'/g)].map(m => m[1]);
+  const sw = fs.readFileSync(new URL('public/sw.js', root), 'utf8'), miss = names.filter(n => !fs.existsSync(new URL(`public/comics/${n}.webp`, root)) || !sw.includes(`"comics/${n}.webp"`) || !fs.existsSync(new URL(`assets/comics/${n}.webp`, root)));
+  ok('комиксы: все 25 кадров лежат в сборке и в списке хранилища файлов (sw.js)', names.length === 25 && miss.length === 0 && fs.readdirSync(new URL('public/comics/', root)).length === 25, 'нет: ' + miss.join(', ')); }
 const errs = [...errs1, ...errs2, ...errs3].filter(l => !l.includes('GPU stall'));
 ok('в консоли нет ошибок', errs.length === 0, errs.slice(0, 3).join(' ; '));
 const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);

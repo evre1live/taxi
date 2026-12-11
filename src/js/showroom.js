@@ -62,6 +62,7 @@ export class Showroom {
     const d = new THREE.DirectionalLight(0xffffff, PI); d.color.setRGB(...o.key); d.position.set(...o.pos); d.castShadow = true; d.shadow.mapSize.set(2048, 2048);
     const sc = d.shadow.camera; sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -9; sc.near = 1; sc.far = 50; d.shadow.bias = -0.0006; d.shadow.normalBias = 0.04; d.shadow.radius = 3; scene.add(d);
     const f = new THREE.DirectionalLight(0xffffff, PI); f.color.setRGB(...o.fill); f.position.set(...o.fpos); scene.add(f);
+    scene.userData.sunW = new THREE.Vector3(...o.pos).normalize(); // откуда светит главная лампа — для блика на лаке (этап 13)
   }
   buildShop() {
     const sc = this.shop = new THREE.Scene(); sc.background = new THREE.Color(0xf7b8a0);
@@ -192,7 +193,7 @@ export class Showroom {
     if (this.carId === id) for (const m of [this.shopCar.children[0], this.garCar.children.find(ch => ch !== this.hl), this.mcar]) if (m && m.isMesh) m.geometry = c.geo;
   }
   setCar(id) {
-    this.carId = id; const c = this.cars[id]; this.setLook(id);
+    this.carId = id; const c = this.cars[id]; this.setLook(id); this.envDirty = true; // другие машины в зале сменились — отражения переснять
     for (const g of [this.shopCar, this.garCar]) { for (const ch of [...g.children]) if (ch !== this.hl) g.remove(ch); const m = new THREE.Mesh(c.geo, c.mat); m.castShadow = true; m.receiveShadow = true; g.add(m); }
     this.shopCar.position.y = 0.38;
     if (this.extras) { this.extras.palma.visible = id !== 'palma'; this.extras.marina.visible = id === 'palma'; this.extras.costa.visible = id !== 'costa'; }
@@ -213,7 +214,7 @@ export class Showroom {
       add(new THREE.TubeGeometry(curve, 64, 0.035, 6, true), new THREE.TubeGeometry(curve, 64, 0.09, 6, true), 0, 0, 0);
     } else { for (const w of c.wheels) for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(0.13, 0.03, 6, 14), new THREE.TorusGeometry(0.13, 0.07, 6, 14), w[0] - Math.sign(w[0]) * 0.02, w[1] + 0.3 + i * 0.1, w[2], PI / 2, 0); }
   }
-  show(mode, id) { this.mode = mode; this.setCar(id); this.t = 0; this.spin = -0.32; }
+  show(mode, id) { this.mode = mode; this.setCar(id); this.t = 0; this.spin = -0.32; this.envDirty = true; }
   update(dt) {
     this.t += dt;
     if (this.mode === 'shop') { this.spin += dt * 0.2; this.shopCar.rotation.y = this.spin; if (this.mcar) this.mcar.rotation.y = this.spin; }
@@ -227,7 +228,13 @@ export class Showroom {
     cam.updateProjectionMatrix();
     const n = U.uNight.value, lk = U.uLmK.value; U.uNight.value = this.mode === 'shop' ? 0.35 : 1; U.uLmK.value = 0; // свет фонарей города сюда не доходит
     e.viewport = null; e.renderer.setScissorTest(false); e.renderer.setViewport(0, 0, w, h); e.renderer.shadowMap.needsUpdate = true;
-    e.render(this.mode === 'shop' ? this.shop : this.gar, cam);
+    // отражения на машине (этап 13): панорама самого зала — снимается при входе и смене машины; блик — от главной лампы зала
+    const shop = this.mode === 'shop', sc = shop ? this.shop : this.gar, env = e.env;
+    if (this.envDirty) { this.envDirty = false; this.envTex = env.snapshot(sc, 0, (shop ? this.shopCar : this.garCar).position.y + 1.0, 0, shop ? [this.shopCar, this.shopMirror] : [this.garCar]); e.renderer.shadowMap.needsUpdate = true; }
+    const uE = U.uEnv.value; _sun.copy(U.uSunW.value);
+    if (this.envTex) { U.uEnv.value = this.envTex; U.uEnvK.value.set(1, 1, 0, 0); U.uSunW.value.copy(sc.userData.sunW); }
+    e.render(sc, cam);
+    U.uEnv.value = uE; U.uEnvK.value.copy(env.K); U.uSunW.value.copy(_sun);
     U.uNight.value = n; U.uLmK.value = lk;
   }
   // миниатюры машин для карточек магазина
@@ -239,15 +246,16 @@ export class Showroom {
     const cam = new THREE.PerspectiveCamera(20.5, W / H, 0.5, 50); cam.position.set(6.2, 3.1, 7.4); cam.lookAt(0, 0.66, 0);
     const buf = new Uint8Array(W * H * 4), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), img = g.createImageData(W, H);
     const prev = r.getRenderTarget(), col = new THREE.Color(); r.getClearColor(col); const al = r.getClearAlpha();
-    const n = U.uNight.value, lk = U.uLmK.value; U.uNight.value = 0.2; U.uLmK.value = 0;
+    const n = U.uNight.value, lk = U.uLmK.value, ek = U.uEnvK.value.x; U.uNight.value = 0.2; U.uLmK.value = 0; U.uEnvK.value.x = 0; // карточки — без отражений: они не должны зависеть от места и времени суток
     for (const id of CAR_ORDER) {
       const m = new THREE.Mesh(this.cars[id].geo, this.cars[id].mat); m.rotation.y = -0.42; sc.add(m);
       r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, W, H, buf); sc.remove(m);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = ((H - 1 - y) * W + x) * 4, t = (y * W + x) * 4, a = buf[s + 3] / 255; for (let k = 0; k < 3; k++) { const lin = a > 0 ? buf[s + k] / 255 / a : 0; img.data[t + k] = Math.min(255, Math.pow(Math.min(1, lin), 1 / 2.2) * 255); } img.data[t + 3] = buf[s + 3]; }
       g.putImageData(img, 0, 0); out[id] = cv.toDataURL('image/png');
     }
-    U.uNight.value = n; U.uLmK.value = lk; r.setRenderTarget(prev); r.setClearColor(col, al); rt.dispose();
+    U.uNight.value = n; U.uLmK.value = lk; U.uEnvK.value.x = ek; r.setRenderTarget(prev); r.setClearColor(col, al); rt.dispose();
     return out;
   }
 }
+const _sun = new THREE.Vector3();
 void GL;

@@ -4,7 +4,7 @@ import { nodes, edges, armOffsets, SW, turnPath, edgeBack, edgePoint, dirAt } fr
 import { TEX, U, addKeepA } from './gfx.js';
 import { rng, Batch } from './geom.js';
 import { carSolid, TRAFFIC_LOOKS } from './vehicles.js';
-import { carMaterials, DYN } from './car.js';
+import { carMaterials, blobGeo, DYN } from './car.js';
 import { model, carMat, repaint, sigUniforms, lampGlow, glassMat, carSeats, lodOf } from './models.js';
 import { C } from './config.js';
 
@@ -87,7 +87,7 @@ export class Traffic {
       const spin = P.tex && P.meta && P.meta.wheelTris && P.geo.attributes.aWheel ? { uWheelC: { value: P.wc || (P.wc = P.meta.wheels.map((w, i) => new THREE.Vector4(w[0], w[1], w[2], i < 2 ? 1 : 0))) }, uSpin: { value: new THREE.Vector2() } } : null;
       const mesh = new THREE.Mesh(P.geo, P.tex ? carMat(P.tex, {}, null, -1, sig, null, null, spin) : P.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = DYN; scene.add(mesh);
       if (P.geoLo) mesh.userData.lod = { hi: P.geo, lo: P.geoLo, E: P.lodE }; // вдали — облегчённая сетка (этап 12.1)
-      { const sg = new THREE.PlaneGeometry(P.wid + 1.5, P.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0.035, (P.L0 + P.L1) / 2); const blob = new THREE.Mesh(sg, M.blobMat); blob.renderOrder = 1; mesh.add(blob); if (sig) mesh.add(lampGlow(P.L0, P.L1, P.wid, sig, 0.85, P.meta && P.meta.lampH)); }
+      { const sg = blobGeo(P.wid, P.len, (P.L0 + P.L1) / 2, 0.035); const blob = new THREE.Mesh(sg, M.blobMat); blob.renderOrder = 1; mesh.add(blob); if (sig) mesh.add(lampGlow(P.L0, P.L1, P.wid, sig, 0.85, P.meta && P.meta.lampH)); }
       let boxPeople = null;
       if (P.model === 'traffic-conv') { const pp = boxPeople = new THREE.Mesh(peopleGeo, M.sharedMat); pp.renderOrder = DYN; mesh.add(pp); }
       if (P.glass) { const gl = new THREE.Mesh(P.glass, GM); gl.renderOrder = DYN; mesh.add(gl); }
