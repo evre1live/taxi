@@ -82,18 +82,23 @@ export const REG = { chance: 0.13, near: 420, cd: 150, gift: 60, tipK: 0.1, max:
 // вопрос для заказа: у постоянного клиента сперва свой, потом общие; один и тот же дважды за поездку не задаётся
 export function pickAsk(o, R, ctx) {
   const done = o.askIds || [], own = o.reg && REGS[o.reg] && REGS[o.reg].ask;
-  if (own && !done.includes(own.id)) return { id: own.id, text: own.q, a: own.a };
+  if (own && !done.includes(own.id)) return { id: own.id, text: own.q, a: own.a, own: true };
   const c = ASK.filter(q => !done.includes(q.id) && (!q.when || q.when(o)));
   if (!c.length) return null;
   const q = c[Math.floor(R() * c.length) % c.length];
-  return { id: q.id, text: typeof q.q === 'function' ? q.q(ctx || {}) : q.q, a: q.a };
+  const c2 = ctx || {}; // vk — какой из текстов вопроса про погоду прозвучал: по нему находится запись голоса
+  return { id: q.id, vk: q.id === 'weather' ? 'weather_' + (c2.rain ? 'rain' : c2.night ? 'night' : 'day') : q.id, text: typeof q.q === 'function' ? q.q(c2) : q.q, a: q.a };
 }
 // как ответ меняет настроение: i — номер ответа, −1 — промолчал
 export const replyFx = (q, i, pers) => ((i >= 0 && q.a[i] ? q.a[i][1] : SILENT)[pers] || 0);
 // что пассажир скажет на ответ: понравился, всё равно, не понравился, промолчал
-export function reactLine(pers, d, i, R) {
-  const P = PERS[pers] || PERS.talk, L = i < 0 && d <= 0 ? P.silent : d > 0 ? P.good : d < 0 ? P.bad : P.ok;
-  return L ? L[Math.floor(R() * L.length) % L.length] : null;
+export function reactLine(pers, d, i, R) { const r = reactPick(pers, d, i, R); return r ? r.text : null; }
+// то же вместе с ключом записи голоса: good, good2, ok, bad, silent («…» голосом не записано — vk пустой)
+export function reactPick(pers, d, i, R) {
+  const id = PERS[pers] ? pers : 'talk', P = PERS[id], key = i < 0 && d <= 0 ? 'silent' : d > 0 ? 'good' : d < 0 ? 'bad' : 'ok', L = P[key];
+  if (!L) return null;
+  const k = Math.floor(R() * L.length) % L.length;
+  return { text: L[k], vk: L[k] === '…' ? null : id + '_' + key + (k ? String(k + 1) : '') };
 }
 
 export class Regulars {

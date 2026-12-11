@@ -12,6 +12,7 @@ export class Sound {
     this.ctx = null; this.mv = 0.45; this.sv = 0.8; this.step = 0; this.next = 0; this.musicOn = true; this.muted = false;
     this.raw = {}; this.bank = null; this.shift = 0; this.L = {}; this.scene = null; this.wantScene = 'menu'; this.nightK = 0; this.track = null; this.recMusic = !!(MAN.music && MAN.music.menu); this.ambNext = 0; this.dayFlip = 0;
     this.plays = {}; this.sirenK = 0; this.wetK = 0; this.pumpOn = false; this.chargeOn = false; // что и сколько раз просили сыграть — для проверок
+    this.vbank = null; this.vclips = new Map(); this.vtok = 0; this.vmode = 'clip'; // голоса: сжатая дорожка, последние раскодированные реплики, номер последней просьбы
   }
   // ---------- записи ----------
   // файлы качаются заранее (пока строится город), раскодируются после первого нажатия, когда браузер разрешит звук
@@ -20,21 +21,18 @@ export class Sound {
     const get = (f) => fetch(BASE + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); }).catch(e => { console.warn('Звук ' + f + ' не загрузился — играет синтез.', e && e.message); return null; });
     this.raw.sfx = get('sfx.mp3');
     for (const k of FIRST) if (MAN.loops[k]) this.raw[k] = get(MAN.loops[k].file);
-    // фоны ночи, моря и гаража — следом, чтобы не мешать старту; голоса (3 МБ) — когда пришли модели города (gate, этап 12.1)
+    // фоны ночи, моря и гаража — следом, чтобы не мешать старту; голоса (8 МБ) — когда пришли модели города (gate, этап 12.1)
     Promise.all(Object.values(this.raw)).then(() => { for (const [k, l] of Object.entries(MAN.loops)) if (!this.raw[k]) { this.raw[k] = get(l.file); if (this.ctx) this.decode(k); }
-      return this.gate; }).then(() => { if (MAN.voice && !this.raw.voice) { this.raw.voice = get(MAN.voice.file); if (this.ctx) this.decode('voice'); } });
+      return this.gate; }).then(() => { if (MAN.voice && !this.raw.voice) { this.raw.voice = get(MAN.voice.file); this.raw.voice.then(buf => { if (buf) this.vbank = buf; }); } }); // голоса не раскодируются заранее — см. clip()
   }
   decode(k) {
-    const c = this.ctx, p = this.raw[k]; if (!c || !p || p.done) return; p.done = true;
+    const c = this.ctx, p = this.raw[k]; if (!c || !p || p.done || k === 'voice') return; p.done = true;
     p.then(buf => buf && new Promise((res, rej) => { const r = c.decodeAudioData(buf, res, rej); if (r && r.catch) r.catch(() => {}); })).then(ab => {
       if (!ab) return;
       if (k === 'sfx') { // щелчок-метка в начале дорожки показывает, на сколько раскодировщик сдвинул звук
         const d = ab.getChannelData(0), n = Math.min(d.length, Math.floor(ab.sampleRate * 0.3)); let mi = 0, mv = 0; for (let i = 0; i < n; i++) { const v = Math.abs(d[i]); if (v > mv) { mv = v; mi = i; } }
         this.shift = mv > 0.08 ? mi / ab.sampleRate - MAN.sync : 0; this.syncPeak = mv; this.bank = ab;
         if (this.wantStart != null && c.currentTime - this.wantStart < 2.5 && this.one('engine_start')) this.engOn = c.currentTime + 0.5; this.wantStart = null; // «Играть» нажали раньше, чем звук раскодировался
-      } else if (k === 'voice') { // у дорожки голосов та же метка в начале
-        const d = ab.getChannelData(0), n = Math.min(d.length, Math.floor(ab.sampleRate * 0.3)); let mi = 0, mv = 0; for (let i = 0; i < n; i++) { const v = Math.abs(d[i]); if (v > mv) { mv = v; mi = i; } }
-        this.vshift = mv > 0.08 ? mi / ab.sampleRate - MAN.sync : 0; this.vbank = ab;
       } else this.startLoop(k, ab);
     }).catch(e => console.warn('Звук ' + k + ' не раскодирован — играет синтез.', e && e.message));
   }
@@ -51,14 +49,56 @@ export class Sound {
     s.start(when, Math.max(0, o + this.shift), d);
     return true;
   }
+  // ---------- голоса ----------
+  // Дорожка голосов (около 13 минут речи) лежит в памяти сжатой, а раскодируется по одной реплике: из неё берётся кусок MP3
+  // по байтам из манифеста — [начало, длина, усиление, байт начала, байт конца, место начала речи в куске]. Вся дорожка
+  // в раскодированном виде — это полторы сотни мегабайт: телефону столько держать незачем. Кусок начинается и кончается
+  // в тишине между репликами, поэтому разница раскодировщиков (у каждого браузера свой сдвиг в начале) на слух не влияет.
+  // Не раскодировался кусок — запасной путь: вся дорожка разом, как было до этапа 12.4.
+  dec(buf) { const c = this.ctx; return new Promise((res, rej) => { const r = c.decodeAudioData(buf, res, rej); if (r && r.catch) r.catch(() => {}); }); }
+  full() {
+    if (!this.vfullP) this.vfullP = this.dec(this.vbank.slice(0)).then(ab => { // метка в начале дорожки показывает сдвиг раскодировщика
+      const d = ab.getChannelData(0), n = Math.min(d.length, Math.floor(ab.sampleRate * 0.3)); let mi = 0, mv = 0; for (let i = 0; i < n; i++) { const v = Math.abs(d[i]); if (v > mv) { mv = v; mi = i; } }
+      this.vshift = mv > 0.08 ? mi / ab.sampleRate - MAN.sync : 0; return ab; });
+    return this.vfullP.then(ab => { this.vfull = ab; this.vmode = 'full'; this.vclips.clear(); return ab; });
+  }
+  // проба раскодировщика (один раз): начало дорожки берётся таким же куском, и щелчок-метка в нём должен оказаться на своём месте.
+  // Заодно меряется сдвиг этого браузера (cshift). Метки нет или она далеко — куски здесь раскодируются не так: вся дорожка, как раньше.
+  probe() {
+    const H = MAN.voice.head;
+    return this.vprobeP || (this.vprobeP = (H ? this.dec(this.vbank.slice(H[0], H[1])) : Promise.reject(new Error('в манифесте нет пробы'))).then(ab => {
+      const d = ab.getChannelData(0); let mi = 0, mv = 0; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > mv) { mv = v; mi = i; } }
+      const sh = mi / ab.sampleRate - H[2]; if (mv < 0.08 || Math.abs(sh) > 0.06) throw new Error('метка не на месте (' + sh.toFixed(3) + ' с, высота ' + mv.toFixed(2) + ')');
+      this.cshift = sh;
+    }).catch(e => { console.warn('Голоса: по одной реплике не раскодируются — раскодируется вся дорожка.', e && e.message); return this.full(); }));
+  }
+  // раскодированная реплика: { ab — звук, off — с какого места играть, dur — сколько (0 — до конца) }
+  clip(id) {
+    const v = MAN.voice.lines[id], whole = () => this.full().then(ab => ({ ab, off: Math.max(0, v[0] + (this.vshift || 0)), dur: v[1] }));
+    if (this.vfull || v.length < 6) return whole();
+    const hit = this.vclips.get(id); if (hit) { this.vclips.delete(id); this.vclips.set(id, hit); return hit; } // недавняя — уже раскодирована
+    const T = (v[4] - v[3]) / ((MAN.voice.kbps || 80) * 125); // длина куска по числу байт: поток постоянный
+    const p = this.probe().then(() => this.vfull ? whole() : this.dec(this.vbank.slice(v[3], v[4])).then(ab => {
+      if (Math.abs(ab.duration - T) > 0.09) throw new Error('кусок раскодирован не целиком');
+      return { ab, off: Math.max(0, v[5] + (this.cshift || 0) - 0.05), dur: 0 }; // за 50 мс до речи: там тишина, а запас покрывает разницу раскодировщиков
+    })).catch(e => { console.warn('Голос ' + id + ': реплика отдельно не раскодировалась — раскодируется вся дорожка.', e && e.message); return whole(); });
+    this.vclips.set(id, p); if (this.vclips.size > 8) this.vclips.delete(this.vclips.keys().next().value);
+    return p;
+  }
   // реплика по номеру (art/audio/voice.json): пассажир, патруль, заправщик, механик; false — голосов нет, останется только текст на экране.
   // delay — через сколько секунд начать (механик говорит, когда гайковёрт умолк).
   // Новая реплика обрывает прежнюю: двое разом не говорят.
   voice(id, vol = 1, delay = 0) {
     const v = this.vbank && MAN.voice && MAN.voice.lines[id]; if (!v || !this.ctx) return false;
-    const c = this.ctx, [o, d, lv = 0.7] = v, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.vbank; g.gain.value = lv * vol; s.connect(g); g.connect(this.sfx);
-    if (this.vsrc) { try { this.vsrc.g.gain.setTargetAtTime(0, c.currentTime, 0.03); this.vsrc.s.stop(c.currentTime + 0.15); } catch (e) { /* уже доиграла */ } }
-    s.start(delay > 0 ? c.currentTime + delay : 0, Math.max(0, o + (this.vshift || 0)), d); this.vsrc = { s, g }; this.voiced = (this.voiced || 0) + 1; this.lastVoice = id;
+    const c = this.ctx, tok = ++this.vtok, at = c.currentTime + Math.max(0, delay), lv = v[2] == null ? 0.7 : v[2];
+    if (this.vsrc) { try { this.vsrc.g.gain.setTargetAtTime(0, c.currentTime, 0.03); this.vsrc.s.stop(c.currentTime + 0.15); } catch (e) { /* уже доиграла */ } this.vsrc = null; }
+    this.voiced = (this.voiced || 0) + 1; this.lastVoice = id;
+    this.clip(id).then(k => {
+      if (tok !== this.vtok) return; // пока реплика раскодировалась, заговорил другой
+      const s = c.createBufferSource(), g = c.createGain(); s.buffer = k.ab; g.gain.value = lv * vol; s.connect(g); g.connect(this.sfx);
+      const t = Math.max(c.currentTime, at); if (k.dur) s.start(t, k.off, k.dur); else s.start(t, k.off);
+      this.vsrc = { s, g }; this.vplayed = (this.vplayed || 0) + 1; this.vlast = { id, off: k.off, len: k.ab.duration, late: +(c.currentTime - at).toFixed(3) };
+    }).catch(e => console.warn('Голос ' + id + ' не сыгран.', e && e.message));
     return true;
   }
   // фон: город днём и ночью, море рядом, гараж. night 0…1, sea 0…1, place: 'city' | 'garage' | 'shop'

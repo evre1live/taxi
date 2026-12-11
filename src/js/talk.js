@@ -86,7 +86,12 @@ export const LINES = {
   vip: { hello: ['Аккуратно. Без рывков.'], mid: ['Надеюсь, это недолго.'], crash: ['Что вы себе позволяете?!'], good: ['Недурно. Сдачи не надо.'], bad: ['Ужасно. Ни цента сверху.'] },
   fragile: { hello: ['Там торт. Везите нежно!'], mid: ['Только без кочек…'], crash: ['Мой торт!'], good: ['Целый! Спасибо вам!'], bad: ['Эх… был торт.'] },
 };
-// реплики, которые пока идут только облачком: голоса для них не записаны (зрители концерта у «Рио»)
+// реплики особых заказов и праздников. До этапа 12.4 они шли только облачком (отсюда имя), теперь записаны голосом.
+// У наборов из TWO_VOICES пассажир случайный, поэтому записей две: мужским голосом — «набор_ключ», женским — «наборf_ключ».
+export const TWO_VOICES = ['multi', 'gig', 'after', 'nyto', 'nyfrom'];
+// обычный пассажир (не постоянный клиент, не герой сюжета, не особый с собственным голосом): говорит общим мужским или женским голосом,
+// им же озвучены вопросы в пути и ответы на реплику водителя
+export const plainPax = (o) => !o.reg && !o.story && (!o.kind || o.kind === 'normal' || TWO_VOICES.includes(o.kind));
 export const TEXT_LINES = {
   gig: { hello: ['К «Рио», на концерт!'], mid: ['Говорят, сегодня аншлаг.'], crash: ['Эй, нам ещё танцевать!'], good: ['Успели! Спасибо!'], bad: ['Весь настрой сбили…'] },
   after: { hello: ['Вот это был концерт!'], mid: ['До сих пор в ушах звенит.'], crash: ['Эй, полегче, шеф!'], good: ['Спасибо, шеф! Лучший вечер.'], bad: ['Испортили вечер…'] },
@@ -106,7 +111,7 @@ export function lineFor(o, key, i = 0) {
   const set = o.kind && o.kind !== 'normal' ? o.kind : o.female ? 'f' : 'm', T = LINES[set] || TEXT_LINES[set], L = T && T[key];
   if (!L || !L.length) return null;
   const k = Math.min(i, L.length - 1);
-  return { id: set + '_' + key + (k ? String(k + 1) : ''), text: L[k], set, key };
+  return { id: set + (o.fem && TWO_VOICES.includes(set) ? 'f' : '') + '_' + key + (k ? String(k + 1) : ''), text: L[k], set, key };
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

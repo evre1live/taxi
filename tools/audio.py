@@ -101,6 +101,26 @@ def megaphone(x):
     return e[:, None].astype(np.float32)
 
 
+# Голоса игра раскодирует по одной реплике: берёт из дорожки кусок MP3 по байтам. Для этого в манифесте у реплики — границы куска
+# (целые кадры: VPRE кадров тишины до речи и VPOST после) и место начала речи внутри раскодированного куска.
+MP3_DELAY = 1105      # на столько отсчётов кодировщик и раскодировщик MP3 вместе сдвигают звук (576 + 529)
+VPRE, VPOST = 6, 3    # запас кадров (по 26 мс): первые кадры куска раскодировщик может потерять — им нужны данные предыдущих
+def mp3_frames(data):
+    """Звуковые кадры MP3 (MPEG-1 Layer III): [(смещение в файле, длина)] — без метки ID3 и служебного кадра Info/Xing."""
+    BR = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0]; RATE = [44100, 48000, 32000, 0]
+    i = 0; out = []
+    if data[:3] == b'ID3': i = 10 + ((data[6] & 127) << 21 | (data[7] & 127) << 14 | (data[8] & 127) << 7 | (data[9] & 127))
+    while i + 4 <= len(data) and data[i] == 0xFF and (data[i + 1] & 0xFE) == 0xFA:
+        br, sr, pad = BR[data[i + 2] >> 4], RATE[(data[i + 2] >> 2) & 3], (data[i + 2] >> 1) & 1
+        if not br or sr != SR: raise ValueError(f'кадр MP3 на байте {i}: не та частота или поток')
+        n = 144000 * br // sr + pad
+        side = i + 4 + (0 if data[i + 1] & 1 else 2) + (17 if data[i + 3] >> 6 == 3 else 32)
+        if out or data[side: side + 4] not in (b'Info', b'Xing'): out.append((i, n))
+        elif data[side: side + 4] in (b'Info', b'Xing'): out.append(None)   # служебный кадр: место в счёте не занимает
+        i += n
+    return [f for f in out if f]
+
+
 def raw_dir(): return os.path.join(A, 'raw-fake' if '--fake' in sys.argv else 'raw')
 def takes(name): return sorted(f for f in os.listdir(raw_dir()) if f.rsplit('-', 1)[0] == name and f.endswith('.mp3'))
 
@@ -213,6 +233,7 @@ def build():
     if vc and os.path.exists(os.path.join(A, 'voice.json')):
         lines = json.load(open(os.path.join(A, 'voice.json'), encoding='utf8'))['lines']
         vt = [track[0].copy()]; pos = len(vt[0]); vman = {}; rows = []
+        vgap = int(vc.get('gap', 0.30) * SR)  # пауза между репликами: в ней начинается и кончается кусок, который игра раскодирует отдельно
         for l in lines:
             files = takes('v_' + l['id'])
             if not files: print(f"  голос {l['id']}: нет записи"); continue
@@ -232,12 +253,17 @@ def build():
                     else: hi_ = drive
                 x = y.astype(np.float32); lk = loud(x, 0.25)
             g = min(amp(want - lk), 1.0)
-            vt.append(x); vt.append(np.zeros((gap, 1), np.float32))
-            vman[l['id']] = [round(pos / SR, 4), round(len(x) / SR, 4), round(float(g), 3)]; pos += len(x) + gap
+            vt.append(x); vt.append(np.zeros((vgap, 1), np.float32))
+            vman[l['id']] = [round(pos / SR, 4), round(len(x) / SR, 4), round(float(g), 3)]; pos += len(x) + vgap
             rows.append(f"    {l['id']:15s} {len(x) / SR:4.2f} с  в дорожке {lk:6.1f} LUFS → усиление {g:4.2f}" + (f'  пик скруглён ×{drive:.1f}' if drive > 1 else '') + ('  рупор' if l.get('fx') else ''))
         if vman:
             vtr = np.concatenate(vt); n = encode(vtr, os.path.join(OUT, 'voice.mp3'), vc.get('kbps', 80))
-            man['voice'] = {'file': 'voice.mp3', 'lines': vman}
+            fr = mp3_frames(open(os.path.join(OUT, 'voice.mp3'), 'rb').read())
+            for k, (o, du, g) in vman.items():  # кусок реплики: [.., байт начала, байт конца, место начала речи в раскодированном куске, с]
+                fa = max(0, (int(round(o * SR)) + MP3_DELAY) // 1152 - VPRE); fb = min(len(fr) - 1, (int(round((o + du) * SR)) + MP3_DELAY) // 1152 + VPOST)
+                vman[k] = [o, du, g, fr[fa][0], fr[fb][0] + fr[fb][1], round((o * SR + MP3_DELAY - fa * 1152) / SR, 4)]
+            # head — проба раскодировщика: кусок с началом дорожки [байт начала, байт конца, где в нём должен оказаться щелчок-метка, с]
+            man['voice'] = {'file': 'voice.mp3', 'kbps': vc.get('kbps', 80), 'head': [fr[0][0], fr[13][0] + fr[13][1], round((man['sync'] * SR + MP3_DELAY) / SR, 4)], 'lines': vman}
             print(f"  voice.mp3: {len(vman)} реплик, {len(vtr) / SR:.1f} с, {n // 1024} КБ")
             if '-v' in sys.argv: print('\n'.join(rows))
     # ---- петли: нужный отрезок записи, чистка, шов без щелчка, по краям запас из другого конца петли
@@ -319,7 +345,7 @@ def check():
     if man.get('voice'):
         v = decode(os.path.join(OUT, man['voice']['file']), 1)[:, 0]
         mk = int(np.argmax(np.abs(v[: int(0.3 * SR)]))); d = mk / SR - man['sync']
-        sp = sorted((o, o + du, n) for n, (o, du, _g) in man['voice']['lines'].items()); wg = -200.0; low = []
+        sp = sorted((q[0], q[0] + q[1], n) for n, q in man['voice']['lines'].items()); wg = -200.0; low = []
         for i, (a, b, n) in enumerate(sp):
             pk = db(np.abs(v[int(a * SR): int(b * SR)]).max())
             if pk < -4 or pk > 1.5: low.append(f'{n} {pk:.1f}')
@@ -327,6 +353,37 @@ def check():
             g = v[int((b + 0.03) * SR): int((nxt - 0.02) * SR)]
             if len(g): wg = max(wg, db(np.abs(g).max()))
         print(f"  голоса: {len(sp)} реплик, метка со сдвигом {d * 1000:+.1f} мс; самый громкий остаток между ними {wg:.0f} дБ; пики вне нормы: {low or 'нет'}"); bad += abs(d) > 0.004 or wg > -45 or bool(low)
+        # куски: каждая реплика, раскодированная отдельно, должна совпасть с собой же в целой дорожке и лежать в тишине с обеих сторон
+        raw = open(os.path.join(OUT, man['voice']['file']), 'rb').read(); sh = []; worst = []; kb = man['voice'].get('kbps', 80)
+        hd = man['voice'].get('head')
+        if hd:
+            r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'mp3', '-i', 'pipe:0', '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], input=raw[hd[0]:hd[1]], capture_output=True)
+            y = np.frombuffer(r.stdout, np.float32); mk2 = int(np.argmax(np.abs(y))) if len(y) else 0
+            okh = len(y) > 0 and abs(mk2 / SR - hd[2]) < 0.004 and np.abs(y[mk2]) > 0.3
+            print(f"  проба раскодировщика: метка в куске на {mk2 / SR:.4f} с (ждали {hd[2]:.4f}), высота {np.abs(y[mk2]) if len(y) else 0:.2f} — {'норма' if okh else 'НЕ НА МЕСТЕ'}"); bad += not okh
+        else: print('  проба раскодировщика: в манифесте нет'); bad += 1
+        for n, q in man['voice']['lines'].items():
+            if len(q) < 6: worst.append(f'{n}: нет границ куска'); continue
+            o, du, _g, b0, b1, pre = q
+            r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'mp3', '-i', 'pipe:0', '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], input=raw[b0:b1], capture_output=True)
+            y = np.frombuffer(r.stdout, np.float32); seg = v[int(round(o * SR)): int(round((o + du) * SR))]
+            if r.returncode or len(y) < len(seg): worst.append(f'{n}: кусок не раскодирован'); continue
+            T = (b1 - b0) / (kb * 125); ax, bx = active(seg, -40); ay, by = active(y, -40)
+            shift = (ay - pre * SR - ax) / SR; sh.append(shift)
+            cut = int((pre - 0.05) * SR); head = db(np.abs(y[: max(cut, 1)]).max()); tail = db(np.abs(y[min(len(y) - 1, int((pre + du + 0.012) * SR)):]).max())  # после конца реплики (с её затуханием) — тишина
+            e = lambda z: db(np.sqrt((z.astype(np.float64) ** 2).mean()))
+            why = []
+            if abs(len(y) / SR - T) > 0.06: why.append(f'длина {len(y) / SR:.3f} с вместо {T:.3f}')
+            if not -0.045 <= shift <= 0.03: why.append(f'сдвиг {shift * 1000:+.0f} мс')
+            if abs((by - ay) - (bx - ax)) > 0.02 * SR: why.append(f'звучит {(by - ay) / SR:.2f} с вместо {(bx - ax) / SR:.2f}')
+            if abs(e(y[ay:by]) - e(seg[ax:bx])) > 0.5: why.append(f'громкость {e(y[ay:by]) - e(seg[ax:bx]):+.1f} дБ')
+            if head > -50: why.append(f'до речи не тишина ({head:.0f} дБ)')
+            if tail > -50: why.append(f'после реплики не тишина ({tail:.0f} дБ)')
+            if len(y) / SR - (pre + du) < 0.05: why.append('мал запас после реплики')
+            if why: worst.append(n + ': ' + ', '.join(why))
+        if sh: print(f"  куски: {len(sh)} реплик раскодированы по одной, сдвиг начала речи {min(sh) * 1000:+.1f}…{max(sh) * 1000:+.1f} мс; замечания: {worst[:6] or 'нет'}" + (f' и ещё {len(worst) - 6}' if len(worst) > 6 else ''))
+        else: print('  куски:', worst[:6])
+        bad += bool(worst)
     for n, m in man['music'].items():
         ok = os.path.exists(os.path.join(OUT, m['file'])) and 0 <= m['start'] < m['end'] <= m['dur'] + 0.01 and 0.3 <= m['gain'] <= 1.0
         if not ok: print('  музыка: непорядок в описании', n, m); bad += 1

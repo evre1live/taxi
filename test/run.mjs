@@ -506,9 +506,9 @@ const cg3 = await ev(`const o = d.orders, c = {}; let bad = 0; for (let i = 0; i
   d.S.xp = 100; let low = 0; for (let i = 0; i < 60; i++) { o.makeOffer(); if (o.offer.kind === 'gig' || o.offer.to.id === 'rio') low++; o.decline(); } d.S.xp = 300; o.next = 1e9; return { c, bad, card, low }`);
 ok('на концерт: около половины заказов — зрители к «Рио», тариф ×1,3, без багажа; пока Восточный остров закрыт, их не дают', cg3.c.gig >= 40 && cg3.c.gig <= 82 && cg3.bad === 0 && cg3.card === 'На концерт|kind k-gig|true' && cg3.low === 0, JSON.stringify(cg3));
 await ev(`d.tp('market'); d.ride('market', 'rio', 2, false, 'gig'); d.sim(1.2);`); await frames(page, 4);
-const cg5 = await ev(`const o = d.orders, L = o.lastLine, q = (s) => document.querySelector(s); const out = { id: L && L.id, text: L && L.text, say: !q('#say').classList.contains('hide') && q('#say-t').textContent, st: q('#st-text').textContent, voice: d.sound.lastVoice };
+const cg5 = await ev(`const o = d.orders, L = o.lastLine, q = (s) => document.querySelector(s); const out = { id: L && L.id, fem: !!o.order.fem, snd: !!(d.sound.ctx && d.sound.vbank), text: L && L.text, say: !q('#say').classList.contains('hide') && q('#say-t').textContent, st: q('#st-text').textContent, voice: d.sound.lastVoice };
   o.order.time = 20; const fare = o.order.fare, m0 = d.S.money; o.pay(); const r = o.result; out.pay = [r.kind, r.stars, r.total >= fare, d.S.money - m0 === r.total, r.line].join('|'); o.finish(); o.next = 1e9; return out`);
-ok('зритель в машине: здоровается облачком (голоса пока нет), в строке состояния — «На концерт», поездка оплачена', cg5.id === 'gig_hello' && cg5.text === 'К «Рио», на концерт!' && cg5.say === cg5.text && cg5.st === 'На концерт' && cg5.voice !== 'gig_hello' && cg5.pay === 'gig|5|true|true|Успели! Спасибо!', JSON.stringify(cg5));
+ok('зритель в машине: здоровается облачком и голосом — мужским или женским, смотря кто сел первым (этап 12.4); в строке состояния — «На концерт», поездка оплачена', cg5.id === (cg5.fem ? 'gigf_hello' : 'gig_hello') && cg5.text === 'К «Рио», на концерт!' && cg5.say === cg5.text && cg5.st === 'На концерт' && (!cg5.snd || cg5.voice === cg5.id) && cg5.pay === 'gig|5|true|true|Успели! Спасибо!', JSON.stringify(cg5));
 // звук: рядом с театром — бит, радио тише; вдали — ничего
 await ev(`const p = d.poiById('rio'); d.car.place(p.stop.x - 9, p.stop.z + 1.2, Math.PI / 2); d.G.cam.x = d.car.x; d.G.cam.z = d.car.z; d.sim(0.3);`);
 await page.waitForFunction(() => { const s = window.__dbg.sound; return !s.ctx || (s.cg && s.cbars >= 1 && s.concertK > 0.8 && s.duck < 0.5); }, null, { timeout: 8000 }).catch(() => {});
@@ -1661,6 +1661,71 @@ await ev(`d.police.on = true; delete d.input.poll; d.hail.reset(); d.race.stop('
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
   d.S.fuel[d.S.car] = 12.5; d.S.bat.noche = 12.5; d.car.dent({ x: d.car.x + 0.9, z: d.car.z + 1, nx: -1, nz: 0 }, 6); d.sim(0.2); d.H.setting('rain', true);`); await frames(page, 2);
+// 7аи. Голоса этапа 12.4: вопросы и ответы пассажиров, постоянные клиенты, Дед Мороз, особые заказы — 187 новых реплик.
+// Дорожка голосов раскодируется по одной реплике (кусок MP3 по байтам из манифеста); вся целиком — только запасной путь.
+const eva = (js) => page.evaluate(`(async () => { const d = window.__dbg; ${js} })()`);
+const vcA = await ev(`const M = d.voiceMan, T = d.TEXT_LINES, ids = {}, add = (id, text) => { ids[id] = text; }, n = (i) => (i ? i + 1 : '');
+  for (const set in T) for (const key in T[set]) T[set][key].forEach((t, i) => { add(set + '_' + key + n(i), t); if (d.TWO_VOICES.includes(set)) add(set + 'f_' + key + n(i), t); });
+  for (const q of d.ASK) for (const g of ['m', 'f']) { if (typeof q.q === 'function') { add('ask' + g + '_weather_rain', q.q({ rain: 1 })); add('ask' + g + '_weather_night', q.q({ night: 1 })); add('ask' + g + '_weather_day', q.q({})); } else add('ask' + g + '_' + q.id, q.q); }
+  for (const p in d.PERS) for (const key of ['good', 'ok', 'bad', 'silent']) (d.PERS[p][key] || []).forEach((t, i) => { if (t !== '…') for (const g of ['m', 'f']) add('re' + g + '_' + p + '_' + key + n(i), t); });
+  for (const r in d.REGS) { for (const key in d.REGS[r].lines) if (d.REGS[r].lines[key][0] !== '…') add('reg_' + r + '_' + key, d.REGS[r].lines[key][0]); add('reg_' + r + '_ask', d.REGS[r].ask.q); }
+  const all = Object.keys(ids), miss = all.filter(id => !(M.lines[id] && M.lines[id][1] > 0.3 && M.lines[id][1] < 6 && M.lines[id][2] > 0.3));
+  const many = Object.keys(d.REGS).filter(r => Object.values(d.REGS[r].lines).some(L => L.length !== 1));
+  return { ids, n: all.length, miss, total: Object.keys(M.lines).length, six: Object.values(M.lines).every(q => q.length === 6 && q[4] > q[3] && q[5] > 0.15 && q[5] < 0.19), many, kbps: M.kbps }`);
+const vj = JSON.parse((await import('node:fs')).readFileSync(new URL('../art/audio/voice.json', import.meta.url), 'utf8')).lines, vjNew = vj.filter(l => l.stage === '12.4'), vjText = Object.fromEntries(vj.map(l => [l.id, l.text]));
+const vcTxt = Object.keys(vcA.ids).filter(id => vjText[id] !== vcA.ids[id]), vcExtra = vjNew.filter(l => !(l.id in vcA.ids)).map(l => l.id);
+ok('голоса этапа 12.4: у каждой реплики, которую может сказать пассажир, есть запись — 187 новых (вопросы и ответы, постоянные клиенты, Дед Мороз, особые заказы), всего 291; слова записи — те же, что в облачке; лишних записей нет',
+  vcA.n === 187 && vcA.miss.length === 0 && vcA.total === 291 && vcA.six && vcA.many.length === 0 && vcA.kbps === 80 && vjNew.length === 187 && vcTxt.length === 0 && vcExtra.length === 0,
+  JSON.stringify({ n: vcA.n, miss: vcA.miss.slice(0, 5), total: vcA.total, six: vcA.six, many: vcA.many, новых: vjNew.length, слова: vcTxt.slice(0, 5), лишние: vcExtra.slice(0, 5) }));
+const vcB = await ev(`const o = d.orders, s = d.sound, M = d.voiceMan, out = {}, snd = !!(s.ctx && s.vbank); if (o.state !== 'free') o.cancel(); o.talkOff = false; d.regulars.off = true; d.rain(0); d.night(0); d.sim(0.1);
+  d.tp('market'); d.ride('market', 'light', 1, false, 'normal'); d.sim(0.4); const O = o.order; O.pers = 'fun';
+  O.fem = O.female = false; o.ask = null; O.askIds = []; o.askNow(); const q1 = o.lastLine; out.askM = [/^askm_/.test(q1.id) && !!M.lines[q1.id], q1.set, !snd || s.lastVoice === q1.id].join();
+  o.reply(0); const r1 = o.lastLine; out.reM = [r1.set, /^rem_fun_(good2?|ok|bad)$/.test(r1.id) && !!M.lines[r1.id], !snd || s.lastVoice === r1.id].join();
+  O.fem = O.female = true; o.rain = true; O.askIds = d.ASK.map(q => q.id).filter(id => id !== 'weather'); o.askNow(); const q2 = o.lastLine; out.askF = [q2.id, q2.text, !snd || s.lastVoice === q2.id].join(); o.rain = false;
+  o.reply(-1); out.reF = [o.lastLine.id, o.lastLine.text].join();
+  O.pers = 'calm'; O.askIds = []; o.askNow(); const v0 = s.lastVoice; o.reply(-1); out.dots = [o.lastLine.text, o.lastLine.id, s.lastVoice === v0].join(); o.cancel();
+  d.ride('market', 'park', 1, false, 'reg'); d.sim(0.4); const P = o.order; P.reg = 'rosa'; P.pers = 'talk'; P.askIds = []; o.ask = null; o.askNow(); out.regAsk = [o.lastLine.id, o.lastLine.text === d.REGS.rosa.ask.q, !snd || s.lastVoice === 'reg_rosa_ask'].join(); o.reply(0); out.regRe = String(o.lastLine.id);
+  o.askNow(); out.regAsk2 = String(o.lastLine.id); o.reply(0); const h = o.say('hello', 0, true); out.regHello = h && h.id; o.cancel();
+  d.ride('market', 'park', 1, false, 'multi', 'cafe'); d.sim(0.4); const U = o.order; U.fem = false; const a = o.say('hello', 0, true); U.fem = true; const b = o.say('hello', 0, true); out.multi = [a && a.id, b && b.id, !!b && b.text === a.text, !snd || s.lastVoice === (b && b.id)].join(); o.cancel();
+  d.ride('market', 'park', 1, false, 'santa'); d.sim(0.4); const m1 = o.say('mid', 0, true), m2 = o.say('mid', 1, true); o.order.askIds = []; o.ask = null; o.askNow(); out.santa = [m1 && m1.id, m2 && m2.id, String(o.lastLine.id)].join(); o.reply(0); o.cancel();
+  d.regulars.off = false; return out`);
+ok('вопрос в пути и ответ на реплику водителя звучат голосом пассажира: мужским или женским, смотря кто сел; про погоду — та запись, что по погоде; «…» остаётся без голоса',
+  vcB.askM === 'true,ask,true' && vcB.reM === 'react,true,true' && vcB.askF === 'askf_weather_rain,Ну и ливень!,true' && vcB.reF === 'ref_fun_silent,Эй, ты там уснул?' && vcB.dots === '…,,true', JSON.stringify(vcB));
+ok('постоянный клиент свой вопрос задаёт своим голосом, общий — облачком; заказ «с заездом» и ему подобные — двумя голосами; у Деда Мороза в пути две реплики, вопросы он задаёт облачком',
+  vcB.regAsk === 'reg_rosa_ask,true,true' && vcB.regRe === 'null' && vcB.regAsk2 === 'null' && vcB.regHello === 'reg_rosa_hello' && vcB.multi === 'multi_hello,multif_hello,true,true' && vcB.santa === 'santa_mid,santa_mid2,null', JSON.stringify(vcB));
+const vcC = await eva(`const s = d.sound, M = d.voiceMan, out = { snd: !!(s.ctx && s.vbank) }; if (!out.snd) return out;
+  const ids = ['m_hello', 'cop_stop', 'st1_hello', 's2st6_good', 'askm_long', 'reg_sancho_mid', 'ref_quiet_ok', 'santa_hello', 'fugitive_free', 'nyfromf_bad'], rows = [];
+  s.vclips.clear(); s.vfull = null; s.vfullP = null; s.vprobeP = null; s.vmode = 'clip';
+  for (const id of ids) { const v = M.lines[id], k = await s.clip(id), x = k.ab.getChannelData(0), sr = k.ab.sampleRate, T = (v[4] - v[3]) / (M.kbps * 125);
+    let pk = 0; for (let i = 0; i < x.length; i++) pk = Math.max(pk, Math.abs(x[i]));
+    let first = -1, last = 0; for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) > pk * 0.01) { if (first < 0) first = i; last = i; }
+    let head = 0; for (let i = 0; i < Math.floor(k.off * sr); i++) head = Math.max(head, Math.abs(x[i]));
+    rows.push({ id, dT: +(k.ab.duration - T).toFixed(3), shift: +(first / sr - v[5]).toFixed(3), off: +(k.off - v[5]).toFixed(3), dDur: +((last - first) / sr - v[1]).toFixed(3), head: +head.toFixed(4), pk: +pk.toFixed(2), dur: k.dur, tail: +(k.ab.duration - last / sr).toFixed(3) }); }
+  out.rows = rows; out.mode = s.vmode; out.full = !!s.vfull; out.cache = s.vclips.size; out.mb = +(s.vbank.byteLength / 1048576).toFixed(1); out.cshift = s.cshift; out.head = M.head;
+  return out`);
+const vcRow = (r) => Math.abs(r.dT) < 0.06 && r.shift > -0.045 && r.shift < 0.05 && Math.abs(r.off + 0.05 - vcC.cshift) < 0.002 && r.dDur > -0.35 && r.dDur < 0.02 && r.head < 0.003 && r.pk > 0.5 && r.dur === 0 && r.tail > 0.04;
+ok('голоса раскодируются по одной реплике: проба раскодировщика находит метку на месте, кусок дорожки даёт реплику целиком, до речи и после неё — тишина, вся дорожка в память не разворачивается',
+  !vcC.snd || (vcC.mode === 'clip' && !vcC.full && vcC.cache === 8 && vcC.mb > 7 && vcC.mb < 8.5 && Math.abs(vcC.cshift) < 0.03 && vcC.head.length === 3 && vcC.rows.length === 10 && vcC.rows.every(vcRow)),
+  vcC.snd ? `сдвиг раскодировщика ${(vcC.cshift * 1000).toFixed(1)} мс, начало речи ${Math.min(...vcC.rows.map(r => r.shift * 1000)).toFixed(0)}…${Math.max(...vcC.rows.map(r => r.shift * 1000)).toFixed(0)} мс от расчётного, сжатая дорожка ${vcC.mb} МБ; ` + JSON.stringify(vcC.rows.filter(r => !vcRow(r))) : 'звука в проверочном браузере нет');
+const vcD = await eva(`const s = d.sound, M = d.voiceMan, out = { snd: !!(s.ctx && s.vbank) }; if (!out.snd) return out; const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  out.state = s.ctx.state; const p0 = s.vplayed || 0, n0 = s.voiced || 0, until = async (f, ms = 8000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await wait(40); return f(); };
+  const a = s.voice('reg_rosa_meet'), b = s.voice('askf_tip'); await until(() => (s.vplayed || 0) > p0); await wait(300);   // первая реплика не начинается вовсе: её оборвала вторая
+  out.two = [a, b, (s.voiced || 0) - n0, (s.vplayed || 0) - p0, s.vlast && s.vlast.id].join(); out.late = s.vlast && s.vlast.late;
+  s.voice('fix_done', 1, 6); await until(() => s.vlast && s.vlast.id === 'fix_done'); out.delay = [s.vlast.id, s.vlast.late < -1].join(); out.wait = -s.vlast.late; // раскодирована заранее, зазвучит в свой срок
+  s.voice('gas_done'); await until(() => s.vlast && s.vlast.id === 'gas_done'); out.cut = s.vlast.id;                              // и её обрывает следующая
+  out.none = [s.voice('нет_такой'), s.voice(null)].join();
+  const ref = M.lines.f_good, rms = (ab, off, len) => { const x = ab.getChannelData(0), a = Math.floor(off * ab.sampleRate), n = Math.floor(len * ab.sampleRate); let e = 0; for (let i = a; i < a + n && i < x.length; i++) e += x[i] * x[i]; return Math.sqrt(e / n); };
+  const H = M.head; M.head = [5, 40, H[2]]; s.vprobeP = null; s.vclips.clear(); const k = await s.clip('f_good'); M.head = H;       // проба не прошла — вся дорожка
+  out.fall = [s.vmode, !!s.vfull, Math.abs(k.off - ref[0]) < 0.06, k.dur === ref[1], Math.round(s.vfull.duration)].join(); const eFull = rms(s.vfull, k.off, ref[1]);
+  s.vfull = null; s.vmode = 'clip'; s.vprobeP = null; s.vclips.clear();
+  M.lines.__t = [ref[0], ref[1], ref[2], 5, 40, 0.16]; const k2 = await s.clip('__t'); delete M.lines.__t;                              // проба прошла, а кусок — нет: тоже вся дорожка
+  out.fall2 = [s.vmode, k2.ab === s.vfull, k2.dur === ref[1], Math.abs(k2.off - ref[0]) < 0.06].join();
+  s.vfull = null; s.vfullP = null; s.vmode = 'clip'; s.vprobeP = null; s.vclips.clear();
+  const k3 = await s.clip('f_good'); out.same = [s.vmode, k3.dur === 0, !s.vfull, +(20 * Math.log10(rms(k3.ab, ref[5] + s.cshift, ref[1]) / eFull)).toFixed(2)].join();
+  return out`);
+ok('голос звучит: новая реплика обрывает прежнюю ещё до её начала, реплика с задержкой раскодируется заранее и ждёт своего срока; проба раскодировщика не прошла или кусок не раскодировался — играет запасной путь (вся дорожка), и звук в нём тот же',
+  !vcD.snd || (vcD.two === 'true,true,2,1,askf_tip' && vcD.delay === 'fix_done,true' && vcD.cut === 'gas_done' && vcD.none === 'false,false' && vcD.fall === 'full,true,true,true,788' && vcD.fall2 === 'full,true,true,true' && vcD.same.startsWith('clip,true,true,') && Math.abs(+vcD.same.split(',')[3]) < 0.5),
+  vcD.snd ? JSON.stringify(vcD) : 'звука в проверочном браузере нет');
 // 8. сохранение переживает перезагрузку
 // сторож тишины: плеер «играет», но звука нет — игра сама уходит на музыку из кода
 await ev(`const s = d.sound; s.mprobe.getFloatTimeDomainData = (b) => b.fill(0); s.scene = null; s.setScene('menu');`);

@@ -4,13 +4,13 @@ import { tipCut } from './grime.js';
 import { CARS } from './vehicles.js';
 import { S, save } from './save.js';
 import { rng } from './geom.js';
-import { KINDS, pickKind, kindLook, lineFor, rateTrip, nextRating } from './talk.js';
+import { KINDS, pickKind, kindLook, lineFor, plainPax, rateTrip, nextRating } from './talk.js';
 import { castOf } from './people.js';
 import { levelOf, poiOpen, perks } from './career.js';
 import { NIGHT_K, CONCERT } from './events.js';
 import { NYE, SNOW_LOOK } from './ny.js';
 import { isFan, styleBonus } from './style.js';
-import { REGS, persOf, pickAsk, replyFx, reactLine, TALK } from './regulars.js';
+import { REGS, persOf, pickAsk, replyFx, reactPick, TALK } from './regulars.js';
 import { RIV } from './rivals.js';
 // что говорит пассажир-любитель, когда водитель делает трюк (облачко, голоса нет)
 const WOW = ['Вот это да!', 'Ещё! Ещё!', 'Как в кино!', 'Ух ты!', 'Красиво едешь, шеф!', 'Вот это я понимаю — такси!'];
@@ -161,6 +161,7 @@ export class Orders {
     }
     // чьим голосом говорит обычный пассажир — по тому, кто пришёл первым
     o.female = o.story ? !!o.story.female : o.kind === 'vip' || (o.kind === 'normal' && !!this.pax[0] && ['girl', 'lady', 'beachF'].includes(castOf(this.pax[0].look)));
+    o.fem = o.story ? !!o.story.female : !!this.pax[0] && ['girl', 'lady', 'beachF'].includes(castOf(this.pax[0].look)); // первой села женщина: её голосом звучат реплики заказов с двумя записями (talk.js, TWO_VOICES), вопросы и ответы
     if (o.story) this.h.onStory && this.h.onStory('accept', o.story);
     this.routeT = 0; this.set('toPickup'); this.h.sfx && this.h.sfx('accept');
   }
@@ -360,7 +361,9 @@ export class Orders {
     const o = this.order, q = pickAsk(o, this.R, { rain: this.rain, night: this.night }); if (!q) { o.asked = 9; return; }
     o.asked = (o.asked || 0) + 1; (o.askIds || (o.askIds = [])).push(q.id);
     this.ask = { q, t: TALK.t, T: TALK.t };
-    this.lastLine = { id: null, text: q.text, set: 'ask', key: 'ask' }; this.sayCd = TALK.t + 0.6; this.h.onSay && this.h.onSay(this.lastLine, o);
+    // голос: свой вопрос постоянного клиента — его голосом; общий вопрос обычного пассажира — общим мужским или женским (этап 12.4)
+    const vid = q.own ? 'reg_' + o.reg + '_ask' : plainPax(o) && q.vk ? 'ask' + (o.fem ? 'f' : 'm') + '_' + q.vk : null;
+    this.lastLine = { id: vid, text: q.text, set: 'ask', key: 'ask' }; this.sayCd = TALK.t + 0.6; this.h.onSay && this.h.onSay(this.lastLine, o);
     this.h.onAsk && this.h.onAsk(this.ask);
   }
   // ответ водителя: i — номер, −1 — промолчал. Настроение −2…+2, пассажир отвечает облачком
@@ -368,8 +371,8 @@ export class Orders {
     const A = this.ask, o = this.order; if (!A || !o) return false;
     this.ask = null; this.h.onAsk && this.h.onAsk(null);
     const d = replyFx(A.q, i, o.pers); o.mood = Math.max(-2, Math.min(2, (o.mood || 0) + d)); o.replies = (o.replies || 0) + 1;
-    const t = reactLine(o.pers, d, i, this.R);
-    if (t) { this.lastLine = { id: null, text: t, set: 'react', key: 'react' }; this.sayCd = 3.5; this.h.onSay && this.h.onSay(this.lastLine, o); } else this.sayCd = 1.5;
+    const r = reactPick(o.pers, d, i, this.R);
+    if (r) { this.lastLine = { id: plainPax(o) && r.vk ? 're' + (o.fem ? 'f' : 'm') + '_' + r.vk : null, text: r.text, set: 'react', key: 'react' }; this.sayCd = 3.5; this.h.onSay && this.h.onSay(this.lastLine, o); } else this.sayCd = 1.5;
     this.h.onReply && this.h.onReply(d, i);
     return true;
   }
