@@ -5,6 +5,7 @@
 //   node tools/tripo.mjs concept taxi-palma [--from файл.png [--prompt "что изменить"]]   картинка-образ (по описанию или по картинке)
 //   node tools/tripo.mjs pick taxi-palma 1                       какой из образов брать для модели (счёт с 1)
 //   node tools/tripo.mjs model taxi-palma                        модель по образу (--image файл | --url ссылка)
+//   node tools/tripo.mjs batch model a b c --urls ссылки.json --redo --jobs 4   несколько моделей сразу, у каждой своя ссылка
 //   node tools/tripo.mjs batch concept|model --group taxi        несколько задач сразу, готовое пропускается
 //   node tools/tripo.mjs task '{"type":"…"}'                     любая задача как есть
 //   node tools/tripo.mjs spent                                   сколько кредитов ушло и на что
@@ -188,11 +189,12 @@ async function model(id) {
   const m = find(id);
   const s = st(id);
   const file = flag('image', null);
-  const url = flag('url', null); // картинка-образец по ссылке (например, из ElevenLabs): Tripo забирает её сам
+  // картинка-образец по ссылке (например, из ElevenLabs): Tripo забирает её сам. --urls файл.json — свои ссылки для пачки: { "id": "ссылка" }
+  const url = flag('url', null) || (flag('urls', null) ? JSON.parse(fs.readFileSync(path.resolve(flag('urls', null)), 'utf8'))[id] : null) || null;
   if (!file && !url && !(s.concepts && s.concepts.length)) throw new Error(`${id}: сначала concept`);
   // модель строится по картинке-образцу: свой файл, ссылка или последняя (либо выбранная через pick) картинка из concept
   const src = url ? { type: imgExt(url) === 'png' ? 'png' : 'jpg', url } : file ? await upload(path.resolve(file)) : await conceptFile(s);
-  if (url) s.conceptUrl = url.split('?')[0];
+  if (url) s.conceptSrc = 'по ссылке: ' + path.basename(new URL(url).pathname); // сам адрес (чужое хранилище, подпись) в репозиторий не пишем
   const body = { type: 'image_to_model', ...quality(m), file: src };
   const d = await run(`${id} модель`, body, modelCost(m));
   s.model = d.id;

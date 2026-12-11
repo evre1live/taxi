@@ -157,8 +157,10 @@ ok('на самой слабой графике люди — фигурки из
 await ev(`d.S.set.quality = 'high'; d.H.setting('quality', 'high');`); await frames(page, 3);
 ok('на высокой графике модели возвращаются', await ev(`const P = d.people; return !P.m.torso.visible && P.types.some(t => t.mesh.count > 0)`));
 // 7в. стёкла и люди в машинах: таксист за рулём, водители в потоке, пассажиры после посадки сидят в салоне
-ok('у такси стёкла и места в салоне', await ev(`const c = d.car, g = c.bodyG.children.find(m => m.material && m.material.customProgramCacheKey && String(m.material.customProgramCacheKey()).startsWith('carGlass')); return !!g && g.material.transparent && !g.material.depthWrite && c.seats.length >= 4 && c.seat(0).x > 0.2 && c.seat(0).k > 0.5 && c.seat(0).k <= 0.8`));
-ok('таксист за рулём, в потоке — водители', await ev(`const P = d.people; return P.riders.includes(d.car.driver) && d.car.driver.i === 0 && d.traffic.cars.filter(c => c.riders && c.riders.length && c.seats).length >= 12 && d.traffic.cars.filter(c => c.conv).every(c => c.riders.length === 2 && !c.boxPeople.visible)`));
+// этап 12.5: стёкла новых моделей — глухая часть кузова (оболочки-стекла нет), кузов внутри пустой — его изнанка рисуется тёмной
+ok('у такси места в салоне; стёкла — часть кузова (оболочки нет), изнанка кузова тёмная', await ev(`const c = d.car, g = c.bodyG.children.find(m => m.material && m.material.customProgramCacheKey && String(m.material.customProgramCacheKey()).startsWith('carGlass')), inn = c.bodyG.children.find(m => m.isMesh && m.material.side === d.THREE.BackSide); return !g && !!inn && d.MODELS[c.model].hollow === true && c.seats.length >= 4 && c.seat(0).x > 0.2 && c.seat(0).k > 0.5 && c.seat(0).k <= 0.8`));
+// этап 12.5: у новых моделей стёкла глухие (салона нет) — в закрытых машинах потока людей не сажаем, в кабриолетах сидят двое
+ok('таксист за рулём, в кабриолетах потока — водитель и пассажир, в закрытых машинах (стёкла глухие) людей нет', await ev(`const P = d.people, T = d.traffic.cars, cv = T.filter(c => c.conv); return P.riders.includes(d.car.driver) && d.car.driver.i === 0 && cv.length >= 2 && cv.every(c => c.riders.length === 2 && !c.boxPeople.visible) && T.filter(c => !c.conv && !c.fleet).every(c => !c.riders)`));
 const shown0 = await ev(`d.tp('rio'); d.sim(0.2); return 0`); await frames(page, 3);
 const shownA = await ev(`return d.people.shown`);
 await ev(`d.ride('rio', 'market', 2, false); d.sim(0.2);`); await frames(page, 3);
@@ -251,10 +253,11 @@ const fl = await ev(`const T = d.traffic; let red = 0, grn = 0; d.car.place(37, 
   const w = T.cars.reduce((a, q) => ((q.idle || 0) > (a.idle || 0) ? q : a), T.cars[0]);
   return { red, grn, idle: Math.round(Math.max(...T.cars.map(c => c.idle || 0))), worst: { at: [Math.round(w.x), Math.round(w.z)], st: w.st, e: w.e.id, s: +w.s.toFixed(1), cop: !!w.cop, hot: !!w.hot, bumped: +(w.bumped || 0).toFixed(1), pass: w.pass ? w.pass.ph : null, hold: !!w.hold, v: +w.v.toFixed(2), taxi: [Math.round(d.car.x), Math.round(d.car.z)], ghost: T.ghost } }`);
 ok('поток: на красный стоит, на зелёный едет, заторов нет', fl.red === 0 && fl.grn >= 10 && fl.idle < 45, JSON.stringify(fl));
-const apr = await ev(`const n = window.__n22, c = d.car, line = n.x - (n.bx + 4.6 + 4.1); window.__far(); d.police.reset();
+// поток автопилоту в этой проверке не показываем: машины потока здесь не едут (шаг делает только такси), и вставшая впереди на красный держала бы такси и на зелёный
+const apr = await ev(`const n = window.__n22, c = d.car, line = n.x - (n.bx + 4.6 + 4.1), T0 = d.pilot.traffic; d.pilot.traffic = { cars: [] }; window.__far(); d.police.reset();
   c.place(n.x - 62, n.z + 1.6, Math.PI / 2); d.pilot.nav = { pts: [[c.x, c.z], [n.x + 70, n.z + 1.6]], len: 132 };
   const run = (sec, col) => { for (let i = 0; i < 60 * sec; i++) { window.__sig(n, 'h', col); d.pilot.nav.pts[0] = [c.x, c.z]; d.pilot.nav.len = n.x + 70 - c.x; c.update(1 / 60, d.pilot.input(1 / 60), []); } };
-  run(10, 'r'); const nose = c.x + c.len / 2, v = c.speed; run(4, 'g'); d.pilot.nav = null;
+  run(10, 'r'); const nose = c.x + c.len / 2, v = c.speed; run(4, 'g'); d.pilot.nav = null; d.pilot.traffic = T0;
   return { gap: +(line - nose).toFixed(2), v: +v.toFixed(2), went: +(c.x - (nose - c.len / 2)).toFixed(1) }`);
 ok('автопилот из проверок встаёт у стоп-линии на красный и едет на зелёный', apr.gap > 0 && apr.gap < 2.5 && apr.v < 0.2 && apr.went > 8, JSON.stringify(apr));
 ok('пешеходные переходы у светофоров знают свой узел и улицу', await ev(`const L = d.peds.paths.flatMap(p => p.links); return L.length > 40 && L.every(l => l.node && (l.kind === 'h' || l.kind === 'v')) && L.filter(l => l.node.sig).length > 20 && d.peds.signals === d.signals`));
@@ -471,7 +474,7 @@ const nc = await ev(`const out = {}; window.__keep7m = { car: d.S.car, owned: d.
     window.__inp = { thr: 1, steer: 0, hand: false, abs: null }; c.place(-140, 39.6, Math.PI / 2); const x0 = c.x; d.sim(4); window.__inp = { thr: 0, steer: 0, hand: true, abs: null }; d.sim(1);
     out[id] = { model: c.model, seats: c.seats ? c.seats.length : 0, len: +c.len.toFixed(2), wid: +c.wid.toFixed(2), parts: c.doors.length + (c.lid ? 1 : 0), dist: +(c.x - x0).toFixed(1), bat: +(E.bat - d.S.bat[id]).toFixed(3), fuel: +(E.tank - d.S.fuel[id]).toFixed(3), onB: d.onBattery(), from: +c.paintU.uPaintFrom.value.y.toFixed(3), k: c.paintU.uPaintK.value.x, glass: !!(d.model('taxi-' + id) || {}).glassGeo }; }
   return out`);
-ok('свои машины: модели загружены, у седана четыре места, у кроссовера и минивэна по шесть; двери и багажник открываются', ['noche', 'canela', 'bahia'].every(id => nc[id].model === 'taxi-' + id && nc[id].parts === 3 && nc[id].glass) && nc.noche.seats === 4 && nc.canela.seats === 6 && nc.bahia.seats === 6 && nc.noche.len === 4.65 && nc.canela.len === 4.92 && nc.bahia.len === 5.04 && nc.bahia.wid === 1.96, JSON.stringify(nc));
+ok('свои машины: модели загружены (стёкла — часть кузова, отдельной оболочки нет), у седана четыре места, у кроссовера и минивэна по шесть; двери и багажник открываются; длина — по модели', ['noche', 'canela', 'bahia'].every(id => nc[id].model === 'taxi-' + id && nc[id].parts === 3 && !nc[id].glass) && nc.noche.seats === 4 && nc.canela.seats === 6 && nc.bahia.seats === 6 && nc.noche.len === 4.51 && nc.canela.len === 4.48 && nc.bahia.len === 4.78 && nc.bahia.wid === 1.96, JSON.stringify(nc));
 ok('свои машины едут: электроседан и минивэн тратят батарею, гибрид сначала едет на батарее', ['noche', 'canela', 'bahia'].every(id => nc[id].dist > 20 && nc[id].bat > 0) && nc.noche.fuel === 0 && nc.bahia.fuel === 0 && nc.canela.fuel === 0 && nc.canela.onB, JSON.stringify(nc));
 const nc2 = await ev(`d.S.car = 'noche'; d.setCar('noche'); d.S.money = 200; d.ui.setMoney(200, false); window.__thN0 = d.ui.thumbs.noche; d.H.garage(); const q = (s) => document.querySelector(s); q('[data-up="look"]').click();
   q('[data-sw="paint:white"]').click(); const btn = q('#g-btn').textContent; q('#g-btn').click(); const c = () => d.car.paintU; const out = { btn, paint: d.S.paint.noche, k: c().uPaintK.value.x, from: +c().uPaintFrom.value.y.toFixed(3), to: +c().uPaintTo.value.z.toFixed(2), thNew: d.ui.thumbs.noche !== window.__thN0 }; d.H.back(); d.sim(0.3); return out`);
@@ -648,7 +651,7 @@ const sb = await ev(`const S = d.signals, m = S.strip, n = window.__n22, i = S.a
 ok('полосы светофоров у стоп-линий — тем же светящимся стеклом (верх с сеткой, кромка, стенки, отсвет), цвет — сигнал', sb.type === 'ShaderMaterial' && sb.glow && sb.count === sb.arms && sb.arms > 20 && sb.kinds === '0,1,2' && !sb.depthWrite && sb.g[1] > 0.9 && sb.g[0] < 0.1 && sb.r[0] > 0.9 && sb.r[1] < 0.1 && sb.y[0] > 0.9 && sb.y[1] > 0.3 && sb.y[2] < 0.1, JSON.stringify(sb));
 const gtn = await ev(`const tint = () => { const m = d.car.bodyG.children.find(q => q.material && q.material.userData && q.material.userData.tint); return m ? m.material.userData.tint.value : -1; }, out = {};
   for (const id of ['noche', 'canela', 'bahia', 'marina']) { d.setCar(id); out[id] = tint(); } const K = window.__arKeep; d.setCar(K.car); d.car.place(K.x, K.z, K.a); d.sim(0.2); return out`);
-ok('стёкла трёх новых машин тонированы — салон сквозь них не виден; у остальных стекло прежнее', gtn.noche >= 0.7 && gtn.canela >= 0.7 && gtn.bahia >= 0.7 && gtn.marina === 0, JSON.stringify(gtn));
+ok('стёкла такси — часть кузова: отдельного стекла с тонировкой нет ни у одной модели (этап 12.5; что стёкла не красятся — раздел 7аз)', gtn.noche === -1 && gtn.canela === -1 && gtn.bahia === -1 && gtn.marina === -1, JSON.stringify(gtn));
 // 7о. карта навигации: снимок города в 2,5D для мини-карты, карта на весь экран, своя точка — к ней ведут стрелки
 await page.waitForFunction(() => window.__dbg.bake.ready, null, { timeout: 120000 }).catch(() => {});
 const mp = await ev(`const B = d.bake;
@@ -780,7 +783,7 @@ const wt = await ev(`const T = d.traffic, cs = T.cars.filter(c => c.spinU); if (
   const moved = cs.filter((c, i) => c.v > 1.5 && Math.abs(c.spinA - s0[i]) > 1e-3).length, fast = cs.filter(c => c.v > 1.5).length, steer = Math.max(...cs.map(c => Math.abs(c.steerV)));
   return { n: cs.length, of: T.cars.length, moved, fast, steer: +steer.toFixed(3), def: cs[0].mesh.material.defines.CAR_SPIN !== undefined }`);
 await ev(`const k = window.__wkKeep; d.S.owned = k.owned; d.S.car = k.car; d.setCar(k.car); d.car.roll = 0; return 1`); await frames(page, 2);
-ok('колёса по точным меркам: колесо-деталь модели крутится вокруг своей оси (рамка на месте), слитое с кузовом вырезается по кругу протектора', wm.bad.length === 0 && wm.pieces['taxi-palma'] === 4 && wm.pieces['taxi-canela'] === 4 && wm.pieces['taxi-noche'] === 1 && wm.pieces['traffic-sedan'] === 4 && wk.spinOk && Math.abs(wk.wr - wk.r) < 0.02, JSON.stringify([wm, wk.spinOk, wk.d, wk.sy, wk.r, wk.wr]));
+ok('колёса по точным меркам: у всех машин четыре колеса-детали (слитые с кузовом вырезаны при сборке модели), колесо крутится вокруг своей оси (рамка на месте)', wm.bad.length === 0 && Object.values(wm.pieces).every(n => n === 4) && wk.spinOk && Math.abs(wk.wr - wk.r) < 0.02, JSON.stringify([wm, wk.spinOk, wk.d, wk.sy, wk.r, wk.wr]));
 ok('кузов кренится — колёса стоят на земле; качение без проскальзывания; на ручнике задние стоят; руль по Аккерману', wk.roll.inGroup && wk.roll.body === 0.08 && wk.roll.wheel === '0,0,0,0' && Math.abs(wk.roll1 - wk.dist) < 0.02 * wk.dist && Math.abs(wk.rear1 - wk.dist) < 0.02 * wk.dist && Math.abs(wk.hand.front) > 0.5 && wk.hand.rear === 0 && wk.ack.ok, JSON.stringify(wk));
 ok('бордюр: колёса одной стороны на тротуаре — кузов поднят и наклонён, колёса той стороны выше на бордюр', !!wcb.h && Math.abs(wcb.body - wcb.want) < 1e-3 && Math.abs(wcb.want) > 0.05 && Math.abs(wcb.y - 0.07) < 0.005 && wcb.wy === wcb.h, JSON.stringify(wcb));
 ok('у машин потока колёса крутятся и поворачивают (в шейдере, сетка одна)', wt.n >= 12 && wt.def && wt.fast > 0 && wt.moved === wt.fast && wt.steer <= 0.55, JSON.stringify(wt));
@@ -962,7 +965,8 @@ const viE = await ev(`const V = d.mapInfo.VIA, P = d.poiById('cinema'); d.tp('pi
 ok('эстакада: над реку от W1 до W2, узлы JN и JS на высоте 8 м, над всеми тремя мостами — 8 м; петли проходят сами над собой; у узла на мосту светофора нет',
   viA.over.every(y => y === 8) && viA.self.every(h => h > 6) && viA.nodes.every(n => n[1] === 3 && n[2] === 8 && !n[3]) && viA.bx[0] === 4 && !viA.bx[1] && viA.w1 === 3 && viA.len > 900, JSON.stringify(viA));
 ok('своя машина въезжает на эстакаду с шоссе, поднимается на 8 м, идёт над мостом, в отбойник упирается и остаётся наверху', viB.maxEl > 7.9 && viB.wet === 0 && viB.atZ > 30 && viB.el1 > 7.9 && !!viB.hit && viB.el2 > 7.9 && Math.abs(viB.dx) < 9.5, JSON.stringify(viB));
-ok('поток на эстакаде и петлях: машины едут на высоте полотна и не стоят дольше 25 с', viC.cars >= 4 && viC.loop >= 1 && viC.badY === 0 && viC.maxIdle < 25, JSON.stringify(viC));
+// сколько машин проедет по эстакаде за три минуты — дело случая (в прогонах бывало от 2 до 11): суть проверки — высота и простои, поэтому хватает двух машин и трёхсот замеров
+ok('поток на эстакаде и петлях: машины едут на высоте полотна и не стоят дольше 25 с', viC.cars >= 2 && viC.n >= 300 && viC.loop >= 1 && viC.badY === 0 && viC.maxIdle < 25, JSON.stringify(viC));
 ok('с шоссе у Центра к базару «Чорсу» маршрут идёт по эстакаде; автопилот довозит пассажира, не побывав в воде', viD.viaPts > 5 && viD.st !== 'ride' && viD.water === 0 && viD.up > 5, JSON.stringify(viD));
 ok('с эстакады к кинотеатру «Ривьера»: по петле вниз на мост, на Западный берег; автопилот довозит, не побывав в воде', viE.st !== 'ride' && viE.water === 0 && viE.loop > 8, JSON.stringify(viE));
 // 7ц. Порт и аэропорт (этап 10.5): мостики-подъезды, дороги с разворотами, адреса, препятствия, поток, маршруты, самолёт
@@ -1618,6 +1622,41 @@ const twA = await ev(`const ids = ['tw-hotel', 'tw-bank', 'tw-mirror', 'tw-condo
   return out`);
 ok('центр города: семь зданий из Tripo (отель, банк, стеклянная башня, жёлтый дом, испанский дом, радиостанция, универмаг) стоят входом к камере, модели пришли, стены не на дороге',
   twA.n === 7 && twA.bad.length === 0, JSON.stringify(twA));
+// 7аз. Новые модели машин (этап 12.5): 14 подробных моделей по образам, которые выбрал владелец; краска, диски и огни работают как прежде
+const nmA = await ev(`const T = ['taxi-palma', 'taxi-marina', 'taxi-costa', 'taxi-noche', 'taxi-canela', 'taxi-bahia'], F = ['traffic-sedan', 'traffic-hatch', 'traffic-van', 'traffic-conv', 'traffic-coupe', 'traffic-police', 'traffic-bus', 'traffic-ambulance'], bad = [], tris = {};
+  for (const id of [...T, ...F]) { const m = d.model(id), me = d.MODELS[id]; if (!m) { bad.push(id + ': нет модели'); continue; }
+    const taxi = id.startsWith('taxi-'), n = m.geo.index.count / 3; tris[id] = Math.round(n / 1000);
+    if (n < (taxi ? 50000 : 25000)) bad.push(id + ': мало треугольников');
+    if (!me.nrm || !m.tex.userData.nrm) bad.push(id + ': нет карты нормалей');
+    if ((me.wheelTris || []).filter(Boolean).length !== 4 || m.bodyTris == null) bad.push(id + ': колёса не детали');
+    if (!Array.isArray(me.paint) || me.paint.length < 3) bad.push(id + ': нет заводской краски');
+    if (m.glassGeo) bad.push(id + ': осталась оболочка-стекло');
+    if (taxi && !(me.hollow && me.parts && me.parts.door && me.parts.lid && me.seats3d)) bad.push(id + ': нет дверей, багажника или мест'); }
+  for (const id of ['noche', 'canela', 'bahia']) { const c = d.CARS[id], me = d.MODELS['taxi-' + id]; if (Math.abs(c.dims.L0 - me.L0) > 0.02 || Math.abs(c.dims.L1 - me.L1) > 0.02 || Math.abs(c.len - (me.L1 - me.L0)) > 0.03) bad.push(id + ': кузов для физики не по модели'); }
+  return { bad, tris }`);
+ok('новые модели машин: шесть такси (от 50 тыс. треугольников) и восемь машин города (от 25 тыс.), у каждой карта нормалей, четыре колеса-детали и заводская краска; кузов для физики — по модели',
+  nmA.bad.length === 0, JSON.stringify(nmA));
+// текстура: стёкла помечены «не красить» (альфа 250), огни — меньше; перекраска потока стёкла и огни не трогает, краску меняет
+const nmB = await ev(`const px = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; };
+  const out = {};
+  for (const id of ['taxi-marina', 'taxi-noche', 'traffic-sedan']) { const D = px(d.model(id).tex.image); let keep = 0, lamp = 0; for (let i = 3; i < D.length; i += 4) { if (D[i] === 250) keep++; else if (D[i] < 250) lamp++; } out[id] = [+(keep * 4 / D.length).toFixed(3), +(lamp * 4 / D.length).toFixed(4)]; }
+  const sd = d.model('traffic-sedan'), P = d.traffic.protos.find(p => p.model === 'traffic-sedan' && p.tex !== sd.tex), A = px(sd.tex.image), B = px(P.tex.image); let glass = 0, lamps = 0, body = 0, n = 0;
+  for (let i = 0; i < A.length; i += 4) { const ch = Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 24; if (A[i + 3] === 250) { if (ch) glass++; } else if (A[i + 3] < 250) { if (ch) lamps++; } else { n++; if (ch) body++; } }
+  out.repaint = { glass, lamps, body: +(body / n).toFixed(3) };
+  out.stock = d.traffic.protos.filter(p => p.tex === d.model(p.model).tex).map(p => p.model.replace('traffic-', '')).sort().join();
+  return out`);
+ok('текстуры новых моделей: стёкла помечены «не красить», огни — своей меткой; перекраска машины потока меняет краску, а стёкла и огни не трогает',
+  ['taxi-marina', 'taxi-noche', 'traffic-sedan'].every(id => nmB[id][0] > 0.01 && nmB[id][1] > 0.0005) && nmB.repaint.glass === 0 && nmB.repaint.lamps === 0 && nmB.repaint.body > 0.08, JSON.stringify(nmB));
+ok('в потоке пять машин в заводском цвете (со своими надписями): седан, хэтчбек, фургон, кабриолет, купе', nmB.stock === 'conv,coupe,hatch,sedan,van', nmB.stock);
+// краска и диски из гаража на новой модели; высокие фонари — тоже стоп-сигналы
+const nmC = await ev(`const keep = { car: d.S.car, owned: d.S.owned.slice(), paint: { ...d.S.paint }, rims: { ...d.S.rims } }, out = {};
+  for (const id of ['palma', 'marina', 'costa', 'noche', 'canela', 'bahia']) { if (!d.S.owned.includes(id)) d.S.owned.push(id); d.S.car = id; d.S.paint[id] = 'red'; d.S.rims[id] = 'gold'; d.setCar(id); const c = d.car, me = d.MODELS['taxi-' + id], U = c.paintU;
+    out[id] = { k: U.uPaintK.value.x, rim: U.uRim.value.w, from: [+(U.uPaintFrom.value.x * 360).toFixed(0), +U.uPaintFrom.value.y.toFixed(2)], want: [Math.round(me.paint[0]), +me.paint[1].toFixed(2)], lamp: +c.sigU.uLamp.value.z.toFixed(2), wheels: c.wheels.length, pieces: c.wheels.filter(w => w.children[0].children.length === 1).length, inner: !!c.bodyG.children.find(o => o.isMesh && o.material.side === d.THREE.BackSide) };
+    if (id in keep.paint) d.S.paint[id] = keep.paint[id]; else delete d.S.paint[id]; if (id in keep.rims) d.S.rims[id] = keep.rims[id]; else delete d.S.rims[id]; }
+  d.S.owned = keep.owned; d.S.car = keep.car; d.setCar(keep.car); d.sim(0.2); return out`);
+ok('краска и диски из гаража ложатся на каждое новое такси (краска — по заводскому тону модели), колёса — детали, в проёме дверей темно; у кроссовера и минивэна стоп-сигналы стоят высоко',
+  ['palma', 'marina', 'costa', 'noche', 'canela', 'bahia'].every(id => nmC[id].k === 1 && nmC[id].rim === 1 && Math.abs(nmC[id].from[0] - nmC[id].want[0]) <= 1 && Math.abs(nmC[id].from[1] - nmC[id].want[1]) < 0.02 && nmC[id].wheels === 4 && nmC[id].pieces === 4 && nmC[id].inner)
+  && nmC.palma.lamp === 1.18 && nmC.canela.lamp > 1.6 && nmC.bahia.lamp > 1.3, JSON.stringify(nmC));
 await ev(`d.police.on = true; delete d.input.poll; d.hail.reset(); d.race.stop('reset'); d.sim(0.05); d.orders.next = 1e9;`);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);

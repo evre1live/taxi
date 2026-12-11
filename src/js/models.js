@@ -77,6 +77,7 @@ export function parseMesh(buf) {
 export function carMat(map, opts = {}, cut = null, keep = -1, sig = null, dent = null, paint = null, spin = null) {
   const m = new THREE.MeshLambertMaterial({ map, ...opts });
   m.shadowSide = THREE.DoubleSide;
+  if (map && map.userData.nrm) { m.normalMap = map.userData.nrm; m.normalScale.set(1, -1); } // карта нормалей Tripo (этап 12.5), у текстуры перевёрнут v — зелёный наоборот
   const own = { ...(cut ? { ...cut, uKeep: { value: keep } } : {}), ...(sig || { uSig: SIG0.uSig, uLamp: SIG0.uLamp }), ...(dent || {}), ...(paint || {}), ...(spin || {}) };
   m.defines = {}; if (cut) m.defines.CAR_CUT = ''; if (dent) m.defines.CAR_DENT = ''; if (paint) m.defines.CAR_PAINT = ''; if (spin) m.defines.CAR_SPIN = '';
   m.onBeforeCompile = (sh) => {
@@ -144,15 +145,15 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef CAR_PAINT
   // перекраска: пиксели цвета заводской краски (по тону) получают новый цвет, блики и тени остаются.
-  // Огни (альфа текстуры) и табличку такси на крыше (ящик uPaintKeep) не трогаем. Диски — светлый металл внутри колёс
-  if (diffuseColor.a > 0.97 && (uPaintK.x > 0.0 || uRim.a > 0.0)) {
+  // Огни и стёкла (альфа текстуры меньше 255: у стёкол 250) и табличку такси на крыше (ящик uPaintKeep) не трогаем. Диски — светлый металл внутри колёс
+  if (diffuseColor.a > 0.99 && (uPaintK.x > 0.0 || uRim.a > 0.0)) {
     vec3 sc = pow(max(diffuseColor.rgb, 0.0), vec3(1.0 / 2.2)), hsv = pRgb2hsv(sc);
     bool wh = pWheel(uPWheel[0]) || pWheel(uPWheel[1]) || pWheel(uPWheel[2]) || pWheel(uPWheel[3]);
     if (wh) { if (uRim.a > 0.0) { float k = clamp((hsv.z - 0.4) / 0.2, 0.0, 1.0) * clamp((0.4 - hsv.y) / 0.15, 0.0, 1.0) * uRim.a; sc = mix(sc, uRim.rgb * (0.3 + 0.85 * hsv.z), k); } }
     else if (uPaintK.x > 0.0 && !(vLoc.y > uPaintKeep.w && abs(vLoc.x) < uPaintKeep.x && vLoc.z > uPaintKeep.y && vLoc.z < uPaintKeep.z)) {
       if (uPaintFrom.y < 0.05) {
         // чёрная заводская краска: красится тёмное и бесцветное (бирюзовые стёкла и огни не трогаем); блеск краски остаётся — тень темнее, блик светлее
-        float k = clamp((0.5 - hsv.z) / 0.12, 0.0, 1.0) * clamp((0.2 - hsv.y) / 0.08, 0.0, 1.0) * uPaintK.x;
+        float k = clamp((0.5 - hsv.z) / 0.12, 0.0, 1.0) * clamp((uPaintK.y - hsv.y) / 0.08, 0.0, 1.0) * uPaintK.x;
         float v = uPaintTo.z * clamp(0.45 + hsv.z / uPaintFrom.z * 0.55, 0.3, 1.4);
         sc = mix(sc, pHsv2rgb(vec3(uPaintTo.x, uPaintTo.y, min(1.0, v))), k);
       } else {
@@ -171,7 +172,7 @@ bool pWheel(vec4 w) { return abs(vLoc.x - w.x) < 0.3 && distance(vLoc.yz, w.yz) 
   }
 #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  { float gk = clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0), hk = 1.0 + (uHdr - 1.0) * uNight;
+  { float gk = diffuseColor.a > 0.97 ? 0.0 : clamp((1.0 - diffuseColor.a) * 2.0, 0.0, 1.0), hk = 1.0 + (uHdr - 1.0) * uNight; // альфа 250 — стекло («не красить»), не огонь
     totalEmissiveRadiance += diffuseColor.rgb * gk * (0.15 + 1.25 * uNight) * hk;
     // стоп-сигналы и поворотники: огни ниже таблички, сзади и спереди
     float low = step(vLoc.y, uLamp.z), rear = step(vLoc.z, uLamp.x) * low, front = step(uLamp.y, vLoc.z) * low, glare = 1.0 + (uHdr - 1.0) * 0.55;
@@ -208,7 +209,8 @@ const SIG0 = { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.V
 export function carSeats(meta) {
   const rows = meta.seats3d, g = meta.glass; if (!rows || !rows.length || !g) return null;
   const sx = 0.37 * meta.W / 1.78, out = [], n = ['van', 'suv', 'mpv'].includes(meta.kind) && meta.group === 'taxi' ? Math.min(3, rows.length) : Math.min(2, rows.length);
-  for (let r = 0; r < n; r++) { const [z, cy] = rows[r], k = Math.min(0.8, Math.max(0.55, (g.y[1] - cy - 0.1) / 1.03)); out.push({ x: sx, z, cy, k }, { x: -sx, z, cy, k }); }
+  const top = g.y[1] + (meta.kind === 'conv' ? 0.22 : 0); // у кабриолета крыши нет: голова — выше рамки стекла
+  for (let r = 0; r < n; r++) { const [z, cy] = rows[r], k = Math.min(0.8, Math.max(0.55, (top - cy - 0.1) / 1.03)); out.push({ x: sx, z, cy, k }, { x: -sx, z, cy, k }); }
   if (out.length > 3) { const t = out[2]; out[2] = out[3]; out[3] = t; } // сзади сначала правое место — оно ближе к тротуару
   return out;
 }
@@ -216,7 +218,8 @@ export function carSeats(meta) {
 // внутрь: за стойками и крышей её не видно, в проёмах она темнит салон и отражает небо. cut — те же данные о дверях, что у кузова:
 // пока дверь открыта, стекла в её проёме нет.
 // Тонировка стёкол по моделям (0 — обычное стекло, 1 — глухая тонировка): у новых моделей салон сквозь стекло выглядел неряшливо
-export const GLASS_TINT = { 'taxi-noche': 0.8, 'taxi-canela': 0.72, 'taxi-bahia': 0.8 };
+// (этап 12.5: у новых моделей стёкла глухие, оболочки нет — тонировать нечего; таблица ждёт моделей с пустыми проёмами окон)
+export const GLASS_TINT = {};
 export function glassMat(cut = null, tint = 0) {
   const m = new THREE.MeshLambertMaterial({ color: tint > 0 ? 0x05141a : 0x0a2a30, transparent: true, depthWrite: false });
   m.defines = {}; if (cut) m.defines.CAR_CUT = '';
@@ -247,7 +250,7 @@ uniform vec3 uBoxMin[3]; uniform vec3 uBoxMax[3]; uniform vec3 uBoxOn;
   return m;
 }
 // огни одной машины: свои значения у каждой
-export function sigUniforms(meta) { return { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.Vector3(meta.L0 + 0.75, meta.L1 - 0.75, 1.18) } }; }
+export function sigUniforms(meta) { return { uSig: { value: new THREE.Vector4() }, uLamp: { value: new THREE.Vector3(meta.L0 + 0.75, meta.L1 - 0.75, meta.lampY || 1.18) } }; } // lampY — у машин с высокими фонарями (tools/cars.py)
 // вспышки огней над фонарями: стоп-сигналы (красные, сзади) и поворотники (янтарные, по углам) — чтобы читались сверху и днём
 const GLOW_VS = `attribute float aK; uniform vec4 uSig; uniform float uTime; uniform float uHdr; uniform float uNight; uniform float uBill; uniform float uS; varying vec3 vCol; varying vec2 vUv;
 void main(){ float rear = step(aK, 1.5), left = 1.0 - mod(aK, 2.0), blink = (left > 0.5 ? uSig.y : uSig.z) * step(0.5, fract(uTime * 1.45));
@@ -260,9 +263,9 @@ void main(){ float rear = step(aK, 1.5), left = 1.0 - mod(aK, 2.0), blink = (lef
 const GLOW_FS = `varying vec3 vCol; varying vec2 vUv; void main(){ float a = smoothstep(0.5, 0.0, length(vUv - 0.5)); a *= a; if (max(vCol.r, vCol.g) * a < 0.004) discard; gl_FragColor = vec4(vCol * a, 1.0);
 #include <colorspace_fragment>
 }`;
-export function lampGlow(L0, L1, W, sig, size = 0.95) {
-  const g = new THREE.BufferGeometry(), P = [], UV = [], K = [], I = [], hx = W / 2 - 0.2, s = size / 2;
-  [[hx, 0.74, L0 + 0.02], [-hx, 0.74, L0 + 0.02], [hx, 0.7, L1 - 0.04], [-hx, 0.7, L1 - 0.04]].forEach(([x, y, z], k) => {
+export function lampGlow(L0, L1, W, sig, size = 0.95, lampH = null) { // lampH — высота огней модели [сзади, спереди] (tools/cars.py)
+  const g = new THREE.BufferGeometry(), P = [], UV = [], K = [], I = [], hx = W / 2 - 0.2, s = size / 2, yr = lampH ? lampH[0] : 0.74, yf = lampH ? lampH[1] : 0.7;
+  [[hx, yr, L0 + 0.02], [-hx, yr, L0 + 0.02], [hx, yf, L1 - 0.04], [-hx, yf, L1 - 0.04]].forEach(([x, y, z], k) => {
     const o = k * 4; P.push(x - s, y, z - s, x + s, y, z - s, x + s, y, z + s, x - s, y, z + s); UV.push(0, 0, 1, 0, 1, 1, 0, 1); K.push(k, k, k, k); I.push(o, o + 2, o + 1, o, o + 3, o + 2);
   });
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 1)); g.setIndex(I);
@@ -274,16 +277,22 @@ export function lampGlow(L0, L1, W, sig, size = 0.95) {
 export function dentUniforms() { const V = (n, f) => Array.from({ length: n }, f); return { uDentP: { value: V(4, () => new THREE.Vector4()) }, uDentD: { value: V(4, () => new THREE.Vector3()) } }; }
 // Заводская краска такси в текстуре модели [тон 0…360, насыщенность, яркость] — по ней шейдер узнаёт кузов
 // Четвёртое число — 1, если табличка такси на крыше того же цвета, что кузов: тогда всё, что выше стёкол, не красим
-// заводская краска модели: оттенок (градусы), насыщенность, яркость; ящик таблички такси на крыше [полуширина, z от, z до, выше какой высоты] — её не красим
-export const TAXI_PAINT = { 'taxi-palma': [37.8, 0.765, 0.851, [0.36, -0.33, 0, 1.585]], 'taxi-marina': [171.2, 0.565, 0.686, [0.28, -0.12, 0.14, 1.6]], 'taxi-costa': [6.8, 0.521, 0.91, [0.45, -0.04, 0.31, 2.05]],
-  // у чёрных машин насыщенность 0: краской считается тёмное и бесцветное (см. CAR_PAINT)
-  'taxi-noche': [0, 0, 0.192, [0.4, -0.55, -0.15, 1.47]], 'taxi-canela': [28, 0.444, 0.737, [0.4, -0.25, 0.2, 1.8]], 'taxi-bahia': [0, 0, 0.145, [0.4, -0.2, 0.2, 1.91]] };
+// заводская краска модели — в манифесте (meta.paint из tools/cars.py): оттенок (градусы), насыщенность, яркость; у чёрных машин насыщенность 0 —
+// краской считается тёмное и бесцветное (см. CAR_PAINT). Табличка такси, лампы и стёкла помечены в альфа-канале текстуры — их краска не трогает;
+// meta.paintKeep — ящик [полуширина, z от, z до, выше какой высоты], который тоже не красится (у прежних моделей — табличка)
 const hsvOf = (color) => { const r = (color >> 16 & 255) / 255, g = (color >> 8 & 255) / 255, b = (color & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d > 1e-6) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, mx > 0 ? d / mx : 0, mx]; };
+// Изнанка пустого кузова. У моделей этапа 12.5 салона нет (стёкла глухие): в проёме открытой двери или багажника был бы виден асфальт.
+// Те же грани рисуются обратной стороной тёмным цветом — получается тёмное нутро машины и внутренняя сторона двери.
+let DARK_TEX = null;
+export function innerMat(cut = null, keep = -1, dent = null) {
+  if (!DARK_TEX) { DARK_TEX = new THREE.DataTexture(new Uint8Array([34, 27, 36, 255]), 1, 1); DARK_TEX.colorSpace = THREE.SRGBColorSpace; DARK_TEX.needsUpdate = true; }
+  return carMat(DARK_TEX, { side: THREE.BackSide }, cut, keep, null, dent, null);
+}
 // перекраска кузова и дисков для carMat: me — описание модели (колёса, высота стёкол); красить — setPaint
 export function paintUniforms(me) {
-  const w = me.wheels || [], from = TAXI_PAINT[me.id] || [0, 1, 1], kb = from[3] || [0, 0, 0, 99];
+  const w = me.wheels || [], from = me.paint || [0, 1, 1], kb = me.paintKeep || [0, 0, 0, 99];
   return { uPaintFrom: { value: new THREE.Vector3(from[0] / 360, from[1], from[2]) }, uPaintTo: { value: new THREE.Vector3(0, 0, 1) },
-    uPaintK: { value: new THREE.Vector2(0, 0) }, uPaintKeep: { value: new THREE.Vector4(kb[0], kb[1], kb[2], kb[3]) },
+    uPaintK: { value: new THREE.Vector2(0, from[3] || 0.2) }, uPaintKeep: { value: new THREE.Vector4(kb[0], kb[1], kb[2], kb[3]) }, // uPaintK.y — у чёрной краски: до какой насыщенности тёмное считается краской
     uRim: { value: new THREE.Vector4(1, 1, 1, 0) }, uDirt: { value: new THREE.Vector4(0, 0.18, 1.05, 0) }, uPWheel: { value: [0, 1, 2, 3].map(i => (w[i] ? new THREE.Vector4(w[i][0], w[i][1], w[i][2], (w[i][3] || me.wr || 0.36) + 0.01) : new THREE.Vector4(0, -99, 0, 0))) } };
 }
 // body, rim — цвета 0xRRGGBB или null (заводской вид)
@@ -323,7 +332,9 @@ export function loadModel(id) {
     try {
       const prop = MODELS[id].kind === 'prop';
       let glass = null, lod = null;
-      const [buf, tex] = await Promise.all([fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }).then(j => { glass = j.glass || null; lod = j.lod ? { b64: j.lod, err: j.lodErr } : null; return unpack(j); }), loadTex(BASE + id + (prop && TEXQ.small && MODELS[id].webpS ? '.s.webp' : '.webp'))]);
+      const [buf, tex] = await Promise.all([fetch(BASE + id + '.mesh.json').then(r => { if (!r.ok) throw new Error('сетка ' + r.status); return r.json(); }).then(j => { glass = j.glass || null; lod = j.lod ? { b64: j.lod, err: j.lodErr } : null; return unpack(j); }), loadTex(BASE + id + ((((prop && MODELS[id].webpS) || MODELS[id].sm) && TEXQ.small) ? '.s.webp' : '.webp'))]);
+      // карта нормалей машины (этап 12.5): мелкий рельеф Tripo — швы, решётки, фары; не пришла — машина без неё
+      if (MODELS[id].nrm) { const nt = await loadTex(BASE + id + (TEXQ.small ? '.ns' : '.n') + '.webp').catch(() => null); if (nt) { nt.colorSpace = THREE.NoColorSpace; tex.userData.nrm = nt; } }
       const m = { id, meta: MODELS[id], geo: parseMesh(buf), tex };
       if (m.meta.wheelTris) wheelAttr(m);
       lodSetup(m, lod); // после колёс: облегчённой сетке нужны все атрибуты
@@ -343,14 +354,16 @@ export const taxiModel = (carId) => (TAXI_MODEL[carId] ? model(TAXI_MODEL[carId]
 // ---------- перекраска кузова для потока ----------
 const rgb2hsv = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d > 1e-6) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, mx > 0 ? d / mx : 0, mx]; };
 const hsv2rgb = (h, s, v) => { const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c; const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]; return [r + m, g + m, b + m]; };
-// paint — цвет краски в текстуре модели [h, s, v]; color — новый цвет (0xRRGGBB). Блики и тени краски сохраняются.
+// paint — цвет краски в текстуре модели [h, s, v]; color — новый цвет (0xRRGGBB), null — оставить заводской. Блики и тени краски сохраняются.
 export function repaint(tex, paint, color) {
+  if (color == null || !paint) return tex; // заводской цвет
   const img = tex.image, w = img.width, h = img.height;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   const id = g.getImageData(0, 0, w, h), d = id.data;
   const [ph, ps, pv] = paint, T = rgb2hsv((color >> 16 & 255) / 255, (color >> 8 & 255) / 255, (color & 255) / 255);
   for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 253) continue; // огни и стёкла (альфа меньше 255) остаются своего цвета
     const [hh, s, v] = rgb2hsv(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
     let dh = Math.abs(hh - ph); if (dh > 180) dh = 360 - dh;
     const k = Math.min(1, Math.max(0, (42 - dh) / 14)) * Math.min(1, Math.max(0, (s - 0.1) / 0.14));
@@ -360,5 +373,6 @@ export function repaint(tex, paint, color) {
     d[i] += (r * 255 - d[i]) * k; d[i + 1] += (gg * 255 - d[i + 1]) * k; d[i + 2] += (b * 255 - d[i + 2]) * k;
   }
   g.putImageData(id, 0, 0);
-  return setupTex(new THREE.CanvasTexture(cv));
+  const t = setupTex(new THREE.CanvasTexture(cv)); t.userData.nrm = tex.userData.nrm; // карта нормалей — та же
+  return t;
 }

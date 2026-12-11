@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Batch, shade } from './geom.js';
 import { C } from './config.js';
 import { CARS, buildCar, specOf } from './vehicles.js';
-import { taxiModel, carMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, GLASS_TINT, carSeats, paintUniforms, setPaint, rangeGeo } from './models.js';
+import { taxiModel, carMat, innerMat, cutUniforms, sigUniforms, dentUniforms, lampGlow, glassMat, GLASS_TINT, carSeats, paintUniforms, setPaint, rangeGeo } from './models.js';
 import { queryColliders, surfaceR, nodes, CURB, deckProj, deckFind } from './map.js';
 import { makeMain, TEX, addKeepA } from './gfx.js';
 import { DMG } from './rules.js';
@@ -95,7 +95,10 @@ export class PlayerCar {
       const bodyGeo = tm.bodyTris != null ? (PG.body || (PG.body = rangeGeo(tm.geo, 0, tm.bodyTris))) : tm.geo;
       const body = pr ? part(-1) : new THREE.Mesh(bodyGeo, carMat(tm.tex, {}, null, -1, sig, dent, paint)); if (pr) body.geometry = bodyGeo; body.castShadow = true; body.receiveShadow = true; body.renderOrder = DYN; body.userData.shared = true;
       const xr = new THREE.Mesh(tm.geo, M.xrayMat); xr.renderOrder = DYN - 1; xr.userData.shared = true;
-      this.bodyG.add(body, xr, lampGlow(me.L0, me.L1, me.W, sig));
+      this.bodyG.add(body, xr, lampGlow(me.L0, me.L1, me.W, sig, 0.95, me.lampH));
+      // пустой кузов (без салона): его изнанка — тёмная; то же у дверей и багажника
+      const inner = (geo, keep) => { const mi = new THREE.Mesh(geo, innerMat(cut, keep, dent)); mi.renderOrder = DYN; mi.userData.shared = true; mi.userData.own = true; return mi; };
+      if (me.hollow) this.bodyG.add(inner(bodyGeo, -1));
       // стёкла — оболочка кабины; стекло открытой двери не рисуется
       if (tm.glassGeo) { const gl = new THREE.Mesh(tm.glassGeo, glassMat(cut, GLASS_TINT[me.id] || 0)); gl.renderOrder = DYN; gl.userData.shared = true; gl.userData.own = true; this.bodyG.add(gl); }
       this.doors = []; this.lid = null; this.wheels = [];
@@ -106,11 +109,13 @@ export class PlayerCar {
           const k = side > 0 ? 0 : 1, x0 = side > 0 ? hw - d.in : -hw - 0.3, x1 = side > 0 ? hw + 0.3 : -hw + d.in;
           cut.uBoxMin.value[k].set(x0, d.y[0], d.z[0]); cut.uBoxMax.value[k].set(x1, d.y[1], d.z[1]);
           const g = new THREE.Group(), m = part(k, (x, y, z) => x > x0 - 0.06 && x < x1 + 0.06 && y > d.y[0] - 0.06 && y < d.y[1] + 0.06 && z > d.z[0] - 0.06 && z < d.z[1] + 0.06); g.position.set(side * (hw - 0.03), 0, d.z[1]); m.position.copy(g.position).negate(); g.add(m);
+          if (me.hollow) { const mi = inner(m.geometry, k); mi.position.copy(m.position); g.add(mi); }
           g.userData = { side, slide: d.slide || 0, bx: g.position.x, bz: g.position.z }; g.visible = false; this.bodyG.add(g); this.doors.push(g);
         }
         // багажник или задняя дверь
         const l = pr.lid; cut.uBoxMin.value[2].set(-l.ax, l.y[0], l.z[0]); cut.uBoxMax.value[2].set(l.ax, l.y[1], l.z[1]);
         const lg = this.lid = new THREE.Group(), lm = part(2, (x, y, z) => Math.abs(x) < l.ax + 0.06 && y > l.y[0] - 0.06 && y < l.y[1] + 0.06 && z > l.z[0] - 0.06 && z < l.z[1] + 0.06); lg.position.set(0, l.hinge[0], l.hinge[1]); lm.position.copy(lg.position).negate(); lg.add(lm); lg.userData.open = l.open; lg.visible = false; this.bodyG.add(lg);
+        if (me.hollow) { const li = inner(lm.geometry, 2); li.position.copy(lm.position); lg.add(li); }
         // колёса: крутятся и поворачивают; за ними — тёмные ниши, чтобы не просвечивало насквозь.
         // Колёса висят не на кузове: кузов кренится и приседает, а колёса стоят на земле.
         // Колесо-деталь модели — свои треугольники целиком (без кусочков крыла). Колесо, слитое с кузовом, вырезается цилиндром

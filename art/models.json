@@ -33,15 +33,18 @@
  "groupDefaults": {
   "taxi": {
    "textureQuality": "detailed",
-   "geometry": "standard",
-   "faces": 16000,
-   "tex": 1024
+   "geometry": "detailed",
+   "faces": 60000,
+   "tex": 2048,
+   "shell": false,
+   "hollow": true
   },
   "traffic": {
-   "textureQuality": "standard",
-   "geometry": "standard",
-   "faces": 6000,
-   "tex": 512
+   "textureQuality": "detailed",
+   "geometry": "detailed",
+   "faces": 30000,
+   "tex": 1024,
+   "shell": false
   },
   "landmark": {
    "textureQuality": "detailed",
@@ -108,12 +111,12 @@
    "glow": [
     {
      "ax": [
-      0.37,
+      0.36,
       0.8
      ],
      "y": [
-      0.61,
-      0.83
+      0.6,
+      0.8
      ],
      "z": [
       1.95,
@@ -126,28 +129,27 @@
     },
     {
      "ax": [
-      0.22,
-      0.86
+      0.15,
+      0.92
      ],
      "y": [
-      0.7,
-      0.94
+      0.58,
+      0.84
      ],
      "z": [
       -9,
-      -1.95
+      -1.9
      ],
-     "face": "back",
      "red": true,
      "k": 0.85
     },
     {
      "ax": [
       0,
-      0.37
+      0.3
      ],
      "y": [
-      1.585,
+      1.44,
       9
      ],
      "k": 0.7
@@ -156,32 +158,42 @@
    "parts": {
     "door": {
      "z": [
-      -1.08,
-      -0.2
+      -0.77,
+      -0.03
      ],
      "y": [
-      0.39,
+      0.4,
       1.5
      ],
      "in": 0.22
     },
     "lid": {
-     "ax": 0.8,
+     "ax": 0.78,
      "y": [
-      0.96,
-      1.22
+      0.86,
+      1.06
      ],
      "z": [
-      -2.12,
-      -1.22
+      -2.14,
+      -1.25
      ],
      "hinge": [
-      1.07,
-      -1.22
+      1.0,
+      -1.25
      ],
      "open": 1.15
     }
-   }
+   },
+   "seats3d": [
+    [
+     0.35,
+     0.5
+    ],
+    [
+     -0.45,
+     0.5
+    ]
+   ]
   },
   {
    "id": "taxi-marina",
@@ -193,12 +205,12 @@
    "glow": [
     {
      "ax": [
-      0.35,
+      0.38,
       0.8
      ],
      "y": [
-      0.57,
-      0.78
+      0.6,
+      0.8
      ],
      "z": [
       2.05,
@@ -211,28 +223,31 @@
     {
      "ax": [
       0.7,
-      0.93
+      0.95
      ],
      "y": [
-      0.65,
-      0.91
+      0.63,
+      0.92
      ],
      "z": [
       -9,
       -2.05
      ],
-     "face": "back",
      "hot": true,
      "k": 0.85
     },
     {
      "ax": [
       0,
-      0.33
+      0.39
      ],
      "y": [
-      1.545,
+      1.56,
       9
+     ],
+     "z": [
+      -0.1,
+      0.18
      ],
      "k": 0.7
     }
@@ -240,12 +255,12 @@
    "parts": {
     "door": {
      "z": [
-      -0.99,
-      -0.1
+      -0.96,
+      -0.05
      ],
      "y": [
-      0.34,
-      1.42
+      0.35,
+      1.47
      ],
      "in": 0.22
     },
@@ -261,11 +276,36 @@
      ],
      "hinge": [
       0.62,
-      -2.26
+      -2.3
      ],
      "open": -1.35
     }
-   }
+   },
+   "seats3d": [
+    [
+     0.35,
+     0.55
+    ],
+    [
+     -0.5,
+     0.55
+    ]
+   ],
+   "labels": [
+    {
+     "from": "left",
+     "to": "right",
+     "z": [
+      -0.725,
+      0.415
+     ],
+     "y": [
+      0.665,
+      0.82
+     ],
+     "dz": -0.05
+    }
+   ]
   },
   {
    "id": "taxi-costa",
@@ -277,47 +317,50 @@
    "glow": [
     {
      "ax": [
-      0.47,
-      0.93
+      0.4,
+      0.8
      ],
      "y": [
-      0.61,
-      0.84
+      0.77,
+      0.97
      ],
      "z": [
       2.1,
       9
      ],
      "face": "front",
-     "lum": 0.66,
+     "lum": 0.62,
      "sat": 0.8,
      "k": 1
     },
     {
      "ax": [
-      0.66,
-      0.96
+      0.74,
+      0.95
      ],
      "y": [
-      0.64,
-      0.99
+      0.72,
+      1.1
      ],
      "z": [
       -9,
-      -2.1
+      -2.15
      ],
-     "face": "back",
-     "red": true,
+     "hot": true,
      "k": 0.85
     },
     {
      "ax": [
       0,
-      0.43
+      0.45
      ],
      "y": [
-      2.065,
+      2.07,
       9
+     ],
+     "z": [
+      0.12,
+      0.4
      ],
      "k": 0.7
     }
@@ -325,25 +368,25 @@
    "parts": {
     "door": {
      "z": [
-      -0.73,
-      0.5
+      -0.82,
+      0.42
      ],
      "y": [
-      0.31,
-      1.8
+      0.38,
+      1.93
      ],
      "in": 0.2,
      "slide": 1.0
     },
     "lid": {
-     "ax": 0.62,
+     "ax": 0.74,
      "y": [
-      0.55,
+      0.64,
       1.95
      ],
      "z": [
       -2.5,
-      -2.2
+      -2.15
      ],
      "hinge": [
       1.95,
@@ -351,7 +394,89 @@
      ],
      "open": 1.25
     }
-   }
+   },
+   "seats3d": [
+    [
+     0.9,
+     0.8
+    ],
+    [
+     -0.25,
+     0.82
+    ],
+    [
+     -1.3,
+     0.84
+    ]
+   ],
+   "labels": [
+    {
+     "from": "left",
+     "to": "right",
+     "z": [
+      -0.77,
+      0.35
+     ],
+     "y": [
+      0.78,
+      1.29
+     ],
+     "dz": -0.03,
+     "dy": 0.05,
+     "toZ": [
+      -0.8,
+      0.345
+     ],
+     "toY": [
+      0.78,
+      1.34
+     ],
+     "cut": [
+      [
+       -0.77,
+       0.875
+      ],
+      [
+       0.35,
+       0.775
+      ]
+     ]
+    }
+   ],
+   "stamps": [
+    {
+     "face": "front",
+     "x": [
+      -0.33,
+      0.33
+     ],
+     "y": [
+      2.12,
+      2.28
+     ],
+     "z": [
+      0.2,
+      0.45
+     ],
+     "text": "TAXI"
+    },
+    {
+     "face": "back",
+     "x": [
+      -0.33,
+      0.33
+     ],
+     "y": [
+      2.12,
+      2.28
+     ],
+     "z": [
+      0.05,
+      0.3
+     ],
+     "text": "TAXI"
+    }
+   ]
   },
   {
    "id": "taxi-noche",
@@ -364,94 +489,199 @@
    "glow": [
     {
      "ax": [
-      0.35,
-      0.92
-     ],
-     "y": [
-      0.45,
+      0,
       0.95
      ],
+     "y": [
+      0.62,
+      0.83
+     ],
      "z": [
-      1.95,
+      1.8,
       9
      ],
-     "face": "front",
-     "lum": 0.6,
-     "sat": 0.6,
+     "lum": 0.5,
      "k": 1
     },
     {
      "ax": [
-      0.2,
-      0.93
+      0.7,
+      0.95
      ],
      "y": [
-      0.55,
-      1.05
+      0.33,
+      0.6
      ],
      "z": [
-      -9,
-      -1.9
+      1.8,
+      9
      ],
-     "face": "back",
-     "red": true,
-     "k": 0.85
+     "lum": 0.5,
+     "k": 0.6
     },
     {
      "ax": [
       0,
-      0.4
+      1.0
      ],
      "y": [
-      1.47,
+      0.93,
+      1.03
+     ],
+     "z": [
+      -9,
+      -1.5
+     ],
+     "lum": 0.3,
+     "k": 1
+    },
+    {
+     "ax": [
+      0.45,
+      1.0
+     ],
+     "y": [
+      0.83,
+      1.0
+     ],
+     "z": [
+      -9,
+      -1.5
+     ],
+     "hue": [
+      335,
+      375
+     ],
+     "satMin": 0.4,
+     "k": 0.6
+    },
+    {
+     "ax": [
+      0,
+      0.36
+     ],
+     "y": [
+      1.56,
       9
      ],
      "z": [
-      -0.55,
-      -0.15
+      -0.45,
+      0.0
      ],
-     "k": 0.7
+     "lum": 0.35,
+     "k": 0.9
+    },
+    {
+     "y": [
+      0.28,
+      1.0
+     ],
+     "z": [
+      -1.4,
+      1.45
+     ],
+     "hue": [
+      290,
+      335
+     ],
+     "satMin": 0.5,
+     "lum": 0.3,
+     "k": 0.45
+    },
+    {
+     "y": [
+      0.28,
+      1.0
+     ],
+     "z": [
+      -1.4,
+      1.45
+     ],
+     "hue": [
+      165,
+      200
+     ],
+     "satMin": 0.5,
+     "lum": 0.4,
+     "k": 0.45
+    },
+    {
+     "y": [
+      0.6,
+      0.95
+     ],
+     "z": [
+      -0.1,
+      0.95
+     ],
+     "lum": 0.7,
+     "k": 0.35
     }
    ],
    "parts": {
     "door": {
      "z": [
-      -1.1,
-      -0.22
+      -1.08,
+      -0.12
      ],
      "y": [
       0.36,
-      1.42
+      1.5
      ],
      "in": 0.22
     },
     "lid": {
-     "ax": 0.75,
+     "ax": 0.72,
      "y": [
-      0.85,
-      1.15
+      0.6,
+      1.2
      ],
      "z": [
-      -2.3,
-      -1.55
+      -2.25,
+      -1.85
      ],
      "hinge": [
-      1.1,
-      -1.55
+      1.17,
+      -1.85
      ],
      "open": 1.15
     }
    },
    "seats3d": [
     [
-     0.2,
-     0.62
+     0.3,
+     0.55
     ],
     [
-     -0.78,
-     0.64
+     -0.62,
+     0.57
     ]
-   ]
+   ],
+   "by": "width",
+   "wide": 1.02,
+   "paint": [
+    0,
+    0,
+    0.13
+   ],
+   "wheelFix": {
+    "front": [
+     0.38,
+     1.4625,
+     0.365
+    ],
+    "rear": [
+     0.38,
+     -1.255,
+     0.365
+    ]
+   },
+   "glass": {
+    "y": [
+     1.04,
+     1.52
+    ]
+   }
   },
   {
    "id": "taxi-canela",
@@ -464,38 +694,76 @@
    "glow": [
     {
      "ax": [
-      0.4,
-      0.98
+      0.42,
+      0.95
      ],
      "y": [
-      0.6,
-      1.15
+      0.84,
+      1.06
      ],
      "z": [
-      2.05,
+      1.6,
       9
      ],
-     "face": "front",
-     "lum": 0.6,
-     "sat": 0.6,
+     "lum": 0.42,
+     "sat": 0.35,
      "k": 1
     },
     {
      "ax": [
-      0.2,
+      0.78,
+      0.9
+     ],
+     "y": [
+      0.45,
+      0.67
+     ],
+     "z": [
+      1.6,
+      9
+     ],
+     "lum": 0.7,
+     "k": 0.8
+    },
+    {
+     "ax": [
+      0.5,
       0.98
      ],
      "y": [
-      0.7,
-      1.3
+      1.05,
+      1.27
      ],
      "z": [
       -9,
-      -2.0
+      -1.65
      ],
-     "face": "back",
-     "red": true,
+     "hue": [
+      345,
+      369
+     ],
+     "satMin": 0.6,
      "k": 0.85
+    },
+    {
+     "ax": [
+      0,
+      0.3
+     ],
+     "y": [
+      1.62,
+      1.72
+     ],
+     "z": [
+      -9,
+      -1.5
+     ],
+     "hue": [
+      345,
+      372
+     ],
+     "satMin": 0.5,
+     "k": 0.6
     },
     {
      "ax": [
@@ -503,12 +771,12 @@
       0.4
      ],
      "y": [
-      1.8,
+      1.84,
       9
      ],
      "z": [
-      -0.25,
-      0.2
+      -0.5,
+      -0.15
      ],
      "k": 0.7
     }
@@ -516,28 +784,28 @@
    "parts": {
     "door": {
      "z": [
-      -1.2,
-      -0.25
+      -1.13,
+      -0.1
      ],
      "y": [
-      0.42,
-      1.75
+      0.44,
+      1.8
      ],
      "in": 0.22
     },
     "lid": {
-     "ax": 0.7,
+     "ax": 0.72,
      "y": [
-      0.6,
-      1.75
+      0.62,
+      1.76
      ],
      "z": [
-      -2.47,
-      -2.1
+      -2.3,
+      -1.72
      ],
      "hinge": [
-      1.78,
-      -2.25
+      1.74,
+      -1.78
      ],
      "open": 1.25
     }
@@ -545,16 +813,50 @@
    "seats3d": [
     [
      0.35,
-     0.82
+     0.78
     ],
     [
      -0.6,
-     0.84
+     0.8
     ],
     [
-     -1.45,
-     0.86
+     -1.4,
+     0.82
     ]
+   ],
+   "by": "width",
+   "wide": 1.02,
+   "glass": {
+    "y": [
+     1.24,
+     1.72
+    ]
+   },
+   "labels": [
+    {
+     "from": "left",
+     "to": "right",
+     "z": [
+      0.2,
+      0.74
+     ],
+     "y": [
+      0.905,
+      1.14
+     ]
+    },
+    {
+     "from": "left",
+     "to": "right",
+     "z": [
+      -0.05,
+      0.82
+     ],
+     "y": [
+      0.745,
+      0.905
+     ]
+    }
    ]
   },
   {
@@ -565,63 +867,11 @@
    "kind": "mpv",
    "style": "Stylized 3D render, sunny modern Miami mood. Realistic full-size car proportions. Clean smooth surfaces, simple bold details, opaque dark teal window glass, black tyres, no logos, no badges, no license plates, no outlines",
    "prompt": "a large premium executive electric minivan taxi cab: tall and long with a long flat roof, a short gently sloping nose, a big sliding side door, large side windows with a thin chrome strip along the window line, a thin chrome strip along the bottom of the doors, slim horizontal LED headlights, a smooth closed body-colored front panel without any grille, two separate horizontal tail lights. Glossy black paint on the whole body including the roof. Small yellow roof sign box with black letters TAXI. Silver five-spoke alloy wheels",
-   "glow": [
-    {
-     "ax": [
-      0.4,
-      1.0
-     ],
-     "y": [
-      0.6,
-      1.15
-     ],
-     "z": [
-      2.1,
-      9
-     ],
-     "face": "front",
-     "lum": 0.6,
-     "sat": 0.6,
-     "k": 1
-    },
-    {
-     "ax": [
-      0.2,
-      1.0
-     ],
-     "y": [
-      0.7,
-      1.5
-     ],
-     "z": [
-      -9,
-      -2.1
-     ],
-     "face": "back",
-     "red": true,
-     "k": 0.85
-    },
-    {
-     "ax": [
-      0,
-      0.4
-     ],
-     "y": [
-      1.91,
-      9
-     ],
-     "z": [
-      -0.2,
-      0.2
-     ],
-     "k": 0.7
-    }
-   ],
    "parts": {
     "door": {
      "z": [
-      -0.95,
-      0.45
+      -1.105,
+      0.215
      ],
      "y": [
       0.35,
@@ -637,29 +887,178 @@
       1.88
      ],
      "z": [
-      -2.55,
-      -2.2
+      -2.3,
+      -1.95
      ],
      "hinge": [
       1.88,
-      -2.35
+      -2.0
      ],
      "open": 1.25
     }
    },
    "seats3d": [
     [
-     0.55,
-     0.82
+     0.7,
+     0.78
     ],
     [
      -0.45,
-     0.84
+     0.8
     ],
     [
-     -1.45,
-     0.86
+     -1.4,
+     0.82
     ]
+   ],
+   "paint": [
+    0,
+    0,
+    0.2,
+    0.36
+   ],
+   "by": "width",
+   "wide": 1.02,
+   "glow": [
+    {
+     "ax": [
+      0,
+      0.95
+     ],
+     "y": [
+      0.78,
+      1.04
+     ],
+     "z": [
+      1.7,
+      9
+     ],
+     "lum": 0.5,
+     "k": 1
+    },
+    {
+     "ax": [
+      0.55,
+      0.95
+     ],
+     "y": [
+      0.3,
+      0.6
+     ],
+     "z": [
+      1.7,
+      9
+     ],
+     "hue": [
+      160,
+      195
+     ],
+     "satMin": 0.5,
+     "lum": 0.45,
+     "k": 0.4
+    },
+    {
+     "ax": [
+      0.74,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.34
+     ],
+     "z": [
+      -9,
+      -1.9
+     ],
+     "hue": [
+      345,
+      375
+     ],
+     "satMin": 0.5,
+     "k": 0.85
+    },
+    {
+     "ax": [
+      0,
+      0.45
+     ],
+     "y": [
+      1.96,
+      9
+     ],
+     "z": [
+      -0.5,
+      -0.05
+     ],
+     "lum": 0.35,
+     "k": 0.9
+    }
+   ],
+   "glass": {
+    "y": [
+     1.16,
+     1.92
+    ]
+   },
+   "labels": [
+    {
+     "from": "left",
+     "to": "right",
+     "z": [
+      -0.94,
+      0.11
+     ],
+     "y": [
+      0.698,
+      0.875
+     ]
+    }
+   ],
+   "stamps": [
+    {
+     "face": "front",
+     "x": [
+      -0.27,
+      0.27
+     ],
+     "y": [
+      1.995,
+      2.115
+     ],
+     "z": [
+      -0.3,
+      -0.1
+     ],
+     "text": "TAXI",
+     "lightText": true,
+     "ink": [
+      238,
+      232,
+      214
+     ]
+    },
+    {
+     "face": "back",
+     "x": [
+      -0.27,
+      0.27
+     ],
+     "y": [
+      1.995,
+      2.115
+     ],
+     "z": [
+      -0.45,
+      -0.25
+     ],
+     "text": "TAXI",
+     "lightText": true,
+     "ink": [
+      238,
+      232,
+      214
+     ]
+    }
    ]
   },
   {
@@ -669,32 +1068,36 @@
    "name": "Седан",
    "from": "taxi-palma#3",
    "edit": "a mid-size 1980s Japanese family four-door sedan with a slightly rounded wedge body, black rubber bumpers, rectangular headlights, a thin black grille, plain steel wheels with small hubcaps",
+   "glass": {
+    "keepHue": 10
+   },
    "glow": [
     {
      "ax": [
-      0.42,
-      0.82
+      0.4,
+      0.78
      ],
      "y": [
       0.62,
-      0.81
+      0.83
      ],
      "z": [
-      1.95,
+      1.9,
       9
      ],
      "face": "front",
      "lum": 0.55,
+     "sat": 0.3,
      "k": 1
     },
     {
-     "y": [
-      0.35,
-      1.35
-     ],
      "z": [
       -9,
       -1.9
+     ],
+     "y": [
+      0.35,
+      1.35
      ],
      "face": "back",
      "hot": true,
@@ -714,29 +1117,30 @@
    "glow": [
     {
      "ax": [
-      0.38,
+      0.42,
       0.7
      ],
      "y": [
-      0.5,
-      0.82
+      0.62,
+      0.9
      ],
      "z": [
-      1.42,
+      1.5,
       9
      ],
      "face": "front",
-     "lum": 0.55,
+     "lum": 0.6,
+     "sat": 0.25,
      "k": 1
     },
     {
+     "z": [
+      -9,
+      -1.4
+     ],
      "y": [
       0.35,
       1.35
-     ],
-     "z": [
-      -9,
-      -1.42
      ],
      "face": "back",
      "hot": true,
@@ -751,48 +1155,55 @@
    "name": "Фургон",
    "from": "taxi-palma#3",
    "edit": "a 1980s American full-size delivery panel van with a short hood and a tall boxy cargo body without rear side windows, chrome bumper, round headlights",
+   "by": "width",
+   "wide": 1.03,
    "glow": [
     {
      "ax": [
-      0.42,
-      0.81
+      0.58,
+      0.86
      ],
      "y": [
-      0.68,
-      0.92
+      0.72,
+      0.98
      ],
      "z": [
-      2.1,
+      1.75,
       9
      ],
      "face": "front",
-     "lum": 0.55,
+     "lum": 0.5,
+     "sat": 0.25,
      "k": 1
     },
     {
-     "y": [
-      0.35,
-      1.35
-     ],
      "z": [
       -9,
-      -2.1
+      -1.75
+     ],
+     "y": [
+      0.6,
+      1.3
      ],
      "face": "back",
      "hot": true,
      "k": 0.85
     }
    ],
-   "glass": {
-    "y": [
-     1.195,
-     1.52
-    ],
-    "z": [
-     0.22,
-     1.3
-    ]
-   }
+   "labels": [
+    {
+     "from": "left",
+     "to": "right",
+     "z": [
+      -1.7,
+      0.13
+     ],
+     "y": [
+      1.22,
+      1.69
+     ]
+    }
+   ]
   },
   {
    "id": "traffic-conv",
@@ -804,39 +1215,56 @@
    "glow": [
     {
      "ax": [
-      0.38,
-      0.82
+      0.4,
+      0.8
      ],
      "y": [
-      0.62,
-      0.82
+      0.55,
+      0.72
      ],
      "z": [
-      1.97,
+      1.9,
       9
      ],
      "face": "front",
      "lum": 0.55,
+     "sat": 0.3,
      "k": 1
     },
     {
+     "z": [
+      -9,
+      -1.9
+     ],
      "y": [
       0.35,
       1.35
-     ],
-     "z": [
-      -9,
-      -1.95
      ],
      "face": "back",
      "hot": true,
      "k": 0.85
     }
    ],
+   "keep": [
+    {
+     "y": [
+      0.97,
+      1.3
+     ],
+     "z": [
+      0.15,
+      0.95
+     ]
+    }
+   ],
    "glass": {
+    "y": [
+     0.97,
+     1.23
+    ],
     "z": [
-     0.3,
-     1.0
+     0.2,
+     0.95
     ]
    }
   },
@@ -850,32 +1278,35 @@
    "glow": [
     {
      "ax": [
-      0.33,
-      0.74
+      0.38,
+      0.8
      ],
      "y": [
-      0.46,
-      0.75
+      0.32,
+      0.47
      ],
      "z": [
-      1.9,
+      1.8,
       9
      ],
      "face": "front",
-     "lum": 0.55,
+     "lum": 0.5,
      "k": 1
     },
     {
+     "ax": [
+      0.33,
+      0.8
+     ],
      "y": [
-      0.35,
-      1.35
+      0.74,
+      0.94
      ],
      "z": [
       -9,
-      -1.85
+      -2.05
      ],
      "face": "back",
-     "hot": true,
      "k": 0.85
     }
    ]
@@ -889,36 +1320,57 @@
    "from": "taxi-palma#3",
    "edit": "a 1980s American police patrol car: a full-size four-door sedan with a black rubber push bumper, rectangular headlights, a thin black grille, plain steel wheels with small chrome hubcaps and one long low emergency light bar across the middle of the roof, its left half red and its right half blue",
    "editTail": "White body. The hood and the trunk lid are painted deep navy blue and a wide navy blue stripe runs along both sides. White roof. No roof taxi sign, no checkers, no text, no letters, no numbers, no badges, no people. Whole car in frame with margin, four wheels on the ground, plain light grey background",
+   "front": "+x",
    "glow": [
     {
      "ax": [
-      0.42,
-      0.82
+      0.4,
+      0.8
      ],
      "y": [
-      0.62,
-      0.81
+      0.6,
+      0.78
      ],
      "z": [
-      1.95,
+      1.9,
       9
      ],
      "face": "front",
      "lum": 0.55,
+     "sat": 0.3,
      "k": 1
     },
     {
+     "ax": [
+      0.22,
+      0.86
+     ],
      "y": [
-      0.35,
-      1.35
+      0.69,
+      0.86
      ],
      "z": [
       -9,
-      -1.9
+      -2.0
      ],
      "face": "back",
-     "hot": true,
+     "hue": [
+      340,
+      375
+     ],
+     "satMin": 0.4,
      "k": 0.85
+    },
+    {
+     "ax": [
+      0,
+      0.7
+     ],
+     "y": [
+      1.5,
+      9
+     ],
+     "k": 0.3
     }
    ]
   },
@@ -2141,7 +2593,119 @@
    "name": "Городской автобус",
    "from": "taxi-palma#3",
    "edit": "a 1980s American city transit bus, a long boxy single-deck bus about four times longer than tall, seen from the front left corner: a big flat windshield with a black destination sign box above it, a long continuous band of dark passenger side windows, two folding glass doors on the right side (one right behind the front wheels, one in the middle), only two axles with the front wheels under the driver and the rear wheels near the back, a low flat air conditioner box on the flat roof",
-   "editTail": "Bright orange lower body below the windows and a white upper body and roof, with a thin orange stripe above the windows. No text, no letters, no numbers, no logos, no people. Whole bus in frame with margin, four wheels on the ground, plain light grey background"
+   "editTail": "Bright orange lower body below the windows and a white upper body and roof, with a thin orange stripe above the windows. No text, no letters, no numbers, no logos, no people. Whole bus in frame with margin, four wheels on the ground, plain light grey background",
+   "mirror": true,
+   "glow": [
+    {
+     "ax": [
+      0.55,
+      1.1
+     ],
+     "y": [
+      0.75,
+      1.02
+     ],
+     "z": [
+      4.2,
+      9
+     ],
+     "face": "front",
+     "lum": 0.55,
+     "sat": 0.3,
+     "k": 1
+    },
+    {
+     "ax": [
+      1.1,
+      1.42
+     ],
+     "y": [
+      0.75,
+      1.05
+     ],
+     "z": [
+      -9,
+      -4.3
+     ],
+     "face": "back",
+     "k": 0.85
+    },
+    {
+     "ax": [
+      1.1,
+      1.4
+     ],
+     "y": [
+      1.38,
+      1.5
+     ],
+     "z": [
+      -9,
+      -4.3
+     ],
+     "face": "back",
+     "hot": true,
+     "k": 0.7
+    }
+   ],
+   "labels": [
+    {
+     "from": "right",
+     "to": "left",
+     "flip": false,
+     "z": [
+      -1.58,
+      2.235
+     ],
+     "y": [
+      1.25,
+      1.64
+     ],
+     "dz": 0.45,
+     "cut": [
+      [
+       1.9,
+       1.25
+      ],
+      [
+       2.235,
+       1.285
+      ]
+     ],
+     "cutTo": [
+      [
+       2.45,
+       1.26
+      ],
+      [
+       2.75,
+       1.4
+      ]
+     ]
+    },
+    {
+     "from": "right",
+     "to": "right",
+     "z": [
+      -1.58,
+      2.235
+     ],
+     "y": [
+      1.25,
+      1.64
+     ],
+     "cut": [
+      [
+       1.9,
+       1.25
+      ],
+      [
+       2.235,
+       1.285
+      ]
+     ]
+    }
+   ]
   },
   {
    "id": "traffic-ambulance",
@@ -2151,7 +2715,113 @@
    "name": "Скорая",
    "from": "taxi-palma#3",
    "edit": "a 1980s American ambulance seen from the front left corner: a short-hood van cab with a tall square box rear module, a wide red stripe along both sides of the box, a big red cross on the side of the box, a long low red and white emergency light bar across the cab roof and small red lights at the top corners of the box",
-   "editTail": "White body with a red stripe. No text, no letters, no numbers, no logos, no people. Whole vehicle in frame with margin, four wheels on the ground, plain light grey background"
+   "editTail": "White body with a red stripe. No text, no letters, no numbers, no logos, no people. Whole vehicle in frame with margin, four wheels on the ground, plain light grey background",
+   "front": "+x",
+   "glow": [
+    {
+     "ax": [
+      0.55,
+      0.88
+     ],
+     "y": [
+      0.7,
+      1.0
+     ],
+     "z": [
+      2.2,
+      9
+     ],
+     "face": "front",
+     "lum": 0.55,
+     "k": 1
+    },
+    {
+     "ax": [
+      0,
+      0.8
+     ],
+     "y": [
+      1.95,
+      2.12
+     ],
+     "z": [
+      0.95,
+      1.4
+     ],
+     "k": 0.9
+    },
+    {
+     "y": [
+      2.08,
+      2.45
+     ],
+     "hot": true,
+     "k": 0.8
+    },
+    {
+     "z": [
+      -9,
+      -2.3
+     ],
+     "y": [
+      0.5,
+      0.95
+     ],
+     "hot": true,
+     "k": 0.85
+    }
+   ],
+   "labels": [
+    {
+     "erase": true,
+     "to": "right",
+     "z": [
+      -2.15,
+      0.11
+     ],
+     "y": [
+      1.4,
+      2.32
+     ]
+    },
+    {
+     "erase": true,
+     "to": "right",
+     "z": [
+      -2.42,
+      -2.15
+     ],
+     "y": [
+      1.4,
+      2.09
+     ]
+    },
+    {
+     "from": "left",
+     "to": "right",
+     "flip": false,
+     "z": [
+      -1.4,
+      0.11
+     ],
+     "y": [
+      1.4,
+      2.25
+     ]
+    },
+    {
+     "from": "left",
+     "to": "right",
+     "z": [
+      -2.42,
+      -0.83
+     ],
+     "y": [
+      1.56,
+      2.02
+     ]
+    }
+   ]
   },
   {
    "id": "pr-busstop",

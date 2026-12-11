@@ -21,7 +21,8 @@
       ],
       "concept": "7d2d3399-5062-4736-b59c-0c13a1e487db",
       "pick": 2,
-      "model": "3fd133fb-fe09-46ec-ad2d-4c7b1ec844d7"
+      "model": "a6a2b57f-8793-49a4-befa-394f708462af",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 1 — выбор владельца 11.12.2026"
     },
     "taxi-marina": {
       "concepts": [
@@ -39,7 +40,8 @@
         }
       ],
       "concept": "3e95db22-5269-4ca7-b937-4806651a4ef1",
-      "model": "b0f0a4c6-b564-4233-82ff-daf84c248716"
+      "model": "0e71b179-4321-4b93-b7b1-0bd9a71a25cc",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 2 — выбор владельца 11.12.2026"
     },
     "taxi-palma": {
       "concepts": [
@@ -57,7 +59,8 @@
         }
       ],
       "concept": "54db9d9f-b862-4293-950e-66abcd2b8f60",
-      "model": "59c16956-9896-47cf-bbd2-9ceff8f7c12f"
+      "model": "7b36b52e-cc3e-4ed5-abb5-faa925db1178",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 1 — выбор владельца 11.12.2026"
     },
     "traffic-conv": {
       "concepts": [
@@ -67,7 +70,8 @@
         }
       ],
       "concept": "2d6995ad-c331-43c7-887e-e9fab2c0f59c",
-      "model": "340b5ab1-8704-41ff-8cca-d97ceffcb78a"
+      "model": "3bb9235b-05ca-464b-8c78-654def619b85",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 2 — выбор владельца 11.12.2026"
     },
     "traffic-van": {
       "concepts": [
@@ -77,7 +81,8 @@
         }
       ],
       "concept": "e89315a0-e7b8-4e58-8cd8-42818438c2ea",
-      "model": "9ed8f48c-7aaa-4c2c-8ed3-2abb751c4d3b"
+      "model": "0ea49571-8cdc-4b63-a34f-aab5efa3c1c9",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 1 — выбор владельца 11.12.2026"
     },
     "traffic-sedan": {
       "concepts": [
@@ -87,7 +92,8 @@
         }
       ],
       "concept": "b8b74daa-6ec6-4526-b401-f077ee1ebf57",
-      "model": "a8083ded-0d11-47c6-beba-02540174a176"
+      "model": "401f5ae7-5785-47bc-beb9-455f0983c69e",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 1 — выбор владельца 11.12.2026"
     },
     "traffic-hatch": {
       "concepts": [
@@ -105,7 +111,8 @@
         }
       ],
       "concept": "7abe9cbe-8984-48c5-9279-4dac8965f043",
-      "model": "f70955f9-776b-4ef0-bf15-7fbd569f293f"
+      "model": "849c4826-0308-49b0-bba6-fa8686489e3d",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 2 — выбор владельца 11.12.2026"
     },
     "traffic-coupe": {
       "concepts": [
@@ -115,7 +122,8 @@
         }
       ],
       "concept": "3a8ceafd-f95f-41ae-bc55-d6a238f32827",
-      "model": "a31e4bf1-07de-4d4c-9b21-26746b8a7e05"
+      "model": "0f38e9a2-cd7e-4a7d-b60c-84f02e678471",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 2 — выбор владельца 11.12.2026"
     },
     "lm-rio": {
       "concepts": [
@@ -424,7 +432,8 @@
         }
       ],
       "concept": "0330bff3-2e6e-4129-8174-f912372b6ac0",
-      "model": "81a8289f-8f94-43c2-b3d3-44557dfee7ab"
+      "model": "8b38361e-a5bc-4815-a374-ab77741cd44f",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 1 — выбор владельца 11.12.2026"
     },
     "taxi-bahia": {
       "concepts": [
@@ -442,7 +451,8 @@
         }
       ],
       "concept": "665f5e85-f7fc-4226-ae11-89ad466eea3b",
-      "model": "c176c772-5d53-4877-aad5-405291177d6b"
+      "model": "c6d09bcb-7b18-4af8-94bb-d1c13dfa9bc1",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 2 — выбор владельца 11.12.2026"
     },
     "taxi-canela": {
       "concepts": [
@@ -468,7 +478,8 @@
         }
       ],
       "concept": "880985bb-5d63-4f3c-a410-e8ec58158886",
-      "model": "421f3174-58c2-4f85-a34e-d9b9deb569c3"
+      "model": "59721107-a595-4e42-b132-c0ee02bc1776",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 2 — выбор владельца 11.12.2026"
     },
     "taxi-noche": {
       "concepts": [
@@ -490,7 +501,8 @@
         }
       ],
       "concept": "c578a690-ed33-444f-8db9-d3a17f0e4eda",
-      "model": "6a7c2f01-e4d0-4d96-bba5-d902e7c057fb"
+      "model": "6dc9893a-9f9c-49b8-876d-5ecbe2427508",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 2 — выбор владельца 11.12.2026"
     },
     "lm-dealer2": {
       "concepts": [
@@ -666,7 +678,8 @@
       ],
       "concept": "b34aff53-3b9b-47d2-9e3a-b3cadd1a86e0",
       "pick": 2,
-      "model": "7919c646-78ac-44d5-b501-7e85552a0784"
+      "model": "dba5bcaf-d599-4664-ba2f-e3a741afe9ee",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 1 — выбор владельца 11.12.2026"
     },
     "pr-busstop": {
       "concepts": [
@@ -692,7 +705,8 @@
       ],
       "concept": "9d631a1b-0346-4e98-b668-9cebd1c38a26",
       "pick": 0,
-      "model": "30c553a5-785b-4100-9b04-4d3fdd2d4af7"
+      "model": "6e256d98-398b-4ac8-b512-108842840ff0",
+      "conceptSrc": "концепт GPT Image (ElevenLabs), вариант 1 — выбор владельца 11.12.2026"
     },
     "st-bench": {
       "concepts": [
@@ -2459,6 +2473,118 @@
       "type": "image_to_model",
       "task": "e4bb9903-67a2-4318-8d04-d45a5f07beb5",
       "credits": 40
+    },
+    {
+      "at": "2026-12-11T06:27:08.525Z",
+      "label": "taxi-palma модель",
+      "type": "image_to_model",
+      "task": "7b36b52e-cc3e-4ed5-abb5-faa925db1178",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:30:08.305Z",
+      "label": "taxi-noche модель",
+      "type": "image_to_model",
+      "task": "6dc9893a-9f9c-49b8-876d-5ecbe2427508",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:30:11.968Z",
+      "label": "taxi-costa модель",
+      "type": "image_to_model",
+      "task": "a6a2b57f-8793-49a4-befa-394f708462af",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:30:12.249Z",
+      "label": "taxi-marina модель",
+      "type": "image_to_model",
+      "task": "0e71b179-4321-4b93-b7b1-0bd9a71a25cc",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:30:15.942Z",
+      "label": "taxi-canela модель",
+      "type": "image_to_model",
+      "task": "59721107-a595-4e42-b132-c0ee02bc1776",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:32:00.095Z",
+      "label": "traffic-sedan модель",
+      "type": "image_to_model",
+      "task": "401f5ae7-5785-47bc-beb9-455f0983c69e",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:32:11.772Z",
+      "label": "traffic-van модель",
+      "type": "image_to_model",
+      "task": "0ea49571-8cdc-4b63-a34f-aab5efa3c1c9",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:32:16.275Z",
+      "label": "traffic-hatch модель",
+      "type": "image_to_model",
+      "task": "849c4826-0308-49b0-bba6-fa8686489e3d",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:32:24.915Z",
+      "label": "taxi-bahia модель",
+      "type": "image_to_model",
+      "task": "927276d9-42a8-4e1c-94cb-cd016ab08852",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:33:43.500Z",
+      "label": "traffic-conv модель",
+      "type": "image_to_model",
+      "task": "b0998055-9128-4c0a-a579-6bc2d3cf32d5",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:34:15.503Z",
+      "label": "traffic-coupe модель",
+      "type": "image_to_model",
+      "task": "0f38e9a2-cd7e-4a7d-b60c-84f02e678471",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:34:37.247Z",
+      "label": "traffic-police модель",
+      "type": "image_to_model",
+      "task": "8b38361e-a5bc-4815-a374-ab77741cd44f",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:34:53.881Z",
+      "label": "traffic-bus модель",
+      "type": "image_to_model",
+      "task": "dba5bcaf-d599-4664-ba2f-e3a741afe9ee",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:35:32.471Z",
+      "label": "traffic-ambulance модель",
+      "type": "image_to_model",
+      "task": "6e256d98-398b-4ac8-b512-108842840ff0",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:51:09.553Z",
+      "label": "traffic-conv модель",
+      "type": "image_to_model",
+      "task": "3bb9235b-05ca-464b-8c78-654def619b85",
+      "credits": 60
+    },
+    {
+      "at": "2026-12-11T06:51:22.054Z",
+      "label": "taxi-bahia модель",
+      "type": "image_to_model",
+      "task": "c6d09bcb-7b18-4af8-94bb-d1c13dfa9bc1",
+      "credits": 60
     }
   ]
 }

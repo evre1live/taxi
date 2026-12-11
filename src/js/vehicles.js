@@ -12,12 +12,13 @@ export const CARS = {
   marina: { id: 'marina', name: 'Marina S', kind: 'wagon', seats: 4, kmh: 150, price: 600, lvl: 3, body: 0x86c9b0, roof: C.taxiRoof, vmax: 19.0, acc: 7.2, brake: 13.5, grip: 7.6, len: 4.75, wid: 1.8, energy: 'fuel', tank: 40, range: 8400, bat: 0, erange: 0 },
   costa: { id: 'costa', name: 'Costa XL', kind: 'van', seats: 6, kmh: 140, price: 950, lvl: 5, body: 0xf58fa0, roof: C.taxiRoof, vmax: 17.8, acc: 6.8, brake: 13.0, grip: 7.2, len: 4.9, wid: 1.9, energy: 'fuel', tank: 46, range: 7400, bat: 0, erange: 0 },
   // Свои модели (Tripo) с заводской краской в текстуре. dims — размеры кузова для физики, когда он не совпадает с параметрическим kind
+  // (у моделей этапа 12.5 — настоящая длина модели из манифеста: она подогнана по ширине, а не растянута до кузова из кода)
   // электроседан: самый резвый и дальнобойный из машин на батарее
-  noche: { id: 'noche', name: 'Noche EV', kind: 'sedan', dims: { L0: -2.3, L1: 2.35, W: 1.82 }, seats: 4, kmh: 175, price: 1200, lvl: 7, body: 0x1d1d24, roof: C.taxiRoof, vmax: 20.6, acc: 9.6, brake: 14.4, grip: 8.0, len: 4.65, wid: 1.82, energy: 'ev', tank: 0, range: 0, bat: 48, erange: 8400 },
+  noche: { id: 'noche', name: 'Noche EV', kind: 'sedan', dims: { L0: -2.23, L1: 2.28, W: 1.82 }, seats: 4, kmh: 175, price: 1200, lvl: 7, body: 0x1d1d24, roof: C.taxiRoof, vmax: 20.6, acc: 9.6, brake: 14.4, grip: 8.0, len: 4.51, wid: 1.82, energy: 'ev', tank: 0, range: 0, bat: 48, erange: 8400 },
   // гибридный кроссовер: шесть мест, батарея на город и бак на дальнюю дорогу
-  canela: { id: 'canela', name: 'Canela Hybrid', kind: 'van', dims: { L0: -2.45, L1: 2.47, W: 1.94 }, seats: 6, kmh: 165, price: 1500, lvl: 9, body: 0xb98a66, roof: C.taxiRoof, vmax: 19.8, acc: 8.4, brake: 14.0, grip: 7.8, len: 4.92, wid: 1.94, energy: 'hybrid', tank: 40, range: 9600, bat: 14, erange: 2800 },
+  canela: { id: 'canela', name: 'Canela Hybrid', kind: 'van', dims: { L0: -2.23, L1: 2.25, W: 1.94 }, seats: 6, kmh: 165, price: 1500, lvl: 9, body: 0xb98a66, roof: C.taxiRoof, vmax: 19.8, acc: 8.4, brake: 14.0, grip: 7.8, len: 4.48, wid: 1.94, energy: 'hybrid', tank: 40, range: 9600, bat: 14, erange: 2800 },
   // электроминивэн: шесть мест, самая большая батарея, мягкий ход
-  bahia: { id: 'bahia', name: 'Bahia EV', kind: 'van', dims: { L0: -2.52, L1: 2.52, W: 1.96 }, seats: 6, kmh: 160, price: 1800, lvl: 11, body: 0x1d1d24, roof: C.taxiRoof, vmax: 19.4, acc: 8.6, brake: 13.8, grip: 7.5, len: 5.04, wid: 1.96, energy: 'ev', tank: 0, range: 0, bat: 64, erange: 9600 },
+  bahia: { id: 'bahia', name: 'Bahia EV', kind: 'van', dims: { L0: -2.39, L1: 2.39, W: 1.96 }, seats: 6, kmh: 160, price: 1800, lvl: 11, body: 0x1d1d24, roof: C.taxiRoof, vmax: 19.4, acc: 8.6, brake: 13.8, grip: 7.5, len: 4.78, wid: 1.96, energy: 'ev', tank: 0, range: 0, bat: 64, erange: 9600 },
 };
 export const CAR_ORDER = ['palma', 'marina', 'costa', 'noche', 'canela', 'bahia'];
 // сняты с продажи 7 декабря 2026 (по просьбе владельца игры): у кого были — цена и улучшения возвращаются деньгами

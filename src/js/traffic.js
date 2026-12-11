@@ -8,10 +8,11 @@ import { carMaterials, DYN } from './car.js';
 import { model, carMat, repaint, sigUniforms, lampGlow, glassMat, carSeats, lodOf } from './models.js';
 import { C } from './config.js';
 
-// модели из Tripo и цвета, в которые их красим; порядок — как машины выходят на улицы
+// модели из Tripo и цвета, в которые их красим (null — заводской цвет модели: розовый фургон «Flamingo Express», бирюзовый кабриолет…);
+// порядок — как машины выходят на улицы
 const LOOKS = [
-  ['traffic-sedan', C.carPurple], ['traffic-hatch', C.carMint], ['traffic-van', C.carWhite], ['traffic-conv', C.carPink], ['traffic-coupe', C.carRed], ['traffic-sedan', C.carTeal],
-  ['traffic-hatch', 0xffd98a], ['traffic-sedan', C.carCream], ['traffic-van', 0x7fb5d0], ['traffic-coupe', 0xfff0d6], ['traffic-conv', 0xffd98a], ['traffic-hatch', C.carBlue], ['traffic-sedan', 0xf5a8c8],
+  ['traffic-sedan', C.carPurple], ['traffic-hatch', C.carMint], ['traffic-van', null], ['traffic-conv', null], ['traffic-coupe', null], ['traffic-sedan', null],
+  ['traffic-hatch', null], ['traffic-sedan', C.carCream], ['traffic-van', 0x7fb5d0], ['traffic-coupe', 0xfff0d6], ['traffic-conv', C.carPink], ['traffic-hatch', C.carBlue], ['traffic-sedan', 0xf5a8c8],
 ];
 
 const other = (e, n) => e.a === n ? e.b : e.a;
@@ -56,12 +57,12 @@ export class Traffic {
       if (pm) this.copProto = { model: 'traffic-police', geo: pm.geo, ...lodOf(pm), glass: pm.glassGeo, tex: pm.tex, meta: pm.meta, len: pm.meta.L1 - pm.meta.L0, wid: pm.meta.W, L1: pm.meta.L1, L0: pm.meta.L0, H: pm.meta.H };
       else if (sd && this.protos[0] && this.protos[0].tex) this.copProto = { model: 'traffic-sedan', geo: sd.geo, ...lodOf(sd), glass: sd.glassGeo, tex: repaint(sd.tex, sd.meta.paint, 0xf7f2ea), meta: sd.meta, len: sd.meta.L1 - sd.meta.L0, wid: sd.meta.W, L1: sd.meta.L1, L0: sd.meta.L0, H: sd.meta.H };
       else { const c = carSolid(TRAFFIC_LOOKS[0][0], 0xf7f2ea); this.copProto = { geo: c.b.build(), mat: M.sharedMat, len: c.S.L1 - c.S.L0, wid: c.S.W, L1: c.S.L1, L0: c.S.L0, H: 1.5 }; } }
-    // в кабриолете из Tripo пусто — сажаем двоих, как в прежней машине из кода
-    const pb = new Batch();
+    // в кабриолете из Tripo пусто — сажаем двоих, как в прежней машине из кода (когда людей-моделей нет); место — по передним сиденьям модели
+    const pb = new Batch(), cvS = (model('traffic-conv') || { meta: {} }).meta.seats3d, pz = cvS ? cvS[0][0] - 0.39 : -0.15, py = cvS ? cvS[0][1] - 0.64 : 0;
     for (const [sx, hair, shirt, skin] of [[0.38, 0x4a3024, 0xfff6ea, 0xc98a6a], [-0.38, 0x2a1c1c, 0xff5a8a, 0xe0a888]]) {
-      pb.box(sx, 0.84, -0.15, 0.42, 0.32, 0.22, shirt, { f: 63 });
-      pb.ball(sx, 1.28, -0.13, 0.125, 0.135, 0.125, skin, { ws: 7, hs: 5 });
-      pb.ball(sx, 1.335, -0.165, 0.135, 0.115, 0.145, hair, { ws: 7, hs: 4 });
+      pb.box(sx, 0.84 + py, pz, 0.42, 0.32, 0.22, shirt, { f: 63 });
+      pb.ball(sx, 1.28 + py, pz + 0.02, 0.125, 0.135, 0.125, skin, { ws: 7, hs: 5 });
+      pb.ball(sx, 1.335 + py, pz - 0.015, 0.135, 0.115, 0.145, hair, { ws: 7, hs: 4 });
     }
     const peopleGeo = pb.build();
     this.M = M; this.GM = GM; this.peopleGeo = peopleGeo; this.scene = scene; // для машин, которые появятся позже (автопарк, этап 11.7)
@@ -86,7 +87,7 @@ export class Traffic {
       const spin = P.tex && P.meta && P.meta.wheelTris && P.geo.attributes.aWheel ? { uWheelC: { value: P.wc || (P.wc = P.meta.wheels.map((w, i) => new THREE.Vector4(w[0], w[1], w[2], i < 2 ? 1 : 0))) }, uSpin: { value: new THREE.Vector2() } } : null;
       const mesh = new THREE.Mesh(P.geo, P.tex ? carMat(P.tex, {}, null, -1, sig, null, null, spin) : P.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.renderOrder = DYN; scene.add(mesh);
       if (P.geoLo) mesh.userData.lod = { hi: P.geo, lo: P.geoLo, E: P.lodE }; // вдали — облегчённая сетка (этап 12.1)
-      { const sg = new THREE.PlaneGeometry(P.wid + 1.5, P.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0.035, (P.L0 + P.L1) / 2); const blob = new THREE.Mesh(sg, M.blobMat); blob.renderOrder = 1; mesh.add(blob); if (sig) mesh.add(lampGlow(P.L0, P.L1, P.wid, sig, 0.85)); }
+      { const sg = new THREE.PlaneGeometry(P.wid + 1.5, P.len + 1.7); sg.rotateX(-Math.PI / 2); sg.translate(0, 0.035, (P.L0 + P.L1) / 2); const blob = new THREE.Mesh(sg, M.blobMat); blob.renderOrder = 1; mesh.add(blob); if (sig) mesh.add(lampGlow(P.L0, P.L1, P.wid, sig, 0.85, P.meta && P.meta.lampH)); }
       let boxPeople = null;
       if (P.model === 'traffic-conv') { const pp = boxPeople = new THREE.Mesh(peopleGeo, M.sharedMat); pp.renderOrder = DYN; mesh.add(pp); }
       if (P.glass) { const gl = new THREE.Mesh(P.glass, GM); gl.renderOrder = DYN; mesh.add(gl); }

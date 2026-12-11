@@ -104,6 +104,20 @@ def read_glb(path):
     return P, N, UV, IDX, img
 
 
+def read_normal(path):
+    """Карта нормалей первого материала (glTF: нормали в пространстве касательных, зелёный — вверх по v) или None."""
+    data = open(path, 'rb').read()
+    n = struct.unpack('<I', data[12:16])[0]; js = json.loads(data[20:20 + n])
+    off = 20 + n; ln = struct.unpack('<I', data[off:off + 4])[0]; bin_ = data[off + 8:off + 8 + ln]
+    for mat in js.get('materials', []):
+        t = mat.get('normalTexture')
+        if t is None: continue
+        tx = js['textures'][t['index']]; src = tx.get('source', tx.get('extensions', {}).get('EXT_texture_webp', {}).get('source'))
+        bv = js['bufferViews'][js['images'][src]['bufferView']]; o = bv.get('byteOffset', 0)
+        img = Image.open(io.BytesIO(bin_[o:o + bv['byteLength']])); img.load(); return img
+    return None
+
+
 def sample(img_arr, uv):
     """Цвет текстуры в точках uv (v в glTF идёт сверху вниз)."""
     h, w = img_arr.shape[:2]
@@ -222,12 +236,80 @@ def wheels_of(P, N, IDX, hw):
     return out, wr, pieces
 
 
-def raster(pos_map, hit, uv3, p3):
-    """Записывает в карту положений (h×w×3) точки треугольника: uv3 — в пикселях текстуры, p3 — вершины в метрах."""
+def split_wheels(P, N, UV, IDX, wheels, pieces):
+    """Колёса, слитые с кузовом, становятся колёсами-деталями (этап 12.5: у подробных моделей Tripo сетка часто цельная).
+    Из кузова вырезается цилиндр колеса (радиус протектора + 12 мм, ширина + 15 мм — те же мерки, по которым игра раньше вырезала
+    слитое колесо в шейдере). Колесом становится нижняя половина цилиндра и её отражение наверх: верх колеса в модели прикрыт крылом
+    и сращён с аркой — его кусочки крутились бы вместе с колесом; у отражения шов совпадает сам собой. Треугольники на границе
+    режутся: по ширине и по высоте оси — точно, по кругу — касательной плоскостью (треугольники мелкие).
+    Так колёса крутятся и у машин потока (там колесо поворачивает шейдер по номеру детали), а у такси не нужна вырезка в шейдере.
+    → P, N, UV, IDX, pieces (номера треугольников каждого колеса)"""
+    A = np.concatenate([P, N, UV], 1).astype(np.float64)   # вершина: x y z nx ny nz u v
+    nv0 = len(A); new_v = []
+
+    def clip(poly, d):   # часть многоугольника, где d >= 0
+        out = []
+        for i in range(len(poly)):
+            a, b, da, db = poly[i], poly[(i + 1) % len(poly)], d[i], d[(i + 1) % len(poly)]
+            if da >= 0: out.append(a)
+            if (da >= 0) != (db >= 0): out.append(a + (b - a) * (da / (da - db)))
+        return out
+
+    def fan(poly, flip=False):   # многоугольник → треугольники веером (вершины новые; одинаковые склеит запись сетки)
+        if len(poly) < 3: return []
+        base = nv0 + len(new_v); new_v.extend(poly)
+        return [[base, base + i + 1, base + i] if flip else [base, base + i, base + i + 1] for i in range(1, len(poly) - 1)]
+
+    keep = np.ones(len(IDX), bool); body_new = []; wheel_new = {}
+    MIR, SH = np.array([1, -1, 1, 1, -1, 1, 1, 1.0]), np.zeros(8)
+    for k, w in enumerate(wheels):
+        if pieces[k] is not None: continue
+        wx, cy, cz, r, hw = w; R = r + 0.012; X0, X1 = wx - hw - 0.015, wx + hw + 0.015
+        T = A[IDX]
+        rad = np.hypot(T[:, :, 1] - cy, T[:, :, 2] - cz)
+        vin = (T[:, :, 0] > X0) & (T[:, :, 0] < X1) & (rad < R)
+        cand = np.flatnonzero(vin.any(1) & keep)
+        mark = len(new_v); bt, wt = [], []; SH[1] = 2 * cy
+        for t in cand:
+            poly = [T[t, i] for i in range(3)]
+            if not vin[t].all():
+                c = np.mean(poly, 0); u = np.array([c[1] - cy, c[2] - cz]); u /= max(1e-9, float(np.hypot(u[0], u[1])))
+                rd = lambda q: [(v[1] - cy) * u[0] + (v[2] - cz) * u[1] - R for v in q]   # noqa: E731, B023
+                bt += fan(clip(poly, [X0 - v[0] for v in poly]))             # кузову — всё, что вне цилиндра
+                rest = clip(poly, [v[0] - X0 for v in poly])
+                bt += fan(clip(rest, [v[0] - X1 for v in rest]))
+                mid = clip(rest, [X1 - v[0] for v in rest])
+                bt += fan(clip(mid, rd(mid)))
+                poly = clip(mid, [-x for x in rd(mid)])
+            low = clip(poly, [cy - v[1] for v in poly]) if len(poly) >= 3 else []   # колесу — нижняя половина и её отражение
+            if len(low) >= 3: wt += fan(low) + fan([v * MIR + SH for v in low], flip=True)
+        if len(wt) < 40:   # колеса тут не нашлось — оставляем как было (игра вырежет цилиндр сама)
+            del new_v[mark:]; print(f'  колесо {k}: в нижней половине цилиндра пусто — деталью не стало'); continue
+        keep[cand] = False; body_new += bt; wheel_new[k] = wt
+    if not wheel_new: return P, N, UV, IDX, pieces
+    A2 = np.concatenate([A, np.array(new_v)]) if new_v else A
+    old = np.flatnonzero(keep); remap = -np.ones(len(IDX), np.int64); remap[old] = np.arange(len(old))
+    parts = [IDX[old].astype(np.int64)] + ([np.array(body_new, np.int64)] if body_new else []); n = len(old) + len(body_new)
+    pieces2 = []
+    for k in range(4):
+        if k in wheel_new:
+            wt = np.array(wheel_new[k], np.int64); parts.append(wt); pieces2.append(np.arange(n, n + len(wt))); n += len(wt)
+            print(f'  колесо {k}: стало деталью — {len(wt)} треугольников (нижняя половина и отражение)')
+        else: pieces2.append(remap[pieces[k]][remap[pieces[k]] >= 0] if pieces[k] is not None else None)
+    Nn = A2[:, 3:6] / np.maximum(np.linalg.norm(A2[:, 3:6], axis=1, keepdims=True), 1e-9)
+    return A2[:, 0:3].astype(P.dtype), Nn.astype(N.dtype), A2[:, 6:8].astype(UV.dtype), np.concatenate(parts), pieces2
+
+
+def raster(pos_map, hit, uv3, p3, nmap=None, nrm=None):
+    """Записывает в карту положений (h×w×3) точки треугольника: uv3 — в пикселях текстуры, p3 — вершины в метрах.
+    nmap, nrm — заодно карта нормалей: в те же точки пишется нормаль грани."""
     h, w = hit.shape
     x0, y0 = np.floor(uv3.min(0)).astype(int); x1, y1 = np.ceil(uv3.max(0)).astype(int)
     x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, w - 1), min(y1, h - 1)
     if x1 < x0 or y1 < y0: return
+    # треугольник-щепка через весь лист (его точки на разных краях развёртки) метил бы чужие места — пропускаем
+    (ax_, ay_), (bx_, by_), (cx_, cy_) = uv3
+    if (x1 - x0 + 1) * (y1 - y0 + 1) > max(3000.0 * (w / 1024.0) ** 2, 40.0 * abs((bx_ - ax_) * (cy_ - ay_) - (cx_ - ax_) * (by_ - ay_))): return
     xs, ys = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
     (ax, ay), (bx, by), (cx, cy) = uv3
     d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
@@ -238,6 +320,161 @@ def raster(pos_map, hit, uv3, p3):
     sub = pos_map[y0:y1 + 1, x0:x1 + 1]
     sub[inside] = (l1[..., None] * p3[0] + l2[..., None] * p3[1] + l3[..., None] * p3[2])[inside]
     hit[y0:y1 + 1, x0:x1 + 1][inside] = True
+    if nmap is not None: nmap[y0:y1 + 1, x0:x1 + 1][inside] = nrm
+
+
+def hsv_of(a):
+    """Цвета …×3 (0…1) → тон в градусах, насыщенность, яркость."""
+    mx, mn = a.max(-1), a.min(-1); d = mx - mn; dd = np.maximum(d, 1e-6)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    h = np.where(mx == r, ((g - b) / dd) % 6, np.where(mx == g, (b - r) / dd + 2, (r - g) / dd + 4)) * 60
+    return h, d / np.maximum(mx, 1e-3), mx
+
+
+def ink_alpha(G, bg):
+    """Насколько точка — «чернила» надписи на ровном фоне bg (0…1): другой тон, другая насыщенность или светлее фона.
+    Темнее фона того же тона (швы дверей, тени) — не чернила: их перенос и стирание не трогают."""
+    h, s, v = hsv_of(G); hb, sb, vb = [float(x) for x in hsv_of(np.asarray(bg, np.float32))]
+    dh = np.abs((h - hb + 180) % 360 - 180)
+    a = np.maximum((np.abs(s - sb) - 0.10) / 0.15, (v - vb - 0.07) / 0.12)
+    if sb > 0.25: a = np.maximum(a, np.where(s > 0.25, (dh - 22) / 15, 0))
+    return np.clip(a, 0, 1).astype(np.float32)
+
+
+def face_grid(rgbf, pm, hit, nm, axis, side, ur, vr, wr, res):
+    """Грань машины в рамке, вид без перспективы. axis 0 — борт (смотрим вдоль X): по горизонтали z, по вертикали y;
+    axis 2 — перёд или зад (вдоль Z): по горизонтали x. side — с какой стороны (+1 или −1). ur — рамка по горизонтали,
+    vr — по высоте, wr — по глубине (или None). → сетка (h×w×3, сверху вниз), маска «есть данные», точки текстуры в рамке, их столбцы и строки."""
+    ua = 2 if axis == 0 else 0
+    q = hit & (nm[:, :, axis] * side > 0.45) & (pm[:, :, ua] >= ur[0]) & (pm[:, :, ua] <= ur[1]) & (pm[:, :, 1] >= vr[0]) & (pm[:, :, 1] <= vr[1])
+    q &= (pm[:, :, axis] * side > 0) if wr is None else ((pm[:, :, axis] >= wr[0]) & (pm[:, :, axis] <= wr[1]))
+    w, h = int(round((ur[1] - ur[0]) / res)) + 1, int(round((vr[1] - vr[0]) / res)) + 1
+    fu = (pm[:, :, ua][q] - ur[0]) / res; fv = (vr[1] - pm[:, :, 1][q]) / res
+    iu = np.clip(np.round(fu).astype(int), 0, w - 1); iv = np.clip(np.round(fv).astype(int), 0, h - 1)
+    order = np.argsort(pm[:, :, axis][q] * side, kind='stable')   # наружная поверхность пишется последней — она и видна
+    G = np.zeros((h, w, 3), np.float32); ok = np.zeros((h, w), bool)
+    G[iv[order], iu[order]] = rgbf[q][order]; ok[iv, iu] = True
+    if (~ok).any() and ok.any():
+        import cv2
+        G8 = cv2.inpaint(np.clip(G * 255, 0, 255).astype(np.uint8), (~ok).astype(np.uint8), 2, cv2.INPAINT_NS).astype(np.float32) / 255
+        G[~ok] = G8[~ok]
+    return G, ok, q, fu, fv
+
+
+def face_sel(pm, hit, nm, axis, side, ur, vr, wr, res, nmin=0.45):
+    """Точки текстуры грани в рамке и их место на сетке (столбец, строка — дробные). nmin — насколько грань должна смотреть наружу."""
+    ua = 2 if axis == 0 else 0
+    q = hit & (nm[:, :, axis] * side > nmin) & (pm[:, :, ua] >= ur[0]) & (pm[:, :, ua] <= ur[1]) & (pm[:, :, 1] >= vr[0]) & (pm[:, :, 1] <= vr[1])
+    q &= (pm[:, :, axis] * side > 0) if wr is None else ((pm[:, :, axis] >= wr[0]) & (pm[:, :, axis] <= wr[1]))
+    return q, (pm[:, :, ua][q] - ur[0]) / res, (vr[1] - pm[:, :, 1][q]) / res
+
+
+def grid_put(rgb, q, fu, fv, Gn, changed, flat=None):
+    """Сетку грани — обратно в текстуру (только там, где она менялась). flat — карта «здесь рельеф уже не тот»: изменённые точки
+    помечаются, и в карте нормалей на их месте будет гладко (у Tripo всё нарисованное ещё и выдавлено рельефом)."""
+    h, w = changed.shape
+    u0 = np.clip(np.floor(fu).astype(int), 0, w - 2); v0 = np.clip(np.floor(fv).astype(int), 0, h - 2)
+    a = np.clip(fu - u0, 0, 1)[:, None]; b = np.clip(fv - v0, 0, 1)[:, None]
+    val = (Gn[v0, u0] * (1 - a) + Gn[v0, u0 + 1] * a) * (1 - b) + (Gn[v0 + 1, u0] * (1 - a) + Gn[v0 + 1, u0 + 1] * a) * b
+    ch = changed[np.clip(np.round(fv).astype(int), 0, h - 1), np.clip(np.round(fu).astype(int), 0, w - 1)]
+    px = rgb[q]; px[ch] = np.clip(val[ch] * 255 + 0.5, 0, 255).astype(np.uint8); rgb[q] = px
+    if flat is not None: f = flat[q]; f[ch] = True; flat[q] = f
+    return int(ch.sum())
+
+
+def label_copy(rgb, pm, hit, nm, lab, T, flat=None):
+    """Надпись с одного борта на другой. Tripo видит машину с одной стороны, а надпись на другом борту выдумывает — выходит
+    неразборчиво. Берём чернила надписи с хорошего борта и ставим на второй, развернув, чтобы читалось; старое стираем.
+    {"from": "left", "to": "right", "z": [..], "y": [..]} — рамка надписи на хорошем борту;
+    "dz", "dy" — сдвиг надписи на втором борту; "toZ", "toY" — рамка, в которой на втором борту стирается старое (иначе — рамка надписи со сдвигом);
+    "cut": [[z, y], [z, y]] — прямая: что ниже неё, не трогаем на обоих бортах (полоса-волна под надписью);
+    "flip": false — без разворота; from == to — разворот надписи на месте (у зеркальной модели)."""
+    import cv2
+    res = float(lab.get('res', 0.003 * 2048 / T))
+    zr, yr = lab['z'], lab['y']; dz, dy = float(lab.get('dz', 0.0)), float(lab.get('dy', 0.0))
+    if 'mid' in lab: dz = 2 * float(lab['mid']) - (zr[0] + zr[1])   # общая ось разворота для нескольких рамок одной надписи
+    if lab.get('erase'):   # только стереть старое в рамке на борту "to"
+        dst = 1 if lab.get('to', 'right') == 'left' else -1
+        Gd, okd, qd, fu, fv = face_grid(rgb.astype(np.float32) / 255, pm, hit, nm, 0, dst, zr, yr, None, res)
+        if okd.sum() < 50: print('  стирание: в рамке пусто', lab); return
+        Ad = ink_alpha(Gd, np.median(Gd[okd], 0) if 'bg' not in lab else np.array(lab['bg'], np.float32))
+        k = max(3, int(round(0.012 / res)) | 1); erase = cv2.dilate((Ad > 0.25).astype(np.uint8), np.ones((k, k), np.uint8))
+        clean = cv2.inpaint(np.clip(Gd * 255, 0, 255).astype(np.uint8), erase, 4, cv2.INPAINT_TELEA).astype(np.float32) / 255
+        n = grid_put(rgb, qd, fu, fv, clean, erase > 0, flat)
+        print(f"  стёрто на борту {lab.get('to', 'right')}: z {zr}, y {yr}, {n} точек текстуры"); return
+    ez = lab.get('toZ', [zr[0] + dz, zr[1] + dz]); ey = lab.get('toY', [yr[0] + dy, yr[1] + dy])
+    ez = [min(ez[0], zr[0] + dz), max(ez[1], zr[1] + dz)]; ey = [min(ey[0], yr[0] + dy), max(ey[1], yr[1] + dy)]
+    src = 1 if lab.get('from', 'left') == 'left' else -1; dst = 1 if lab.get('to', 'right') == 'left' else -1
+    rgbf = rgb.astype(np.float32) / 255
+    Gs, oks, _, _, _ = face_grid(rgbf, pm, hit, nm, 0, src, zr, yr, None, res)
+    Gd, okd, qd, fu, fv = face_grid(rgbf, pm, hit, nm, 0, dst, ez, ey, None, res)
+    if oks.sum() < 50 or okd.sum() < 50: print('  надпись: в рамке пусто', lab); return
+    bgS = np.median(Gs[oks], 0) if 'bg' not in lab else np.array(lab['bg'], np.float32); bgD = np.median(Gd[okd], 0) if 'bg' not in lab else bgS
+    As = ink_alpha(Gs, bgS); Ad = ink_alpha(Gd, bgD)
+    hs, ws = As.shape; hd, wd = Ad.shape
+    def under(zz, yy, key='cut'):   # ниже прямой key: [[z, y], [z, y]]
+        c = lab.get(key)
+        return (yy < c[0][1] + (zz - c[0][0]) * (c[1][1] - c[0][1]) / (c[1][0] - c[0][0])) if c else np.zeros(np.broadcast(zz, yy).shape, bool)
+    zs = zr[0] + np.arange(ws) * res; ysrc = yr[1] - np.arange(hs) * res
+    As[under(zs[None, :], ysrc[:, None])] = 0
+    zd = ez[0] + np.arange(wd) * res; yd = ey[1] - np.arange(hd) * res
+    lowD = under(zd[None, :], yd[:, None], 'cutTo' if 'cutTo' in lab else 'cut')   # "cutTo" — своя прямая для второго борта
+    Ad[lowD] = 0
+    # шов двери, который на хорошем борту пересекает буквы, оставил бы в них просвет — закрываем узкие просветы по горизонтали
+    kc = max(3, int(round(0.016 / res)) | 1); closed = cv2.morphologyEx(As, cv2.MORPH_CLOSE, np.ones((1, kc), np.uint8))
+    gap = (closed - As) > 0.3
+    if gap.any(): Gs = Gs.copy(); Gs[gap] = cv2.inpaint(np.clip(Gs * 255, 0, 255).astype(np.uint8), gap.astype(np.uint8), 2, cv2.INPAINT_TELEA).astype(np.float32)[gap] / 255; As = closed
+    if lab.get('flip', True): Gs, As = Gs[:, ::-1], As[:, ::-1]
+    # надпись — на своё место в рамке второго борта
+    c0 = int(round((zr[0] + dz - ez[0]) / res)); r0 = int(round((ey[1] - (yr[1] + dy)) / res))
+    Af = np.zeros((hd, wd), np.float32); Gf = np.zeros((hd, wd, 3), np.float32)
+    hh, ww = min(hs, hd - r0), min(ws, wd - c0)
+    Af[r0:r0 + hh, c0:c0 + ww] = As[:hh, :ww]; Gf[r0:r0 + hh, c0:c0 + ww] = Gs[:hh, :ww]
+    Af[lowD] = 0
+    k = max(3, int(round(0.012 / res)) | 1)
+    erase = cv2.dilate((Ad > 0.25).astype(np.uint8), np.ones((k, k), np.uint8)); erase[lowD] = 0
+    clean = cv2.inpaint(np.clip(Gd * 255, 0, 255).astype(np.uint8), erase, 4, cv2.INPAINT_TELEA).astype(np.float32) / 255
+    A = cv2.GaussianBlur(Af, (0, 0), 0.6)[..., None]
+    Gn = clean * (1 - A) + Gf * A
+    n = grid_put(rgb, qd, fu, fv, Gn, (erase > 0) | (Af > 0.03), flat)
+    print(f"  надпись {lab.get('from', 'left')} → {lab.get('to', 'right')}: z {zr}, y {yr}, изменено {n} точек текстуры")
+
+
+def text_stamp(rgb, pm, hit, nm, st, T, flat=None):
+    """Слово шрифтом на плоской грани — для таблички «TAXI», если Tripo написал на ней с ошибкой.
+    {"face": "front"|"back", "x": [..], "y": [..], "z": [..], "text": "TAXI", "ink": [r, g, b] (иначе — тёмный цвет самой грани), "fill": 0.8}"""
+    import cv2
+    from PIL import ImageDraw, ImageFont
+    res = float(st.get('res', 0.003 * 2048 / T)) * 0.75
+    side = 1 if st['face'] == 'front' else -1
+    rgbf = rgb.astype(np.float32) / 255
+    G, ok, q, fu, fv = face_grid(rgbf, pm, hit, nm, 2, side, st['x'], st['y'], st['z'], res)
+    if ok.sum() < 30: print('  табличка: в рамке пусто', st); return
+    h, w = ok.shape
+    v = G.max(-1); thr = (np.percentile(v[ok], 15) + np.percentile(v[ok], 85)) / 2
+    light = v >= thr; dark = v < thr
+    if st.get('lightText'): light, dark = dark, light
+    bg = np.median(G[light], 0); ink = np.array(st['ink'], np.float32) / 255 if 'ink' in st else (np.median(G[dark], 0) if dark.sum() > 20 else bg * 0.15)
+    k = max(3, int(round(0.01 / res)) | 1)
+    clean = cv2.inpaint(np.clip(G * 255, 0, 255).astype(np.uint8), cv2.dilate(dark.astype(np.uint8), np.ones((k, k), np.uint8)), 4, cv2.INPAINT_TELEA).astype(np.float32) / 255
+    # слово: по размеру рамки, посередине
+    fill = float(st.get('fill', 0.8)); size = h
+    for _ in range(40):
+        font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', max(6, int(size)))
+        x0, y0, x1, y1 = font.getbbox(st['text'])
+        if (x1 - x0) <= w * fill and (y1 - y0) <= h * fill: break
+        size *= 0.93
+    msk = Image.new('L', (w, h), 0)
+    ImageDraw.Draw(msk).text(((w - (x1 - x0)) / 2 - x0, (h - (y1 - y0)) / 2 - y0), st['text'], font=font, fill=255)
+    A = np.asarray(msk).astype(np.float32)[..., None] / 255
+    if side < 0: A = A[:, ::-1]   # сзади ось X идёт справа налево — слово разворачиваем, чтобы читалось
+    Gn = clean * (1 - A) + ink * A
+    # буквы у Tripo ещё и выпуклые: их боковые стенки тоже красим (иначе старое слово остаётся тёмным контуром)
+    q, fu, fv = face_sel(pm, hit, nm, 2, side, st['x'], st['y'], st['z'], res, -0.3)
+    n = grid_put(rgb, q, fu, fv, Gn, np.ones((h, w), bool), flat)
+    if os.environ.get('CARS_DEBUG'):
+        Image.fromarray(np.clip(np.concatenate([G, clean, Gn], 0) * 255, 0, 255).astype(np.uint8)).resize((w * 3, h * 9), Image.NEAREST).save(os.path.join(os.environ['CARS_DEBUG'], f"stamp-{st['face']}.png"))
+    print(f"  табличка {st['face']}: «{st['text']}», {n} точек текстуры")
 
 
 def glass_band(P, N, UV, IDX, img, hoodY, H, L0, L1, opts):
@@ -347,15 +584,17 @@ def seats_of(P, IDX, belt, roof, L0, L1, W, hood_z0, show=False):
     return rows[:3], prof
 
 
-def paint_of(rgb):
-    """Главный насыщенный цвет текстуры — краска кузова: [тон в градусах, насыщенность, яркость]."""
+def paint_of(rgb, skip=None):
+    """Главный насыщенный цвет текстуры — краска кузова: [тон в градусах, насыщенность, яркость]. skip — точки не в счёт (стёкла, лампы)."""
     a = rgb.reshape(-1, 3).astype(np.float32) / 255
+    if skip is not None: a = a[~skip.reshape(-1)]
     mx, mn = a.max(1), a.min(1); d = mx - mn
     sat = d / np.maximum(mx, 1e-3)
     dd = np.maximum(d, 1e-6)
     h = np.where(mx == a[:, 0], ((a[:, 1] - a[:, 2]) / dd) % 6, np.where(mx == a[:, 1], (a[:, 2] - a[:, 0]) / dd + 2, (a[:, 0] - a[:, 1]) / dd + 4)) * 60
-    q = (sat > 0.45) & (mx > 0.25)
-    hist = np.bincount((h[q] // 4).astype(int) % 90, minlength=90)
+    q = (sat > 0.22) & (mx > 0.3)   # бледная краска (мятная) тоже краска; тёмное и серое — нет
+    hist = np.bincount((h[q] // 4).astype(int) % 90, minlength=90).astype(np.float64)
+    hist = hist + np.roll(hist, 1) + np.roll(hist, -1)   # соседние тона вместе: пик не дробится на границе
     peak = float(hist.argmax() * 4 + 2)
     sel = q & (np.abs((h - peak + 180) % 360 - 180) < 14)
     return [round(float(np.median(h[sel])), 1), round(float(np.median(sat[sel])), 3), round(float(np.median(mx[sel])), 3)]
@@ -382,6 +621,8 @@ def build(m, spec):
     c, s = np.cos(ang), np.sin(ang)
     R = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
     P = P @ R.T; N = N @ R.T
+    if m.get('mirror'):   # зеркально слева направо (двери автобуса — к тротуару); надписи потом разворачиваются ("labels")
+        P[:, 0] *= -1; N[:, 0] *= -1; IDX = IDX[:, [0, 2, 1]]
     # масштаб по длине, колёса на землю, середина по ширине
     k = (L1 - L0) / (P[:, 2].max() - P[:, 2].min())
     P *= k
@@ -390,11 +631,25 @@ def build(m, spec):
     bodyq = P[:, 1] < H * 0.5
     xs = P[bodyq, 0]; P[:, 0] -= (np.percentile(xs, 0.3) + np.percentile(xs, 99.7)) / 2
     xs = P[bodyq, 0]; Wm = float(np.percentile(xs, 99.7) - np.percentile(xs, 0.3))
-    fit = float(np.clip(W / Wm, 0.93, 1.07)) if m.get('fitW', True) else 1.0
-    P[:, 0] *= fit
-    N[:, 0] /= fit; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
-    P[:, 2] += L0 - P[:, 2].min()
+    gd0 = spec.get('groupDefaults', {}).get(m['group'], {})
+    if m.get('by', gd0.get('by', 'length')) == 'width':
+        # модель короче и шире кузова игры (по одной картинке Tripo часто сжимает длину): подгоняем целиком по ширине, без растяжения —
+        # машина выходит короче кузова из KIND, её настоящие L0 и L1 идут в манифест (и в dims машины в src/js/vehicles.js)
+        s2 = W * float(m.get('wide', 1.0)) / Wm
+        P *= s2; Wm *= s2; H *= s2; fit = 1.0
+    else:
+        fit = float(np.clip(W / Wm, 0.93, 1.07)) if m.get('fitW', True) else 1.0
+        P[:, 0] *= fit
+        N[:, 0] /= fit; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    P[:, 2] += (L0 + L1) / 2 - (P[:, 2].min() + P[:, 2].max()) / 2   # середина модели — в середине кузова игры
+    L0, L1 = float(P[:, 2].min()), float(P[:, 2].max())
     wheels, wr, pieces = wheels_of(P, N, IDX, Wm * fit / 2)
+    # колёса, у которых круг протектора нашёлся неверно: "wheelFix": {"front": [y, z, r], "rear": […]} — центр и радиус оси руками
+    for axle, ks in (('front', (0, 1)), ('rear', (2, 3))):
+        fx = m.get('wheelFix', {}).get(axle)
+        if fx:
+            for k_ in ks: wheels[k_][1], wheels[k_][2], wheels[k_][3] = fx[0], fx[1], fx[2]
+    if m.get('wheelFix'): wr = round(float(np.mean([w[3] for w in wheels])), 3); print('  колёса поправлены руками:', m['wheelFix'])
     # капот: высота и где начинается стекло
     midq = np.abs(P[:, 0]) < 0.35
     hoodY = float(np.percentile(P[midq & (P[:, 2] > L1 - 1.0) & (P[:, 2] < L1 - 0.45), 1], 98))
@@ -403,40 +658,79 @@ def build(m, spec):
         sl = midq & (np.abs(P[:, 2] - z) < 0.05)
         if sl.sum() and P[sl, 1].max() > hoodY + 0.1: zf = float(z + 0.05); break
     # текстура
-    T = int(m.get('tex', spec.get('groupDefaults', {}).get(m['group'], {}).get('tex', 1024)))
+    gd = spec.get('groupDefaults', {}).get(m['group'], {})
+    T = int(m.get('tex', gd.get('tex', 1024)))
     rgb = np.asarray(img.convert('RGB').resize((T, T), Image.LANCZOS)).copy()
+    # где на текстуре какая точка машины и куда смотрит её грань — для всей модели (лампы, стёкла, надписи)
+    pm = np.zeros((T, T, 3), np.float32); nm = np.zeros((T, T, 3), np.float32); hit = np.zeros((T, T), bool)
+    fn = np.cross(P[IDX[:, 1]] - P[IDX[:, 0]], P[IDX[:, 2]] - P[IDX[:, 0]]); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+    for i, tri in enumerate(IDX): raster(pm, hit, UV[tri] % 1.0 * T, P[tri], nm, fn[i])
+    # надписи: с хорошего борта — на второй; слово на табличке — шрифтом
+    flat = np.zeros((T, T), bool)
+    for lab in m.get('labels', []): label_copy(rgb, pm, hit, nm, lab, T, flat)
+    for st in m.get('stamps', []): text_stamp(rgb, pm, hit, nm, st, T, flat)
+    r, gg, b = [rgb[:, :, i].astype(np.float32) / 255 for i in range(3)]
+    lum = 0.3 * r + 0.59 * gg + 0.11 * b
+    hue, sat, mx = hsv_of(rgb.astype(np.float32) / 255)
+    box = lambda g: (hit & (np.abs(pm[:, :, 0]) >= g.get('ax', [0, 9])[0]) & (np.abs(pm[:, :, 0]) <= g.get('ax', [0, 9])[1]) & (pm[:, :, 1] >= g.get('y', [0, 9])[0]) & (pm[:, :, 1] <= g.get('y', [0, 9])[1])
+                     & (pm[:, :, 2] >= g.get('z', [-9, 9])[0]) & (pm[:, :, 2] <= g.get('z', [-9, 9])[1]) & (pm[:, :, 0] * g.get('side', 0) >= 0))
     glow = np.zeros((T, T), np.uint8)
     rules = m.get('glow', [])
     if not rules and m['group'] == 'traffic':
-        # синяя краска не путается с лампами: фары и поворотники — светлое и тёплое спереди, фонари — красное сзади
+        # фары и поворотники — светлое и тёплое спереди, фонари — красное сзади
         rules = [{'z': [L1 - 0.35, 9], 'y': [0.35, 1.25], 'face': 'front', 'lum': 0.58, 'warm': 0.08, 'k': 1.0}, {'z': [-9, L0 + 0.35], 'y': [0.35, 1.35], 'face': 'back', 'hot': True, 'k': 0.85}]
-    if rules:
-        # где на текстуре какая точка машины: только для треугольников возле ламп
-        cen = P[IDX].mean(1); fn = N[IDX].mean(1)
-        near = np.zeros(len(IDX), bool)
-        for g in rules:
-            ax_, y_, z_ = g.get('ax', [0, 9]), g.get('y', [0, 9]), g.get('z', [-9, 9])
-            q = (np.abs(cen[:, 0]) > ax_[0] - 0.12) & (np.abs(cen[:, 0]) < ax_[1] + 0.12) & (cen[:, 1] > y_[0] - 0.12) & (cen[:, 1] < y_[1] + 0.12) & (cen[:, 2] > z_[0] - 0.12) & (cen[:, 2] < z_[1] + 0.12)
-            if g.get('face') == 'front': q &= fn[:, 2] > 0.15
-            if g.get('face') == 'back': q &= fn[:, 2] < -0.15
-            near |= q
-        pm = np.zeros((T, T, 3), np.float32); hit = np.zeros((T, T), bool)
-        for tri in IDX[near]: raster(pm, hit, UV[tri] % 1.0 * T, P[tri])
-        r, gg, b = [rgb[:, :, i].astype(np.float32) / 255 for i in range(3)]
-        lum = 0.3 * r + 0.59 * gg + 0.11 * b; mx = np.maximum(np.maximum(r, gg), b); sat = (mx - np.minimum(np.minimum(r, gg), b)) / np.maximum(mx, 1e-3)
-        for g in rules:
-            ax_, y_, z_ = g.get('ax', [0, 9]), g.get('y', [0, 9]), g.get('z', [-9, 9])
-            ok = hit & (np.abs(pm[:, :, 0]) >= ax_[0]) & (np.abs(pm[:, :, 0]) <= ax_[1]) & (pm[:, :, 1] >= y_[0]) & (pm[:, :, 1] <= y_[1]) & (pm[:, :, 2] >= z_[0]) & (pm[:, :, 2] <= z_[1])
-            if 'lum' in g: ok &= lum > g['lum']
-            if 'sat' in g: ok &= sat < g['sat']
-            if 'warm' in g: ok &= (r - b) > g['warm']
-            if g.get('red'): ok &= (r > 0.42) & (gg < r * 0.4) & (b < r * 0.45)
-            if g.get('hot'): ok &= (r > 0.5) & (b < r * 0.42) & (gg < r * 0.7)
-            glow[ok] = np.maximum(glow[ok], int(round(127 * g.get('k', 1.0))))
-        print(f"  лампы: {int((glow > 0).sum())} точек текстуры")
-    rgba = np.dstack([rgb, 255 - glow])
+    lamp_y = {}
+    for g in rules:
+        ok = box(g)
+        if g.get('face') == 'front': ok &= nm[:, :, 2] > 0.15
+        if g.get('face') == 'back': ok &= nm[:, :, 2] < -0.15
+        if 'lum' in g: ok &= lum > g['lum']
+        if 'dark' in g: ok &= lum < g['dark']
+        if 'sat' in g: ok &= sat < g['sat']
+        if 'satMin' in g: ok &= sat > g['satMin']
+        if 'hue' in g: ok &= (np.abs((hue - (g['hue'][0] + g['hue'][1]) / 2 + 180) % 360 - 180) <= (g['hue'][1] - g['hue'][0]) / 2) & (sat > 0.2)
+        if 'warm' in g: ok &= (r - b) > g['warm']
+        if g.get('red'): ok &= (r > 0.42) & (gg < r * 0.4) & (b < r * 0.45)
+        if g.get('hot'): ok &= (r > 0.5) & (b < r * 0.42) & (gg < r * 0.7)
+        glow[ok] = np.maximum(glow[ok], int(round(127 * g.get('k', 1.0))))
+        if ok.any() and 'z' in g and (g['z'][1] <= -1 or g['z'][0] >= 1):  # высота задних и передних огней — для ореолов стоп-сигналов в игре
+            lamp_y.setdefault('rear' if g['z'][1] <= -1 else 'front', []).append((int(ok.sum()), float(np.median(pm[:, :, 1][ok]))))
+    if rules: print(f"  лампы: {int((glow > 0).sum())} точек текстуры")
+    # краска кузова в текстуре: по ней игра перекрашивает машину (гараж, цвета потока). "paint": [тон, насыщенность, яркость] в art/models.json —
+    # своя (у чёрной машины насыщенность 0: краской считается тёмное и бесцветное)
+    paint = m['paint'] if 'paint' in m else paint_of(rgb, (glow > 0) | ~hit)
+    # Стёкла. У новых моделей (этап 12.5) стекло — тёмная поверхность самого кузова (образы рисовались с глухими стёклами), салона нет.
+    # Чтобы краска из гаража и перекраска потока не трогали стекло (бирюзовое стекло близко по тону к мятной и синей краске),
+    # его точки помечаются в альфа-канале числом 250: для огней это почти ноль, а краска красит только то, где альфа 255.
+    gopt = m.get('glass', {})
+    gb = glass_band(P, N, UV, IDX, img, hoodY, H, L0, L1, gopt) if gopt is not False else None
+    keep = np.zeros((T, T), bool)
+    if gb and m.get('keepGlass', gd.get('keepGlass', True)):
+        y0g, y1g = gb['y'][0], gb['y'][1] + 0.04
+        keep = hit & (pm[:, :, 1] >= y0g) & (pm[:, :, 1] <= y1g) & (pm[:, :, 2] >= gb['z'][0] - 0.05) & (pm[:, :, 2] <= gb['z'][1] + 0.05) & (lum < float(gopt.get('keepLum', 0.3)))
+        if paint[1] < 0.05: keep &= (sat > float(gopt.get('keepSat', 0.3))) & (np.abs((hue - 183 + 180) % 360 - 180) < 35)   # чёрный кузов: стекло — тёмное, но цветное (бирюзовое); стойки и крыша — бесцветные
+        else: keep &= ~((np.abs((hue - paint[0] + 180) % 360 - 180) < float(gopt.get('keepHue', 24))) & (sat > 0.2))   # тёмное того же тона, что краска, — тень на кузове, а не стекло
+        if keep.any(): print(f"  стёкла в текстуре: {int(keep.sum())} точек «не красить», тон стекла около {float(np.median(hue[keep])):.0f}°, насыщенность {float(np.median(sat[keep])):.2f}")
+    for kb in m.get('keep', []): keep |= box(kb)   # ещё места, которые краска не трогает: {ax, y, z, side} — как у ламп
+    alpha = 255 - glow
+    alpha[keep & (glow == 0)] = 250
+    rgba = np.dstack([rgb, alpha])
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(rgba, 'RGBA').save(os.path.join(OUT, mid + '.webp'), quality=int(m.get('q', 88)), method=6, exact=True)
+    # телефонам — вдвое меньшая текстура (этап 12.5): .s.webp; карта нормалей Tripo (мелкий рельеф: швы, решётки, фары) — .n.webp и .ns.webp
+    Image.merge('RGBA', [*Image.fromarray(rgb).resize((T // 2, T // 2), Image.LANCZOS).split(), Image.fromarray(alpha).resize((T // 2, T // 2), Image.BOX)]).save(os.path.join(OUT, mid + '.s.webp'), quality=int(m.get('q', 88)), method=6, exact=True)
+    nimg = read_normal(src) if m.get('nrm', True) else None
+    if nimg is not None:
+        nr = nimg.convert('RGB').resize((T, T), Image.LANCZOS)
+        if flat.any():   # где надпись переписана — рельеф старой надписи убираем (гладко), с мягким краем
+            import cv2
+            k = cv2.GaussianBlur(cv2.dilate(flat.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32), (0, 0), 1.5)[..., None]
+            nr = Image.fromarray(np.clip(np.asarray(nr).astype(np.float32) * (1 - k) + np.array([128, 128, 255], np.float32) * k, 0, 255).astype(np.uint8))
+        nr.save(os.path.join(OUT, mid + '.n.webp'), quality=92, method=6)
+        nr.resize((T // 2, T // 2), Image.LANCZOS).save(os.path.join(OUT, mid + '.ns.webp'), quality=92, method=6)
+    # слитые с кузовом колёса — в детали (после текстуры: карта «где на текстуре какая точка машины» снята с исходной сетки)
+    if m.get('splitWheels', gd.get('splitWheels', True)):
+        P, N, UV, IDX, pieces = split_wheels(P, N, UV, IDX, wheels, pieces)
     # сетка: квантуем и склеиваем одинаковые вершины
     pmin, pmax = P.min(0), P.max(0)
     qp = np.round((P - pmin) / (pmax - pmin) * 65535).astype(np.uint16)
@@ -468,23 +762,31 @@ def build(m, spec):
     meta = {'id': mid, 'group': m['group'], 'kind': kind, 'tris': int(len(idx)), 'verts': int(nv), 'bin': len(buf), 'tex': T, 'webp': tb,
             'L0': round(float(P[:, 2].min()), 3), 'L1': round(float(P[:, 2].max()), 3), 'W': round(Wm * fit, 3), 'H': round(H, 3),
             'wheels': wheels, 'wr': wr, 'wheelTris': wheel_tris, 'hood': {'y': round(hoodY, 3), 'z0': round(zf, 3), 'z1': round(L1 - 0.14, 3)}}
-    if m['group'] == 'traffic': meta['paint'] = paint_of(rgb); print('  краска:', meta['paint'])
+    meta['sm'] = True  # есть .s.webp
+    if nimg is not None: meta['nrm'] = True
+    meta['paint'] = paint; print('  краска:', paint)
     glass3d = None
-    gb = glass_band(P, N, UV, IDX, img, hoodY, H, L0, L1, m.get('glass', {})) if m.get('glass', {}) is not False else None
     if gb:
         rows, _ = seats_of(P, IDX, gb['y'][0], gb['y'][1], L0, L1, Wm * fit, zf, show='--cabin' in sys.argv)
         print('  сиденья (z, высота подушки):', rows)
-        if rows: meta['seats3d'] = rows
-        gs = glass_shell(P, gb, Wm * fit, m.get('glass', {}))
+        if rows and not m.get('seats3d'): meta['seats3d'] = rows
+        # оболочка-стекло нужна только моделям с пустыми проёмами окон; у моделей с глухим стеклом её нет ("shell": false)
+        gs = glass_shell(P, gb, Wm * fit, m.get('glass', {})) if m.get('shell', gd.get('shell', True)) else None
         if gs:
             gb['tris'] = int(len(gs[1])); glass3d = {'p': [round(float(v), 3) for v in gs[0].reshape(-1)], 'i': [int(v) for v in gs[1].reshape(-1)]}
             print(f"  стёкла-оболочка: {len(gs[0])} точек, {len(gs[1])} треугольников")
     if gb: meta['glass'] = gb; print('  стёкла:', gb)
     else: print('  стёкла: не найдены')
     if m.get('seats3d') and not meta.get('seats3d'): meta['seats3d'] = m['seats3d']  # сиденья не нашлись по модели — заданы руками в art/models.json
-    for k2 in ('car', 'name', 'seats', 'sign', 'parts'):
+    for k2 in ('car', 'name', 'seats', 'sign', 'parts', 'paintKeep'):
         if k2 in m: meta[k2] = m[k2]
+    if m.get('hollow', gd.get('hollow')): meta['hollow'] = True   # кузов пустой внутри (салона нет): игра рисует его изнанку тёмной — видно в проёме открытой двери
     if rules: meta['glow'] = True
+    # Высота, ниже которой огни считаются стоп-сигналами и поворотниками (в игре — uLamp.z, обычно 1.18 м: выше — табличка и мигалки).
+    # У фургонов и автобуса фонари стоят выше: берём верх правил задних огней из art/models.json
+    rear_top = [g['y'][1] for g in rules if 'y' in g and g['y'][1] < 5 and g.get('z', [-9, 9])[1] <= -1]
+    if rear_top and max(rear_top) + 0.03 > 1.18: meta['lampY'] = round(max(rear_top) + 0.03, 3)
+    if lamp_y: meta['lampH'] = [round(max(lamp_y[k2])[1], 3) if k2 in lamp_y else d for k2, d in (('rear', 0.74), ('front', 0.7))]  # [сзади, спереди]
     if glass3d: mesh_out['glass'] = glass3d
     json.dump(mesh_out, open(os.path.join(OUT, mid + '.mesh.json'), 'w'))
     return meta
@@ -494,15 +796,21 @@ def main():
     spec = json.load(open(os.path.join(ROOT, 'art', 'models.json'), encoding='utf8'))
     want = [a for a in sys.argv[1:] if not a.startswith('-')]
     mpath = os.path.join(OUT, 'manifest.json')
-    man = json.load(open(mpath, encoding='utf8')) if os.path.exists(mpath) else {'models': {}}
+    built = {}
     for m in spec['models']:
         if m['group'] not in ('taxi', 'traffic') or (want and m['id'] not in want): continue  # здания и предметы собирает tools/props.py
         if not os.path.exists(os.path.join(RAW, m['id'] + '.glb')):
             print(f"  {m['id']}: сырого файла нет — пропуск"); continue
-        man['models'][m['id']] = build(m, spec)
-    order = [m['id'] for m in spec['models']]
-    man['models'] = {k: man['models'][k] for k in order if k in man['models']}
-    json.dump(man, open(mpath, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
+        built[m['id']] = build(m, spec)
+    # манифест читается заново прямо перед записью и под замком: несколько запусков сразу (по одной машине) не затирают друг друга
+    import fcntl, tempfile
+    with open(os.path.join(tempfile.gettempdir(), 'taxi-manifest.lock'), 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        man = json.load(open(mpath, encoding='utf8')) if os.path.exists(mpath) else {'models': {}}
+        man['models'].update(built)
+        order = [m['id'] for m in spec['models']]
+        man['models'] = {k: man['models'][k] for k in order if k in man['models']}
+        json.dump(man, open(mpath, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     print('манифест:', os.path.relpath(mpath, ROOT), '—', len(man['models']), 'моделей')
 
 

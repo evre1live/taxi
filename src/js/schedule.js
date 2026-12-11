@@ -25,7 +25,7 @@ const sm = k => k * k * (3 - 2 * k);
 // refill — через сколько секунд подходит новый; lost — застрял по дороге дольше — едет к следующей остановке; door — передняя дверь от носа;
 // spare — столько мест в общем списке людей не занимать (пассажиры, концерт и праздник важнее); show — люди ждут только на остановках
 // ближе этого к такси (дальше на 50 м — уходят): их не видно, а место в общем списке людей нужнее пассажирам и прохожим
-export const BUS = { len: 9.6, wid: 2.5, H: 3.05, k: 0.92, dwell: 6.5, maxDwell: 14, v: 6.2, near: 42, wait: 3, refill: [14, 30], lost: 260, door: 1.5, spare: 30, show: 170 };
+export const BUS = { len: 9.6, wid: 2.5, H: 3.05, k: 0.92, dwell: 6.5, maxDwell: 14, v: 6.2, near: 42, wait: 3, refill: [14, 30], lost: 260, door: 1.0, spare: 30, show: 170 }; // door: у модели этапа 12.5 передняя дверь ближе к носу (середина — в 0,8 м от него)
 // маршруты: остановки по ходу автобуса (он едет по правой стороне, остановка — справа): [название, x, z, куда едет: dx, dz]
 export const BUS_ROUTES = [
   { id: 1, name: 'Вокруг центра', sign: 'ВОКРУГ ЦЕНТРА', col: 0xff8a3c, css: '#ff8a3c', ad: 0xff6fae, buses: 2, stops: [
@@ -317,7 +317,7 @@ class Buses {
 // ---------- скорая ----------
 // first — первый вызов через (с); gap — между вызовами; scene — сколько стоит на месте вызова; near — вызов на таком расстоянии от такси (м);
 // minD — не ближе к самой скорой; behind — с какого расстояния скорая «сзади»; block — сколько секунд такси может держать её; reward, fine — $
-export const AMB = { first: 50, gap: [80, 140], scene: 14, near: [110, 420], minD: 160, behind: 45, block: 7, reward: 6, lost: 150, bar: [1.94, 0.12] }; // bar — мигалка модели скорой: высота под огни, z
+export const AMB = { first: 50, gap: [80, 140], scene: 14, near: [110, 420], minD: 160, behind: 45, block: 7, reward: 6, lost: 150, bar: [2.0, 1.18] }; // bar — мигалка модели скорой (этап 12.5: на крыше кабины): высота под огни, z
 function ambProto() {
   const a = model('traffic-ambulance');
   if (a) return { model: 'traffic-ambulance', geo: a.geo, ...lodOf(a), glass: a.glassGeo, tex: a.tex, meta: a.meta, len: a.meta.L1 - a.meta.L0, wid: a.meta.W, L1: a.meta.L1, L0: a.meta.L0, H: a.meta.H, bar: AMB.bar };
