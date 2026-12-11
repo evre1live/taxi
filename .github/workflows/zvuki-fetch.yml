@@ -1,0 +1,43 @@
+# Временное действие: скачать картинки комиксов (ElevenLabs, этап 13) в эту ветку.
+# В main этого файла нет; после переноса ветка опустошается.
+name: zvuki-fetch
+on:
+  push:
+    branches: [zvuki-fetch]
+    paths: ['art/comics/fetch.json']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать картинки ElevenLabs
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import hashlib, io, json, os, urllib.request
+          from PIL import Image
+          os.makedirs('art/comics/in', exist_ok=True)
+          rep = []
+          for f in json.load(open('art/comics/fetch.json', encoding='utf8')):
+              try:
+                  req = urllib.request.Request(f['url'], headers={'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) taxi-comics-fetch'})
+                  data = urllib.request.urlopen(req, timeout=180).read()
+                  im = Image.open(io.BytesIO(data)).convert('RGB')
+                  # в ветку кладём JPEG высокого качества: оригиналы PNG слишком тяжёлые для истории репозитория
+                  im.save(os.path.join('art/comics/in', f['file'] + '.jpg'), quality=95, subsampling=0)
+                  rep.append({'file': f['file'], 'bytes': len(data), 'size': list(im.size), 'md5': hashlib.md5(data).hexdigest()})
+              except Exception as e:
+                  rep.append({'file': f['file'], 'error': repr(e)[:300]})
+              print(rep[-1])
+          json.dump(rep, open('art/comics/in/report.json', 'w'), indent=1, ensure_ascii=False)
+          PY
+      - name: Положить файлы в ветку
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f art/comics/in
+          git commit -q -m "Картинки ElevenLabs: комиксы этапа 13"
+          git push -q
