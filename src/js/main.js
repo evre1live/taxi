@@ -221,7 +221,7 @@ async function boot() {
   { const t0 = performance.now(); buildFar(world); G.farMs = Math.round(performance.now() - t0); } // порт и аэропорт (этап 10.5)
   const { plan, shore } = buildPlan(world, A);
   ui.loading(0.36, 'Возводим кварталы…'); await frame();
-  buildCity(world, { ...plan, M20: { ov: { ...plan.M20.ov, SW: laundromat(world, A) } }, M30: { ov: { SE: fishMarket(world, A), SW: houseLot('hs-blue', 0) } }, E01: { ov: { SE: rioTheatre(world, A), NE: houseLot('hs-coral', 1) } } }); // M30 SW и E01 NE — дома моделями из Tripo (этап 11.12)
+  buildCity(world, { ...plan, M20: { ov: { ...plan.M20.ov, SW: laundromat(world, A), NE: houseLot('tw-mirror', 1) } }, M30: { ov: { SE: fishMarket(world, A), SW: houseLot('hs-blue', 0), NE: houseLot('tw-radio', 1) } }, E01: { ov: { SE: rioTheatre(world, A), NE: houseLot('hs-coral', 1) } } }); // M30 SW и E01 NE — дома моделями из Tripo (этап 11.12)
   ui.loading(0.6, 'Сажаем пальмы…'); await frame();
   buildStreets(world); buildBusStops(world); // павильоны автобусных остановок (этап 11.9)
   buildRamps(world); // ещё восемь трамплинов по городу (этап 12.2)

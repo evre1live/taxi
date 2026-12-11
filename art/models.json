@@ -2384,6 +2384,107 @@
    "hue": [{"from": [0, 30], "to": 24, "sat": 0.72, "val": 1.06}],
    "glow": [{"hue": [36, 60], "sat": 0.66, "val": 0.72, "k": 0.6, "min": 2, "face": "side"}],
    "prompt": "a two-storey 1950s motel building, about as wide as deep: peach stucco walls, an open outdoor walkway with a white railing along the upper floor and an outdoor staircase at one end, a row of turquoise room doors with small windows and wall lamps, a slanted overhanging flat roof, a small ice machine and a vending machine by the stairs. No text, no letters, no logos"
+  },
+  {
+   "id": "tw-hotel",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Отель-башня «Фламинго»",
+   "from": "lm-rio#1",
+   "w": 18,
+   "yaw": -90,
+   "faces": 12000,
+   "glow": [{"hue": [160, 205], "sat": 0.22, "val": 0.25, "face": "side", "k": 0.8, "min": 2}],
+   "warm": 1,
+   "prompt": "an eight-storey 1980s Miami art deco hotel tower with a simple clean boxy shape: flat white stucco facade with flamingo pink horizontal stripes between floors, flush rectangular teal windows in neat rows, no protruding balconies, a tall pink vertical fin on the front center rising above the flat roof, a curved white entrance canopy over glass doors and two potted palms at street level. No text, no letters, no logos"
+  },
+  {
+   "id": "tw-bank",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Офис банка",
+   "from": "lm-rio#1",
+   "w": 18,
+   "yaw": -90,
+   "faces": 12000,
+   "glow": [{"hue": [160, 205], "sat": 0.22, "val": 0.25, "face": "side", "k": 0.6, "min": 2}],
+   "warm": 1,
+   "prompt": "a ten-storey 1980s office tower: mint green glass curtain wall in a neat grid of white mullions, a cream stone two-storey base with a tall arched entrance and two palm planters, the top floors stepped back with a small rooftop antenna. No text, no letters, no logos"
+  },
+  {
+   "id": "tw-mirror",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Зеркальная башня",
+   "from": "lm-rio#1",
+   "w": 17,
+   "yaw": -90,
+   "faces": 12000,
+   "glow": [{"hue": [160, 205], "sat": 0.22, "val": 0.25, "face": "side", "k": 0.45, "min": 2}],
+   "warm": 1,
+   "prompt": "a twelve-storey 1980s office tower with deep blue mirrored glass windows and a chamfered corner, light grey concrete frame, a coral pink entrance canopy on the ground floor with glass doors, a flat roof with a small helipad circle. No text, no letters, no logos"
+  },
+  {
+   "id": "tw-condo",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Жёлтый кондоминиум",
+   "from": "lm-rio#1",
+   "w": 18,
+   "yaw": -90,
+   "faces": 12000,
+   "glow": [{"hue": [160, 205], "sat": 0.22, "val": 0.25, "face": "side", "k": 0.8, "min": 2}],
+   "warm": 1,
+   "prompt": "a seven-storey 1980s Miami apartment building painted pastel lemon yellow, rounded white balconies on every floor, turquoise glass balcony doors, small potted palms, a glass lobby entrance under a white canopy, flat roof. No text, no letters, no logos"
+  },
+  {
+   "id": "tw-colonial",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Дом в испанском стиле",
+   "from": "lm-rio#1",
+   "w": 18,
+   "yaw": -90,
+   "faces": 12000,
+   "glow": [{"hue": [8, 40], "sat": 0.3, "val": 0.12, "valMax": 0.45, "face": "side", "k": 0.6, "min": 3, "open": 2}],
+   "warm": 1,
+   "prompt": "a four-storey Spanish colonial revival office building: warm cream stucco walls, terracotta tile roof edges, an arched arcade with columns along the ground floor, black wrought-iron balconies, a small square bell tower with a tiled dome on one corner. No text, no letters, no logos"
+  },
+  {
+   "id": "tw-radio",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Радиостанция",
+   "from": "lm-rio#1",
+   "w": 16,
+   "yaw": -90,
+   "faces": 12000,
+   "glow": [{"hue": [160, 205], "sat": 0.22, "val": 0.25, "face": "side", "k": 0.8, "min": 2}],
+   "warm": 1,
+   "prompt": "a five-storey 1980s radio station building: coral orange stucco with white horizontal bands, ribbon windows, a tall red and white lattice radio mast on the roof, a white satellite dish beside it, a glass entrance under a teal canopy. No text, no letters, no logos"
+  },
+  {
+   "id": "tw-store",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Универмаг",
+   "from": "lm-rio#1",
+   "w": 19,
+   "yaw": -90,
+   "faces": 12000,
+   "glow": [{"hue": [28, 55], "sat": 0.45, "val": 0.55, "face": "side", "k": 0.7, "min": 2}],
+   "prompt": "a five-storey 1930s art deco department store: mint green and cream facade with tall vertical ribbed pilasters, large shop windows on the ground floor under striped pink awnings, a stepped crown on top with a golden sunburst ornament. No text, no letters, no logos"
+  },
+  {
+   "id": "tw-police",
+   "group": "landmark",
+   "lead": "building",
+   "name": "Полицейский участок",
+   "from": "lm-rio#1",
+   "w": 18,
+   "yaw": -90,
+   "faces": 12000,
+   "prompt": "a three-storey 1980s police station: white stucco walls with a wide navy blue band, blue tinted windows, a glass entrance with two blue lamps beside it, a flagpole in front, a small fenced parking bay with a barrier gate on one side, flat roof with an antenna. No text, no letters, no logos"
   }
  ]
 }

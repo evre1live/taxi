@@ -25,7 +25,7 @@ await ev(`d.hail.off = true; d.race.off = true; d.flams.off = true; d.career.off
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 60000 });
 ok('модели такси загружены', await ev(`return ['taxi-palma', 'taxi-marina', 'taxi-costa'].every(k => d.model(k) && d.model(k).geo.index.count > 9000)`));
 ok('машина игрока — модель из Tripo', await ev(`return d.car.model`) === 'taxi-palma');
-ok('знаковые места: модели зданий встали вместо заглушек', await ev(`const s = d.world.sites; return s.length === 51 && s.every(x => x.mesh && !x.ph && x.mesh.parent === d.world.group && x.mesh.geometry.index.count > 15000)`), await ev(`return JSON.stringify(d.world.sites.map(x => [x.id, !!x.mesh, !!x.ph]))`));
+ok('знаковые места: модели зданий встали вместо заглушек', await ev(`const s = d.world.sites; return s.length === 58 && s.every(x => x.mesh && !x.ph && x.mesh.parent === d.world.group && x.mesh.geometry.index.count > 15000)`), await ev(`return JSON.stringify(d.world.sites.map(x => [x.id, !!x.mesh, !!x.ph]))`));
 ok('стены модели — препятствие, вход — у остановки', await ev(`const s = d.world.sites.find(x => x.id === 'lm-rio'), p = d.poiById('rio'), r = s.rect; const hit = d.queryColliders((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 4, []).some(c => c.tag === 'b' && Math.abs(c.x0 - r[0]) < 0.01 && Math.abs(c.z1 - r[3]) < 0.01); return hit && Math.abs((r[0] + r[2]) / 2 - p.stop.x) < 0.5 && r[3] < p.stop.z && p.stop.z - r[3] < 8`));
 await page.waitForFunction(() => window.__dbg.G.aoN >= 2, null, { timeout: 20000 }).catch(() => {});
 ok('тени в углах пересняты с моделями зданий', await ev(`return d.G.aoN >= 2 && !!d.G.ao && d.U.uAo.value === d.G.ao.rt.texture`), 'съёмок: ' + await ev(`return d.G.aoN || 1`));
@@ -1520,7 +1520,7 @@ ok('повтор: последние секунды пишутся всегда;
 // 7ад. Телефон и скорость (этап 12.1): облегчённые сетки, счётчик кадров, автоподбор с чёткостью, проверка скорости, установка, перенос сохранения
 const ldA = await ev(`const sites = d.world.sites.filter(S => S.mesh); return { sites: sites.length, lod: sites.filter(S => S.mesh.userData.lod).length, cars: d.traffic.cars.filter(c => c.mesh && c.mesh.userData.lod).length, folk: d.people.types.filter(t => t.geoLo).length, off: d.LOD.off, scale: d.engine.scale }`);
 ok('модели — полные, как до этапа 12.1 (владелец: «модели стали плоскими»): облегчённых сеток нет ни у домов, ни у машин, ни у прохожих; чёткость кадра — 100 %',
-  ldA.sites === 51 && ldA.lod === 0 && ldA.cars === 0 && ldA.folk === 0 && ldA.off && ldA.scale === 1, JSON.stringify(ldA));
+  ldA.sites === 58 && ldA.lod === 0 && ldA.cars === 0 && ldA.folk === 0 && ldA.off && ldA.scale === 1, JSON.stringify(ldA));
 const fpA = await ev(`d.H.setting('fps', true); d.S.set.fps = true; return 1`); await frames(page, 2); await page.waitForTimeout(700); await frames(page, 2);
 const fpB = await ev(`const e = document.querySelector('#fps'), out = { on: !e.classList.contains('hide'), txt: e.textContent }; d.S.set.fps = false; d.H.setting('fps', false); out.off = e.classList.contains('hide');
   // автоподбор — как до 12.1: 110 медленных кадров (по 50 мс) — уровнем ниже; чёткость кадра не меняется
@@ -1609,6 +1609,15 @@ ok('пауза с карточкой заказа: карточка прячет
 const nvA = await ev(`return (async () => { const out = { build: d.BUILD.length >= 6, same: await d.verCheck('<script src="app.js?v=' + d.BUILD + '"></script>') }; out.hid = document.querySelector('#newv').classList.contains('hide');
   out.nv = await d.verCheck('<script src="app.js?v=00000000ff"></script>'); out.shown = !document.querySelector('#newv').classList.contains('hide'); d.G.newBuild = null; d.ui.newVersion(false); return out; })()`);
 ok('новая версия на сайте: игра сверяет номер сборки и показывает кнопку «Обновить»', nvA.build && nvA.same === null && nvA.hid && nvA.nv === '00000000ff' && nvA.shown, JSON.stringify(nvA));
+// 7аж. Центр города моделями Tripo (этап 12.3): семь зданий на южных и восточных участках, модели пришли, стены не на дороге
+const twA = await ev(`const ids = ['tw-hotel', 'tw-bank', 'tw-mirror', 'tw-condo', 'tw-colonial', 'tw-radio', 'tw-store'], out = { n: 0, bad: [] };
+  for (const id of ids) { const S = d.world.sites.find(q => q.id === id); if (!S) { out.bad.push(id + ': нет'); continue; }
+    if (!S.mesh || S.ph) out.bad.push(id + ': без модели'); if (!(S.meta.H > 12)) out.bad.push(id + ': низкий ' + S.meta.H); if (![0, 1].includes(S.q)) out.bad.push(id + ': вход не к камере');
+    const [x0, z0, x1, z1] = S.rect; let road = 0; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { const t = d.surface(x0 + (x1 - x0) * i / 6, z0 + (z1 - z0) * j / 6); if (t === 'road' || t === 'water') road++; }
+    if (road) out.bad.push(id + ': на дороге ' + road); out.n++; }
+  return out`);
+ok('центр города: семь зданий из Tripo (отель, банк, стеклянная башня, жёлтый дом, испанский дом, радиостанция, универмаг) стоят входом к камере, модели пришли, стены не на дороге',
+  twA.n === 7 && twA.bad.length === 0, JSON.stringify(twA));
 await ev(`d.police.on = true; delete d.input.poll; d.hail.reset(); d.race.stop('reset'); d.sim(0.05); d.orders.next = 1e9;`);
 await ev(`const C = d.career; C.off = true; C.now = () => new Date(); d.demand.off = true; d.S.xp = 300; d.S.daily = null; d.ui.toastQ = []; d.night(null); if (d.orders.state !== 'free') d.orders.cancel(); d.orders.next = 1e9;`);
 await ev(`const k = ${keep6}; d.S.money = k.money; Object.assign(d.S.stats, k.stats); Object.assign(d.S.fuel, k.fuel); for (const c in k.dents) d.S.dents[c] = k.dents[c]; d.car.repair(); delete d.input.poll; d.police.reset(); d.police.on = true; d.traffic.ghost = false; d.G.fueling = null; d.G.nav = null; d.ui.setMoney(d.S.money, false);
@@ -1712,7 +1721,7 @@ page = await fctx.newPage(); page.logs = []; page.on('pageerror', e => page.logs
 await page.goto(URL0 + '?ny=1'); await page.waitForFunction(() => window.__dbg && window.__dbg.G.state === 'menu', null, { timeout: 180000 });
 ok('без моделей: игра запускается на машинах из кода', await ev(`return d.car.model === null && d.car.wheels.length === 4 && d.traffic.protos.every(p => !p.model)`));
 await page.waitForFunction(() => window.__dbg.G.modelsDone, null, { timeout: 30000 }).catch(() => {});
-ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 51 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
+ok('без моделей: на местах зданий стоят заглушки', await ev(`const s = d.world.sites; return s.length === 58 && s.every(x => x.ph && !x.mesh && x.ph.parent === d.world.group)`));
 ok('без моделей: в порту и аэропорту — запасные версии из кода (судно, тягачи, склад, контора, зал, самолёты, вышка), самолёт над полосой — из кода', await ev(`const S = d.world.sites.filter(s => /^(pt|ap)-/.test(s.id)); return S.length === 13 && S.every(s => s.ph && s.ph.isGroup && s.ph.children.length > 0 && !s.mesh) && d.planes.model === null && d.world.contN > 90`), await ev(`return JSON.stringify(d.world.sites.filter(s => /^(pt|ap)-/.test(s.id)).map(s => [s.id, !!s.mesh, s.ph && s.ph.isGroup, s.ph && s.ph.children.length]))`));
 ok('без моделей: люди — фигурки из частей', await ev(`const P = d.people; return !P.folk && P.types.length === 0 && P.m.torso.visible`));
 ok('без моделей: скамейки, фонари, урны, зонты… — из кода, на своих местах', await ev(`const W = d.world, L = W.lod.filter(q => q.k === 'prop'); return !d.sprops.on && !W.propsOff && L.length > 300 && L.every(q => q.m.visible) && d.sprops.counts().lamp > 500 && d.sprops.group.children.length === 0`));

@@ -897,6 +897,96 @@
       "concept": "4d621d00-c514-4df8-9f76-55103dcdf78b",
       "pick": 0,
       "model": "6dedd62b-7091-4e8b-8336-d1dc1da95d37"
+    },
+    "tw-hotel": {
+      "concepts": [
+        {
+          "task": "8397fb0a-94f9-4b7b-ae35-3cbd992d638e",
+          "file": "art/tripo/raw/tw-hotel-concept1.png"
+        },
+        {
+          "task": "ab6a01d4-94e9-4209-99db-ca5467ab3051",
+          "file": "art/tripo/raw/tw-hotel-concept2.png"
+        }
+      ],
+      "concept": "ab6a01d4-94e9-4209-99db-ca5467ab3051",
+      "pick": 1,
+      "model": "e4bb9903-67a2-4318-8d04-d45a5f07beb5"
+    },
+    "tw-bank": {
+      "concepts": [
+        {
+          "task": "d6ad0be2-ccd3-48c8-bed0-d7aef16b14e6",
+          "file": "art/tripo/raw/tw-bank-concept1.png"
+        }
+      ],
+      "concept": "d6ad0be2-ccd3-48c8-bed0-d7aef16b14e6",
+      "pick": 0,
+      "model": "8b08b3eb-b11c-42a7-9486-d53d72e992a8"
+    },
+    "tw-mirror": {
+      "concepts": [
+        {
+          "task": "0e41d2fb-217d-4d50-bbf9-178ce90ee480",
+          "file": "art/tripo/raw/tw-mirror-concept1.png"
+        }
+      ],
+      "concept": "0e41d2fb-217d-4d50-bbf9-178ce90ee480",
+      "pick": 0,
+      "model": "7d1f31c5-00a4-4110-ab66-b407063b1588"
+    },
+    "tw-colonial": {
+      "concepts": [
+        {
+          "task": "8b26276d-4b79-44ee-86b1-14c29a9db076",
+          "file": "art/tripo/raw/tw-colonial-concept1.png"
+        }
+      ],
+      "concept": "8b26276d-4b79-44ee-86b1-14c29a9db076",
+      "pick": 0,
+      "model": "10cc2ba2-3085-4ae6-bd17-1dedcdda4cdc"
+    },
+    "tw-radio": {
+      "concepts": [
+        {
+          "task": "c65f891b-fa44-4dfe-85b8-217d40fb17dc",
+          "file": "art/tripo/raw/tw-radio-concept1.png"
+        }
+      ],
+      "concept": "c65f891b-fa44-4dfe-85b8-217d40fb17dc",
+      "pick": 0,
+      "model": "ce247af1-aa01-4832-a119-9df3eabe3d7d"
+    },
+    "tw-store": {
+      "concepts": [
+        {
+          "task": "f3fb6abf-6095-44c0-afc6-e892a4e1f37e",
+          "file": "art/tripo/raw/tw-store-concept1.png"
+        }
+      ],
+      "concept": "f3fb6abf-6095-44c0-afc6-e892a4e1f37e",
+      "pick": 0,
+      "model": "abbf4fa6-4e04-43b4-b502-e3e127e1b3bb"
+    },
+    "tw-police": {
+      "concepts": [
+        {
+          "task": "db105f38-1164-4dd1-87ee-83508dab010f",
+          "file": "art/tripo/raw/tw-police-concept1.png"
+        }
+      ],
+      "concept": "db105f38-1164-4dd1-87ee-83508dab010f"
+    },
+    "tw-condo": {
+      "concepts": [
+        {
+          "task": "dfdbf2d4-2e5c-493b-8746-5ef04263eb42",
+          "file": "art/tripo/raw/tw-condo-concept1.png"
+        }
+      ],
+      "concept": "dfdbf2d4-2e5c-493b-8746-5ef04263eb42",
+      "pick": 0,
+      "model": "a48e6c71-b69a-4814-a4b5-60d97647c456"
     }
   },
   "ledger": [
@@ -2249,6 +2339,125 @@
       "label": "hs-diner модель",
       "type": "image_to_model",
       "task": "6dedd62b-7091-4e8b-8336-d1dc1da95d37",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T13:38:24.560Z",
+      "label": "tw-hotel образец",
+      "type": "generate_image",
+      "task": "8397fb0a-94f9-4b7b-ae35-3cbd992d638e",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T14:30:17.270Z",
+      "label": "tw-bank образец",
+      "type": "generate_image",
+      "task": "d6ad0be2-ccd3-48c8-bed0-d7aef16b14e6",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T14:31:15.460Z",
+      "label": "tw-mirror образец",
+      "type": "generate_image",
+      "task": "0e41d2fb-217d-4d50-bbf9-178ce90ee480",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T14:32:36.228Z",
+      "label": "tw-colonial образец",
+      "type": "generate_image",
+      "task": "8b26276d-4b79-44ee-86b1-14c29a9db076",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T14:34:10.750Z",
+      "label": "tw-radio образец",
+      "type": "generate_image",
+      "task": "c65f891b-fa44-4dfe-85b8-217d40fb17dc",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T14:40:35.995Z",
+      "label": "tw-store образец",
+      "type": "generate_image",
+      "task": "f3fb6abf-6095-44c0-afc6-e892a4e1f37e",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T14:42:06.334Z",
+      "label": "tw-police образец",
+      "type": "generate_image",
+      "task": "db105f38-1164-4dd1-87ee-83508dab010f",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T14:57:16.001Z",
+      "label": "tw-condo образец",
+      "type": "generate_image",
+      "task": "dfdbf2d4-2e5c-493b-8746-5ef04263eb42",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T14:59:51.915Z",
+      "label": "tw-hotel модель",
+      "type": "image_to_model",
+      "task": "468d46bd-9990-4e89-bde6-54f25815a77e",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T15:02:20.119Z",
+      "label": "tw-bank модель",
+      "type": "image_to_model",
+      "task": "8b08b3eb-b11c-42a7-9486-d53d72e992a8",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T15:05:23.665Z",
+      "label": "tw-mirror модель",
+      "type": "image_to_model",
+      "task": "7d1f31c5-00a4-4110-ab66-b407063b1588",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T15:06:37.873Z",
+      "label": "tw-condo модель",
+      "type": "image_to_model",
+      "task": "a48e6c71-b69a-4814-a4b5-60d97647c456",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T15:08:34.580Z",
+      "label": "tw-colonial модель",
+      "type": "image_to_model",
+      "task": "10cc2ba2-3085-4ae6-bd17-1dedcdda4cdc",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T15:09:02.165Z",
+      "label": "tw-hotel образец",
+      "type": "generate_image",
+      "task": "ab6a01d4-94e9-4209-99db-ca5467ab3051",
+      "credits": 5
+    },
+    {
+      "at": "2026-12-08T15:13:07.577Z",
+      "label": "tw-store модель",
+      "type": "image_to_model",
+      "task": "abbf4fa6-4e04-43b4-b502-e3e127e1b3bb",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T15:13:28.922Z",
+      "label": "tw-radio модель",
+      "type": "image_to_model",
+      "task": "ce247af1-aa01-4832-a119-9df3eabe3d7d",
+      "credits": 40
+    },
+    {
+      "at": "2026-12-08T15:13:42.208Z",
+      "label": "tw-hotel модель",
+      "type": "image_to_model",
+      "task": "e4bb9903-67a2-4318-8d04-d45a5f07beb5",
       "credits": 40
     }
   ]
